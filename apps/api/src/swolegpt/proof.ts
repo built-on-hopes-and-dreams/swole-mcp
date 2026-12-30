@@ -171,6 +171,7 @@ export function accountedFor(a: OldAccount, m: Converted) {
   for (const t of a.templates.filter(isSaved) as OldTemplate[]) {
     const { now, said, same } = of('template', t, m.templates);
     assert.ok(now, 'a template always moves');
+    same('updatedAt', Math.floor(t.updatedAt), at(now.updatedAt));
     same('title', t.title, now.name);
     keptBack(t, OUTCOMES.template, said);
     assert.equal(now.exercises.length, t.exercises.length);
@@ -193,6 +194,7 @@ export function accountedFor(a: OldAccount, m: Converted) {
   for (const r of a.routines.filter(isSaved) as OldRoutine[]) {
     const { now, same } = of('routine', r, m.routines);
     if (!now) continue;
+    same('updatedAt', Math.floor(r.updatedAt), at(now.updatedAt));
     same('title', r.title, now.name);
     same('endDate', `${r.endDate} ${r.missedPolicy}`, `${now.endDate} ${now.missedPolicy}`);
     same('timeZone', r.timeZone, now.timeZone);
@@ -210,6 +212,7 @@ export function accountedFor(a: OldAccount, m: Converted) {
   for (const e of a.exercises.filter(isSaved) as OldExercise[]) {
     const { now, said, same } = of('exercise', e, m.exercises);
     assert.ok(now, 'an own exercise always moves');
+    same('updatedAt', e.updatedAt == null ? null : Math.floor(e.updatedAt), at(now.updatedAt));
     keptBack(e, OUTCOMES.exercise, said);
     same('name', e.name, now.name);
     for (const n of e.aliases ?? []) same('aliases', true, now.aliases.includes(n));
@@ -234,6 +237,7 @@ export function accountedFor(a: OldAccount, m: Converted) {
   for (const x of a.meals.filter(isSaved) as OldMeal[]) {
     const { now, said, same } = of('meal', x, m.foods);
     assert.ok(now, 'an own meal always moves');
+    same('updatedAt', Math.floor(x.updatedAt), at(now.updatedAt!));
     keptBack(x, OUTCOMES.meal, said);
     same('name', x.name, now.current.name);
     assert.deepEqual([now.current.basisAmount, now.current.basisUnit], [100, 'g']);

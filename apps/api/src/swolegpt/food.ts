@@ -61,7 +61,7 @@ export function foodsOf(run: Run, account: OldAccount): { foods: Food[]; entries
       name: nameOf(m.name, FOOD_NAME_MOST, 'Meal', note, 'name'),
       values: nutrientsOf(m.nutrientsPer100g, note, 'nutrientsPer100g'),
       credit: null,
-      at: run.changedAt(m.updatedAt),
+      at: run.changedAt(m.updatedAt, note),
       portions: (m.measures ?? []).map((p, i) => ({ id: run.id('meal portion', m.id, i), measureId: null, label: nameOf(p.label, PORTION_MOST, 'Portion', note, `measures.${i}.label`), basisAmount: p.grams })),
     });
     meals.set(m.id, food);

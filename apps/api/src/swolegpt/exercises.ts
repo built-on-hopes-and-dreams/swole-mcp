@@ -113,7 +113,7 @@ function ownExercise(run: Run, e: OldExercise): CustomExercise {
     description: textOf(e.description, 4000, note, 'description'),
     imagePath: null,
     forkedFromId: null,
-    updatedAt: run.changedAt(e.updatedAt),
+    updatedAt: run.changedAt(e.updatedAt, note),
   };
 }
 

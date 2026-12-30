@@ -81,6 +81,7 @@ export const RULES = {
   'food-name': 'Swole’s name for the same food',
   'food-portion': 'The portions add up to a hair more or less than the weight that was saved',
   'food-own': 'Differs from Swole’s food or isn’t there, so it is a food of your own with the values you logged',
+  'changed-date': 'Had no possible date of its last change, so it has the import’s',
   ash: 'Swole doesn’t count ash',
 } as const;
 export type Rule = keyof typeof RULES;
@@ -164,7 +165,12 @@ export class Run {
   past = (at: number) => at >= 0 && at <= this.to.now;
 
   /** The time a record says it was changed, or the export's when it can't have been. */
-  changedAt = (at: number | null | undefined) => new Date(Math.floor(at != null && this.past(at) ? at : this.to.now)).toISOString();
+  changedAt(at: number | null | undefined, note?: Note): string {
+    const possible = at != null && this.past(at);
+    const changed = new Date(Math.floor(possible ? at : this.to.now)).toISOString();
+    if (!possible) note?.('changed-date', 'updatedAt', at ?? null, changed);
+    return changed;
+  }
 
   /** The person's day of the export. */
   get today() {

@@ -255,7 +255,7 @@ export function templatesOf(run: Run, account: OldAccount, exercises: Exercises)
     const name = uniqueTemplateName(wanted, named);
     if (name !== wanted) note('name-numbered', 'title', wanted, name);
     named.push({ id, name });
-    const at = run.changedAt(t.updatedAt);
+    const at = run.changedAt(t.updatedAt, note);
     return [{
       id: run.became('template', t.id, id),
       name,
@@ -352,7 +352,7 @@ export function routinesOf(run: Run, account: OldAccount, made: MadeTemplates): 
     const history = past.filter((h) => within(h.date)).slice(-HISTORY_MOST);
     if (history.length < past.length) note('routine-history', 'history', past, history.length);
     ids.set(r.id, id);
-    const at = run.changedAt(r.updatedAt);
+    const at = run.changedAt(r.updatedAt, note);
     return [
       {
         id: run.became('routine', r.id, id),

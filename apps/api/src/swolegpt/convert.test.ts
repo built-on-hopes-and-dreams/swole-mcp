@@ -187,7 +187,7 @@ test('a routine, by hand: its days point at the right templates', () => {
 });
 
 test('an own exercise whose share of body weight changed since: the number stays, and the change is listed', () => {
-  const dip = { id: 'dip', name: 'My dip', muscles: [{ slug: 'triceps', share: 1 }], loadFraction: 1, categories: ['strength'], equipment: ['bodyweight'], movementPattern: 'other', metrics: [{ key: 'weight', kind: 'weight' }, { key: 'reps', kind: 'count' }], setTypes: ['main'], defaultSetCount: 3, defaultValues: { weight: null, reps: 10 }, custom: true };
+  const dip = { id: 'dip', name: 'My dip', muscles: [{ slug: 'triceps', share: 1 }], loadFraction: 1, categories: ['strength'], equipment: ['bodyweight'], movementPattern: 'other', metrics: [{ key: 'weight', kind: 'weight' }, { key: 'reps', kind: 'count' }], setTypes: ['main'], defaultSetCount: 3, defaultValues: { weight: null, reps: 10 }, custom: true, updatedAt: T };
   const m = made({
     ...NOTHING,
     exercises: [dip],
