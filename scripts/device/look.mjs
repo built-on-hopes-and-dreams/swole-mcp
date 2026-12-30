@@ -2,123 +2,55 @@
  * What is being settled on a connected emulator (.github/workflows/look.yml): changing this file and pushing runs
  * it in minutes: pictures of screens, or parts of a round alone.
  *   node scripts/device/look.mjs <folder for the pictures>
- *   node … look.mjs --log <lifter|foods|newcomer|little>: puts what one made-up person has logged on the LOCAL stack: weights
- *   that climb, steps and closed food days; real foods on some of them; nothing; or one workout, one night and one weigh-in
+ * Now: a night logged again and again as the everyday round does it, to see what a Save that saved nothing was.
  */
 import { execFileSync } from 'node:child_process';
-import { LIFTER, NEWCOMER } from './lifter.mjs';
-import { H, W, drag, find, go, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
+import { LIFTER } from './lifter.mjs';
+import { H, find, go, like, logged, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
 
-const HOUR = 3_600_000;
-const ago = (days, hours = 0) => new Date(Date.now() - days * 24 * HOUR + hours * HOUR).toISOString();
-const day = (days) => ago(days).slice(0, 10);
-const sets = (n, values) => Array.from({ length: n }, () => ({ values }));
-const lift = (days, name, exercises) => ['log_workout', { name, startedAt: ago(days, -1), endedAt: ago(days), exercises: exercises.map(([exerciseId, s]) => ({ exerciseId, sets: s })) }];
-const agree = async (purpose) => ['give_consent', { purpose, noticeVersion: (await import('@swole/shared')).CONSENT_NOTICES[purpose].version }];
-
-/** A lifter whose weights climb, who counts steps and closes their food days: what the seed leaves out. */
-async function plenty() {
-  const { member } = await import('./member.mjs');
-  const m = await member(LIFTER, 'token?grant_type=password');
-  for (let w = 7; w >= 0; w--) {
-    await m.push(lift(w * 7 + 1.3, 'Heavy push', [['cat-bench', sets(3, { load: 82.5 + (7 - w) * 1.25, reps: 6 })], ['cat-triceps-pushdown', sets(3, { load: 26, reps: 12 })]]));
-    await m.push(lift(w * 7 + 4.3, 'Heavy legs', [['cat-squat', sets(3, { load: 102.5 + (7 - w) * 2.5, reps: 5 })]]));
-  }
-  const origin = 'com.example.steps';
-  await m.push(await agree('health_connect'));
-  for (const from of [0, 14]) await m.push(['import_health_records', { platform: 'health_connect', origins: [{ packageName: origin, label: 'Steps' }], records: Array.from({ length: 14 }, (_, i) => i + from).map((d) => ({ kind: 'steps', origin, day: day(d), steps: d ? 7400 + ((d * 1370) % 4200) : 1800 })) }]);
-  // A day's completeness is set while it lasts, so the days gone by are closed in the throwaway database itself.
-  const mine = "(select owner_id from app.profiles where username = 'checklifter')";
-  execFileSync('psql', [process.env.DB_URL, '-v', 'ON_ERROR_STOP=1', '-q', '-c', `do $$ declare me uuid := ${mine}; begin
-    perform set_config('swole.change_set', (select id::text from sync.change_sets where owner_id = me and seq is not null order by seq desc limit 1), true);
-    insert into app.day_statuses (owner_id, day, kind, complete, utc_offset_min) select me, d::date, 'training', true, 0 from generate_series(current_date - 9, current_date - 1, interval '1 day') d on conflict do nothing;
-  end $$`], { stdio: 'inherit' });
-}
-
-/** Real foods of the catalogue on four days, on a vegetarian's pins: nutrients of every group, some of them unknown. */
-async function foods() {
-  const { member } = await import('./member.mjs');
-  const m = await member(LIFTER, 'token?grant_type=password');
-  await m.push(['update_lifestyle_settings', { dietType: 'vegetarian', calcBasis: 'male' }]);
-  for (const d of [0, 1, 2, 3]) await m.push(['log_food', { at: ago(d, -0.2), items: [{ foodId: 'f-in-roti', amount: 120 }, { foodId: 'f-in-dal-tadka', amount: 250 }] }]);
-}
-
-async function put(what) {
-  const { member, newMember } = await import('./member.mjs');
-  if (what === 'lifter') await plenty();
-  else if (what === 'foods') await foods();
-  else if (what === 'newcomer') await newMember(NEWCOMER);
-  else if (what === 'little') {
-    const m = await member(NEWCOMER, 'token?grant_type=password');
-    await m.push(await agree('health_data'));
-    await m.push(lift(3, 'First day', [['cat-bench', sets(3, { load: 40, reps: 8 })], ['cat-pullups', sets(3, { reps: 5 })]]));
-    await m.push(['log_sleep', { startAt: ago(1, -8), endAt: ago(1) }], ['log_weight', { massKg: 69.6, at: ago(2) }]);
-  } else throw new Error(`no such person: ${what}`);
-}
-
-// What the shared code is needed for runs as the seed does, in a process of its own.
-const log = (who) => execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/look.mjs', '--log', who], { stdio: 'inherit' });
-if (process.argv[2] === '--log') {
-  await put(process.argv[3]);
-  process.exit();
-}
-
-/** The whole of a page, one screen after another. */
-async function whole(name, most = 12) {
-  let before = '';
-  for (let i = 1; i <= most; i++) {
-    picture(`${name}-${i}`);
-    drag(W * 0.02, H * 0.8, W * 0.02, H * 0.2, 1200);
-    await wait(1100);
-    const now = seen().map((n) => `${n.text}${n.says}${n.y0}`).join();
-    if (now === before) break;
-    before = now;
-  }
-}
-const orchid = async () => {
-  go('/profile/themes');
-  tap(await find(/^Orchid$/));
-  await wait(1500);
+const server = (q) => execFileSync('psql', [process.env.DB_URL, '-At', '-c', q], { encoding: 'utf8' }).trim();
+const me = server(`select id from auth.users where email = '${LIFTER.email}'`);
+const latest = `select id from app.sleep_sessions where owner_id = '${me}' and is_main order by end_at desc limit 1`;
+const count = () => server(`select count(*) from app.sleep_sessions where owner_id = '${me}' and reported_awakenings = 3 and end_at > now() - interval '2 days'`);
+const press = async (what) => tap(await find(what));
+const until = async (ok, ms) => {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(500)) if (ok()) return true;
+  return false;
 };
+const open = () => seen().some((n) => /^Log sleep$/.test(n.text) && n.y1 < H * 0.4);
 
-const up = async (times) => {
-  for (let i = 0; i < times; i++) {
-    drag(W * 0.02, H * 0.25, W * 0.02, H * 0.85, 250);
-    await wait(500);
-  }
-};
-
-// Every place that lists nutrients: a day's sheet, the weeks, the pins, a food's form and the value to report.
-log('lifter');
-log('foods');
 await use(async () => {
-  await orchid();
-  go('/diet/day');
-  tap(await find(/Protein/, { ms: 60_000 }));
-  await find(/^This day$/);
-  await wait(1500);
-  await whole('day', 12);
-  // The sheet lies over whatever page opens next.
-  sh('input', 'keyevent', '4');
-  await wait(1200);
-  go('/diet/targets');
-  tap(await find(/^Recalculate$/, { ms: 60_000 }));
-  await scrollTo(/^Pinned nutrients$/, 0.3);
-  await whole('pins', 4);
-  go('/diet/food');
-  await find(/^New food$/, { ms: 60_000 });
-  await wait(1500);
-  sh('input', 'keyevent', '111');
-  await wait(800);
-  await whole('form', 3);
-  tap(await scrollTo(/^More nutrients/, 0.3));
-  await wait(1500);
-  await up(6);
-  await whole('form-all', 9);
-  go('/diet/portion?food=f-in-roti');
-  tap(await find(/^Report a value$/, { ms: 60_000 }));
-  await wait(1200);
-  tap(await find(/What looks wrong/));
-  await wait(1200);
-  await whole('report', 6);
+  const end = Date.now() + 22 * 60_000;
+  for (let i = 1; Date.now() < end; i++) {
+    const old = server(latest);
+    go(`/sleep/log?id=${old}`);
+    await press(/^Delete$/);
+    if (!(await until(() => server(`select count(*) from app.sleep_sessions where id = '${old}'`) === '0', 60_000))) throw new Error('the delete never reached the server');
+    go('/sleep/log');
+    await press(/^More$/);
+    tap(await scrollTo(/^Awakenings$/, 0.3));
+    await find(/^Awakenings$/, { kind: 'EditText' });
+    await type(seen().filter((n) => n.kind.includes('EditText')).findIndex(like(/^Awakenings$/)), '3');
+    if (seen().some(like(/^Next$/))) {
+      await press(/^Done$/);
+      await wait(900);
+    }
+    await find(/^Save$/);
+    const all = seen().filter(like(/^Save$/)).filter((n) => n.y1 > n.y0);
+    const at = all.at(-1);
+    const from = Date.now();
+    tap(at);
+    if (await until(() => !open(), 6000)) {
+      const got = await until(() => count() !== '0', 60_000);
+      console.log(`${i}: saved, the form left after ${Date.now() - from} ms, on the server: ${got}`);
+      if (!got) throw new Error('the form left and nothing reached the server');
+      continue;
+    }
+    console.log(`${i}: THE FORM STAYED. Tapped ${Math.round(at.x)},${Math.round(at.y)} of ${JSON.stringify(all.map((n) => [n.kind, n.x, n.y0, n.y1]))}; Save now at ${JSON.stringify(seen().filter(like(/^Save$/)).map((n) => [n.x, n.y0, n.y1]))}. On the server: ${count()}. On the screen: ${words()}`);
+    for (const l of logged(/ReactNativeJS/).slice(-15)) console.log(l);
+    picture(`stayed-${i}`);
+    await press(/^Save$/);
+    console.log(`${i}: pressed once more: ${(await until(() => !open(), 6000)) ? 'the form left' : 'IT STAYED AGAIN'}, on the server: ${await until(() => count() !== '0', 30_000)}`);
+    picture(`pressed-again-${i}`);
+  }
 });
