@@ -12,8 +12,21 @@ export interface TimePoint {
   y: number;
 }
 
+/** A line over more days than this without a reading is drawn dashed and quiet: it joins two readings, it was not measured. */
+const GAP_DAYS = 14;
+
 const MONTH_DAY = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 const dayText = (n: number) => MONTH_DAY.format(new Date(`${keyOfDay(n)}T12:00:00`));
+
+/** The parts of a line with no gap in them, of two points or more. */
+export function stretches(line: readonly TimePoint[]): TimePoint[][] {
+  const out: TimePoint[][] = [];
+  line.forEach((p, i) => {
+    if (i && p.x - line[i - 1]!.x <= GAP_DAYS) out[out.length - 1]!.push(p);
+    else out.push([p]);
+  });
+  return out.filter((s) => s.length > 1);
+}
 
 /**
  * Values over calendar time (the weight trend, body fat by method, one tape site): raw readings as
@@ -88,9 +101,13 @@ export const TimeChart = memo(function TimeChart({
             ))}
             <Line x1={0} y1={height - pad} x2={plotW} y2={height - pad} stroke={t.colors.line} strokeWidth={t.effects.hairline} />
             {marker != null && marker >= from && marker <= to ? <Line x1={xOf(marker)} y1={0} x2={xOf(marker)} y2={height} stroke={t.colors.edge} strokeWidth={t.effects.hairline} strokeDasharray={t.effects.dash.guide} /> : null}
-            {line && line.length > 1 ? (
-              <Polyline points={line.map((p) => `${xOf(p.x)},${yOf(p.y)}`).join(' ')} stroke={t.colors.accent} strokeWidth={t.size.line} fill="none" strokeLinejoin="round" />
-            ) : null}
+            {stretches(line ?? []).map((s) => (
+              <Polyline key={`l${s[0]!.x}`} points={s.map((p) => `${xOf(p.x)},${yOf(p.y)}`).join(' ')} stroke={t.colors.accent} strokeWidth={t.size.line} fill="none" strokeLinejoin="round" />
+            ))}
+            {(line ?? []).map((p, i) => {
+              const before = line![i - 1];
+              return before && p.x - before.x > GAP_DAYS ? <Line key={`g${p.x}`} x1={xOf(before.x)} y1={yOf(before.y)} x2={xOf(p.x)} y2={yOf(p.y)} stroke={t.colors.inkMuted} strokeWidth={t.effects.hairline} strokeDasharray={t.effects.dash.guide} /> : null;
+            })}
             {dots.map((d, i) => (
               <Circle key={`d${i}`} cx={xOf(d.x)} cy={yOf(d.y)} r={d.x === selected ? t.size.dot : t.size.dot / 2} fill={d.x === selected ? t.colors.accent : t.colors.inkMuted} />
             ))}

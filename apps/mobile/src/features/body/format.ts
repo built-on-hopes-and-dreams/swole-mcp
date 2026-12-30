@@ -19,15 +19,20 @@ export const movedText = (units: ResolvedUnits, kind: string, by: number) => `${
 
 export const percentText = (fraction: number, hide: boolean) => (hide ? HIDDEN : `${Math.round(fraction * 1000) / 10}%`);
 
-const signed = (units: ResolvedUnits, kg: number) => `${kg < 0 ? '−' : kg > 0 ? '+' : ''}${formatSI(units.body_mass, Math.abs(kg))}`;
+/** With its sign, unless what shows is a plain 0. */
+const signed = (units: ResolvedUnits, kg: number) => {
+  const text = formatSI(units.body_mass, Math.abs(kg));
+  return text === formatSI(units.body_mass, 0) ? text : `${kg < 0 ? '−' : '+'}${text}`;
+};
 
 /** "losing", "steady", "gaining": the rate's whole range decides (rateDirection). */
 export const directionWord = (r: WeightRate) => ({ down: 'losing', steady: 'steady', up: 'gaining' })[rateDirection(r)];
 
-/** The weekly rate with its range (B-1: two weeks of noisy weigh-ins can't pin it down closely). */
-export function rateText(units: ResolvedUnits, r: WeightRate, hide: boolean): { value: string; range: string } {
-  if (hide) return { value: directionWord(r), range: `over ${r.windowDays} days` };
-  return { value: `${signed(units, r.kgPerWeek)} a week`, range: `likely ${signed(units, r.lowKgPerWeek)} to ${signed(units, r.highKgPerWeek)} (${r.days} weigh-in days in ${r.windowDays})` };
+/** The weekly rate with its range (B-1: two weeks of noisy weigh-ins can't pin it down closely), left out when both ends read the same. */
+export function rateText(units: ResolvedUnits, r: WeightRate, hide: boolean): { value: string; range: string | null } {
+  if (hide) return { value: directionWord(r), range: null };
+  const [low, high] = [signed(units, r.lowKgPerWeek), signed(units, r.highKgPerWeek)];
+  return { value: signed(units, r.kgPerWeek), range: low === high ? null : `Likely between ${low} and ${high} a week` };
 }
 
 /** A change in weight, signed ("−1.8 kg"), or its direction when numbers are hidden. */

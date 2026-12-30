@@ -12,7 +12,7 @@ import { dayTitle } from '../diet/days';
 import { inRange, liftText, movedLift, onDays, relativeText, weekBests, type LiftView } from './lifts';
 
 /**
- * A lift over the range (B-5): its estimated 1-rep max each day it was trained (tap for one day's), then, unless numbers are
+ * A lift over the range (B-5): its estimated 1-rep max, a dot for each day it was trained and the line through each week's best (tap for one day's), then, unless numbers are
  * hidden, the same against body weight and the weight trend on the same days.
  */
 export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, units, hide }: { lift: LiftView; trend: CommandOutput<'list_body'>['trend']; weeks: readonly Week[]; units: ResolvedUnits; hide: boolean }) {
@@ -43,7 +43,7 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, 
           width={width}
           {...span}
           dots={onDays(pts)}
-          line={onDays(pts)}
+          line={onDays(bests)}
           selected={picked}
           onSelect={setPicked}
           format={(kg) => liftText(l, kg, units)}
@@ -56,7 +56,7 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, 
           <Card gap="md">
             <Body weight="700">{relativeText(lastRel.value)}</Body>
             {rel.length > 1 ? (
-              <TimeChart width={width} height={t.size.chartSmall} {...span} dots={onDays(rel)} line={onDays(rel)} format={(r) => `${r.toFixed(2)}×`} summary={`${l.name} against body weight over ${rel.length} days, latest ${relativeText(lastRel.value)}`} />
+              <TimeChart width={width} height={t.size.chartSmall} {...span} dots={onDays(rel)} line={onDays(weekBests(l.relative, weeks))} format={(r) => `${r.toFixed(2)}×`} summary={`${l.name} against body weight over ${rel.length} days, latest ${relativeText(lastRel.value)}`} />
             ) : null}
             {trend.length ? (
               <>

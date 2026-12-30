@@ -25,9 +25,10 @@ test('weigh-ins: logged, fixed and undone through the engine; list_body gives th
   assert.equal(body.trend.length, 14);
   assert.ok(body.rate && body.rate.kgPerWeek < 0, 'losing');
   const r = rateText(units, body.rate!, false);
-  assert.match(r.value, /^−0\.\d kg a week$/);
-  assert.match(r.range, /^likely −.* to .* \(14 weigh-in days in 14\)$/);
-  assert.deepEqual(rateText(units, body.rate!, true), { value: 'losing', range: 'over 14 days' }, 'hide numbers keeps the direction only');
+  assert.match(r.value, /^−0\.\d kg$/);
+  assert.equal(r.range, null, 'weigh-ins on one line leave no range to tell');
+  assert.equal(rateText(units, { kgPerWeek: -0.2, lowKgPerWeek: -0.4, highKgPerWeek: -0.01, days: 7, windowDays: 14 }, false).range, 'Likely between −0.4 kg and 0 kg a week', 'never a minus nought');
+  assert.deepEqual(rateText(units, body.rate!, true), { value: 'losing', range: null }, 'hide numbers keeps the direction only');
   assert.equal(weightText(units, 80, true), '•••');
   assert.equal(weightText(units, 72.35, false, true), '72.35 kg', 'a weigh-in reads as typed');
   assert.equal(weightText(units, 72.35, false), '72.4 kg', 'a trend keeps one decimal');

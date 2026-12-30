@@ -74,7 +74,7 @@ export const TrendPanel = memo(function TrendPanel({
           { label: since ? `Since ${PHASE_LABEL[since.phase] ?? since.phase}` : 'In range', value: change != null ? changeText(units, change, hide) : '—' },
         ]}
       />
-      {rate ? <Label>{`Rate over ${body.rate!.windowDays} days: ${rate.range}`}</Label> : null}
+      {rate?.range ? <Label>{rate.range}</Label> : null}
       <Segmented
         inCard
         label="Rate over"

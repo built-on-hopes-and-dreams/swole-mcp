@@ -78,41 +78,22 @@ const orchid = async () => {
   await wait(1500);
 };
 
-// The Progress tab and the pages that keep their own trends (ADR 0093): with a lot logged, a little and nothing.
+// What changed on the lift and Weight pages, and the rows with little logged.
 log('lifter');
 await use(async () => {
   await orchid();
-  go('/progress');
-  tap(await find(/^12 weeks$/, { ms: 60_000 }));
-  await wait(2500);
-  picture('lots-12');
-  tap(await find(/^Sets, /));
-  await wait(900);
-  picture('lots-12-sets');
-  tap(await find(/^Volume, /));
+  await page('lift', '/progress/lift?id=cat-squat', /^4 weeks$/, 2);
+  await page('body', '/body', /^Weight$/, 1);
+  go('/body');
   tap(await find(/^4 weeks$/));
   await wait(1500);
-  await whole('lots');
-  await page('lift', '/progress/lift?id=cat-squat', /^4 weeks$/, 3);
-  await page('food', '/diet/trends', /^4 weeks$/, 4);
-  await page('sleep', '/sleep/trends', /^4 weeks$/, 3);
-  await page('steps', '/diet/steps', /^4 weeks$/, 1);
-  await page('body', '/body', /^Weight$/, 4);
-  await page('day', '/lifestyle', /^Food$/, 3);
+  picture('body-4');
 });
 sh('pm', 'clear', APP);
 log('newcomer');
-await use(async () => {
-  await orchid();
-  await page('none', '/progress', /first finished workout/);
-  await page('none-lifestyle', '/lifestyle', /^Weight trend$/, 2);
-  await page('none-weight', '/body', /^4 weeks$/, 2);
-}, NEWCOMER);
-sh('pm', 'clear', APP);
 log('little');
 await use(async () => {
   await orchid();
-  await page('little', '/progress', /^4 weeks$/);
-  await page('little-sleep', '/sleep/trends', /^4 weeks$/, 2);
-  await page('little-food', '/diet/trends', /^4 weeks$/, 1);
+  await page('little', '/progress', /^4 weeks$/, 2);
+  await page('little-body', '/body', /^4 weeks$/, 2);
 }, NEWCOMER);

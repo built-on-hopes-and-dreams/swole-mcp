@@ -13,6 +13,7 @@ import { createLiveMarks } from '../../data/marks';
 import type { DietUnits } from '../diet/format';
 import { FoodTrends, StepsTrend, type DietSummary } from '../diet/FoodTrends';
 import { SleepAndLifts, SleepWeeks } from '../sleep/SleepTrends';
+import { stretches } from '../../ui/TimeChart';
 import { nightsOf } from '../sleep/types';
 import { statContextOf } from '../workout/format';
 import { LiftOverTime } from './LiftOverTime';
@@ -136,6 +137,20 @@ test('A lift: its 1-rep max over the range, then against body weight unless numb
   const props = { lift: bench, trend: [{ day: dayBefore(8), massKg: 80, trendKg: 80 }, { day: dayBefore(1), massKg: 79, trendKg: 79.9 }], weeks: weeksEnding(DAY, 4), units };
   assert.match(words(await render(t, <LiftOverTime {...props} hide={false} />)), /104 kg \| \+4 kg in these weeks.*Against your body weight.*1\.30 × body weight.*Weight trend/s);
   assert.doesNotMatch(words(await render(t, <LiftOverTime {...props} hide />)), /body weight|Weight trend/);
+});
+
+test('A lift’s line runs through each week’s best, and a light day is a dot off it', async (t) => {
+  const light = { ...bench, points: [...bench.points, { workoutId: 'c', at: at(3), value: 70 }] };
+  const r = await render(t, <LiftOverTime lift={light} trend={[]} weeks={weeksEnding(DAY, 4)} units={units} hide />);
+  const line = r.root.findAll((n) => typeof n.type === 'string' && typeof n.props.points === 'string');
+  assert.equal(line.length, 1);
+  assert.equal(line[0]!.props.points.split(' ').length, 2, 'two weeks, two points');
+  assert.equal(r.root.findAll((n) => typeof n.type === 'string' && n.props.cx !== undefined).length, 3, 'three days, three dots');
+});
+
+test('a line is broken where nothing was measured for more than two weeks', () => {
+  const at = (...xs: number[]) => xs.map((x) => ({ x, y: 1 }));
+  assert.deepEqual(stretches(at(1, 40, 42, 56, 90)), [at(40, 42, 56)]);
 });
 
 test('Muscles: the five most worked, then all', async (t) => {
