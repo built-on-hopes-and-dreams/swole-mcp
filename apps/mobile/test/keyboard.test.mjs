@@ -39,7 +39,11 @@ test('every route with a text field puts it in a screen, a drawer or the workout
   const FIELD = /<(TextInput|Field|NoteField|QuantityField|SearchField|DateField|NumberCell|WorkoutTitleInput)\b/;
   const routes = files.filter((f) => f.path.startsWith('app/') && FIELD.test(f.text));
   assert.ok(routes.length > 20);
-  for (const f of routes) assert.match(f.text, /<(Screen|SocialScreen|TabScreen|Drawer|KeypadScrollView)\b/, f.path);
+  // The parts that hold a form are one of these themselves.
+  const HOLDS = { EditorPage: 'features/live/LiveForm.tsx', LivePage: 'features/live/LivePage.tsx', ReadingDrawer: 'features/body/ReadingEditor.tsx' };
+  for (const path of Object.values(HOLDS)) assert.match(files.find((f) => f.path === path).text, /<(Screen|Drawer)\b/, path);
+  const held = new RegExp(`<(Screen|SocialScreen|TabScreen|Drawer|KeypadScrollView|${Object.keys(HOLDS).join('|')})\\b`);
+  for (const f of routes) assert.match(f.text, held, f.path);
 });
 
 test("a form fills its drawer without a fixed height, so it can scroll when it is taller", () => {

@@ -64,9 +64,9 @@ export function NutrientGroups(p: { units: DietUnits; hide?: boolean; only?: rea
     };
     const all = groups.flatMap((x) => x.nutrients).map((n) => p.eaten(n.id));
     const notes = [
-      all.some((e) => e.listed === 'some' && !unknown(e)) ? '+ at least: some of the food doesn’t list it' : null,
+      all.some((e) => e.listed === 'some' && !unknown(e)) ? '+ at least' : null,
       all.some(unknown) ? '– not known' : null,
-      all.some((e) => e.reference && !unknown(e)) ? '% of your daily reference' : null,
+      all.some((e) => e.reference && !unknown(e)) ? '% of a day’s reference' : null,
     ].filter(Boolean);
     return (
       <Under note={notes.join(' · ')}>

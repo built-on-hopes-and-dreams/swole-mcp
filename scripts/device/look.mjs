@@ -78,9 +78,9 @@ await use(async () => {
   await orchid();
   // Pictured once its last nutrient stands there and the page is still.
   const LAST = { Vitamins: /^Choline/, Minerals: /^Iodine/ };
-  const opened = async (group, name) => {
+  const opened = async (group, name, page = false) => {
     tap(await find(new RegExp(`^${group}(,|$)`)));
-    await find(LAST[group], { ms: 20_000 });
+    await (page ? scrollTo(LAST[group], 0.3) : find(LAST[group], { ms: 20_000 }));
     await wait(3000);
     picture(name);
   };
@@ -99,13 +99,13 @@ await use(async () => {
   await scrollTo(/^Vitamins,/, 0.5);
   await wait(1500);
   picture('weeks');
-  await opened('Minerals', 'weeks-minerals');
+  await opened('Minerals', 'weeks-minerals', true);
   go('/diet/targets');
   tap(await find(/^Edit$/, { ms: 60_000 }));
   await scrollTo(/^Starts$/, 0.3);
   await wait(1200);
   picture('targets');
-  await opened('Vitamins', 'targets-vitamins');
+  await opened('Vitamins', 'targets-vitamins', true);
   go('/diet/food');
   await find(/^New food$/, { ms: 60_000 });
   await wait(1500);
@@ -114,7 +114,7 @@ await use(async () => {
   picture('food');
   await scrollTo(/^Other$/, 0.3);
   await wait(800);
-  await opened('Vitamins', 'food-vitamins');
+  await opened('Vitamins', 'food-vitamins', true);
   go('/diet/quick');
   await find(/^Quick add$/, { ms: 60_000 });
   await wait(1500);
@@ -128,5 +128,5 @@ await use(async () => {
   await find(/^Vitamins/);
   await wait(1200);
   picture('report');
-  await opened('Vitamins', 'report-vitamins');
+  await opened('Vitamins', 'report-vitamins', true);
 });

@@ -23,7 +23,7 @@ export const MEASURES = {
     ring: 120,
     calendarDot: 4,
     checkSmall: 24,
-    readRow: 32,
+    readRow: 28,
     readShare: 44,
     skeleton: { line: 32, dayBar: 36, row: 64, stat: 72, card: 96, list: 160, form: 200, sheet: 240, foodCard: 300, page: 320 },
     columns: { two: '45%', three: '33%', half: '50%', amount: '28%', title: '70%', short: '60%' },

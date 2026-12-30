@@ -178,7 +178,7 @@ export function NutrientsSheet({ day, pinned, units, hide }: { day: FoodDay; pin
   const n = day.entries.length;
   return (
     <View style={{ gap: t.space.md }}>
-      <SheetTitle glyph="layers" kicker="Nutrients" title={dayTitle(day.day)} />
+      <SheetTitle glyph="layers" kicker={`Nutrients · ${dayTitle(day.day)}`} />
       {n ? (
         <NutrientGroups
           units={units}
