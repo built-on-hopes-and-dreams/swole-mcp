@@ -98,6 +98,9 @@ await use(async () => {
   await find(/^This day$/);
   await wait(1500);
   await whole('day', 12);
+  // The sheet lies over whatever page opens next.
+  sh('input', 'keyevent', '4');
+  await wait(1200);
   go('/diet/targets');
   tap(await find(/^Recalculate$/, { ms: 60_000 }));
   await scrollTo(/^Pinned nutrients$/, 0.3);
