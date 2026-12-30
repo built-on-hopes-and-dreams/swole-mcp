@@ -88,13 +88,10 @@ await use(async () => {
     tap(await scrollTo(l, 0.3));
     await wait(700);
   }
-  await page('lots', '/progress', /^4 weeks$/);
-  go('/');
-  await wait(1200);
   go('/progress');
   tap(await scrollTo(/^12 weeks$/));
   await wait(2500);
-  await whole('lots-12', 9);
+  await whole('lots-12', 13);
   await page('day', '/lifestyle', /^Food$/, 3);
   await page('body', '/body', /^Weight$/, 4);
   await page('sleep', '/sleep/day', /^Sleep$/, 4);
