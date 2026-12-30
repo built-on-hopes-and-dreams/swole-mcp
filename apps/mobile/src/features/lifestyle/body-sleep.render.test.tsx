@@ -70,7 +70,8 @@ test('trend panel: the rate with its range and window; hide numbers drops the ch
   const { body } = await aBody();
   const props = { body, units, width: 360, from: FROM, to: DAY, cycleDays: [dayBefore(3)], phase: { from: dayBefore(10), phase: 'cut' }, rateWindow: 14 as const, onRateWindow: noop };
   let s = text(await render(t, <TrendPanel {...props} hide={false} />));
-  assert.match(s, /Likely between −/);
+  assert.match(s, /"A week"/);
+  assert.match(s, /"−0\.\d kg"/);
   assert.match(s, /Since cut/);
   assert.match(s, /"Polyline"/, 'the smoothed line');
   // A phase that began before the range: the change shown is the range's, and it says so.
