@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { InfoButton } from './InfoButton';
+import { AboutName } from './AboutName';
 import { Body, Label } from './Text';
 
 /**
@@ -14,12 +14,11 @@ export function SectionTitle({ title, detail, about, action }: { title: string; 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <AboutName name={title} about={about}>
           <Body accessibilityRole="header" weight="700" style={{ flexShrink: 1, fontSize: t.type.section, lineHeight: Math.round(t.type.section * t.type.boldLeading) }}>
             {title}
           </Body>
-          {about ? <InfoButton title={title} about={[{ text: about }]} /> : null}
-        </View>
+        </AboutName>
         {detail ? <Label>{detail}</Label> : null}
       </View>
       {action}

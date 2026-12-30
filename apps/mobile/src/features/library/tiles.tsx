@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import type { ExerciseSummary, RoutineOverview, WorkoutExercise } from '@swole/shared';
+import type { ExerciseSummary, GlyphSlot, RoutineOverview, WorkoutExercise } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { Body, Label } from '../../ui/Text';
@@ -65,26 +65,35 @@ function Badge({ text }: { text: string }) {
   );
 }
 
+/** A tile's top: its mark with a word about it, then its name. */
+function TileHead({ glyph, says, lit, name }: { glyph: GlyphSlot; says: string; lit: boolean; name: string }) {
+  const t = useTheme();
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <Glyph name={glyph} size={t.type.kickerGlyph} color={lit ? t.colors.accent : t.colors.inkMuted} />
+        <Label tone={lit ? 'accent' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>
+          {says}
+        </Label>
+      </View>
+      <Body weight="700" numberOfLines={2} style={{ fontSize: t.type.heading, lineHeight: 22 }}>
+        {name}
+      </Body>
+    </>
+  );
+}
+
 /**
  * A template on the shelf: how big it is, its name, and when you last trained it.
  * `draft`: your unsaved edit. `starter`: a starter plan (templates/choices.ts), not a template of
  * yours, so it says so instead of "Not used yet".
  */
 export function TemplateTile({ template, lastUsed, draft = false, starter = false, width, onPress }: { template: { name: string; exercises: readonly Pick<WorkoutExercise, 'sets'>[] }; lastUsed: string | null; draft?: boolean; starter?: boolean; width: number; onPress: () => void }) {
-  const t = useTheme();
   const name = template.name.trim() || 'New template';
   const when = draft ? 'Not saved yet' : starter ? 'Starter plan' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
   return (
     <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-        <Glyph name="template" size={t.type.kickerGlyph} color={t.colors.accent} />
-        <Label tone="accent" numberOfLines={1} style={{ flex: 1 }}>
-          {planSummary(template.exercises)}
-        </Label>
-      </View>
-      <Body weight="700" numberOfLines={2} style={{ fontSize: t.type.heading, lineHeight: 22 }}>
-        {name}
-      </Body>
+      <TileHead glyph="template" says={planSummary(template.exercises)} lit name={name} />
       <Label tone={draft ? 'accent' : 'muted'} numberOfLines={1}>
         {when}
       </Label>
@@ -103,15 +112,7 @@ export function RoutineTile({ name, overview, next, width, onPress }: { name: st
   const live = overview.state === 'running';
   return (
     <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${STATE_TEXT[overview.state]}, ${next}, ${done} of ${total} done`}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-        <Glyph name="calendar" size={t.type.kickerGlyph} color={live ? t.colors.accent : t.colors.inkMuted} />
-        <Label tone={live ? 'accent' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>
-          {STATE_TEXT[overview.state]}
-        </Label>
-      </View>
-      <Body weight="700" numberOfLines={2} style={{ fontSize: t.type.heading, lineHeight: 22 }}>
-        {name}
-      </Body>
+      <TileHead glyph="calendar" says={STATE_TEXT[overview.state]} lit={live} name={name} />
       <Body tone="muted" numberOfLines={2} style={{ flexGrow: 1 }}>
         {next}
       </Body>

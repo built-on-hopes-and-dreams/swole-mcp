@@ -1,20 +1,21 @@
+import { sideStats } from '../../../../../features/workout/RecapParts';
 import { LivePage } from '../../../../../features/live/LivePage';
 import { WorkoutMediaBlock } from '../../../../../features/media/AddMedia';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { bestMedal, recordAchievements } from '@swole/shared';
+import { bestMedal } from '@swole/shared';
 import { useStatBasis } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
-import { durationOf, headlineOf, supportingStats, workoutStats } from '../../../../../features/workout/format';
+import { durationOf, headlineOf, workoutStats } from '../../../../../features/workout/format';
 import { useActiveWorkout } from '../../../../../features/workout/hooks';
 import { useWorkout, useWorkoutForeignVersion } from '../../../../../features/workout/history';
 import { WORKOUT, planFields } from '../../../../../features/live/fields';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { FuelStrip } from '../../../../../features/workout/FuelStrip';
 import { ExerciseRail, ScorePanel } from '../../../../../features/workout/WorkoutSummary';
-import { BlockHead, ExerciseBreakdown, RecapBlock, STAT_GLYPH, ScoreFace } from '../../../../../features/workout/RecapParts';
+import { BlockHead, ExerciseBreakdown, RecapBlock, ScoreFace } from '../../../../../features/workout/RecapParts';
 import { changeFrom, changeText, exerciseLines } from '../../../../../features/workout/recap';
 import { TemplateOffer } from '../../../../../features/templates/TemplateOffer';
 import { usePreviousTemplateWorkout } from '../../../../../features/templates/hooks';
@@ -25,9 +26,8 @@ import { useUserScope } from '../../../../../user/UserScope';
 import { useLiveMarkView } from '../../../../../data/useMarks';
 import { LiveMark } from '../../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../../ui/Button';
-import { Medal, MEDAL_NAMES } from '../../../../../ui/Medal';
+import { Medal } from '../../../../../ui/Medal';
 import { Screen } from '../../../../../ui/Screen';
-import { type Stat } from '../../../../../ui/StatStrip';
 import { PageNote } from '../../../../../ui/PageNote';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Label } from '../../../../../ui/Text';
@@ -68,7 +68,6 @@ export default function Recap() {
   const stats = workoutStats(w, ctx, units);
   const head = headlineOf(stats);
   const moved = prev ? changeFrom(head.value, workoutStats(prev, { ...basis, bodyMassKg: prev.bodyMassKg ?? profile.bodyMassKg }, units)[head.id].value) : null;
-  const medals = recordAchievements(w.records).length;
   const medal = bestMedal(w.records);
   const isFresh = fresh === '1';
   // The plan as it was in the workout (skipped sets too): only right after finishing. Once an agent
@@ -82,17 +81,7 @@ export default function Recap() {
     </RecapBlock>
   );
 
-  const side: Stat[] = [
-    { label: 'Time', value: durationOf(w), icon: 'timer' },
-    ...supportingStats(stats, 1).map(({ id, ...s }) => ({ ...s, icon: STAT_GLYPH[id] })),
-    {
-      label: 'PRs',
-      value: String(medals),
-      icon: 'trophy',
-      tone: medals > 0 ? 'accent' : 'ink',
-      lead: medal ? { mark: <Medal rank={medal} />, label: `best ${MEDAL_NAMES[medal].toLowerCase()} medal` } : undefined,
-    },
-  ];
+  const side = sideStats(stats, durationOf(w), w.records);
 
   return (
     <LivePage agent={agent} what="workout" title={w.name} mark={WORKOUT.name} root footer={<PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />}>

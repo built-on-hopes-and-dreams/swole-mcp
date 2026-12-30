@@ -1,3 +1,4 @@
+import { ExerciseNote } from './ExerciseNote';
 import { memo, useCallback, useMemo, useState } from 'react';
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, useSharedValue } from 'react-native-reanimated';
 import { Pressable, View } from 'react-native';
@@ -9,7 +10,7 @@ import { CELL_H } from '../../ui/cellSize';
 import { IconButton } from '../../ui/IconButton';
 import { Dimmed } from '../../ui/focus/FocusDim';
 import { useDialog } from '../../ui/dialog/DialogHost';
-import { NoteBox, NoteField } from '../../ui/NoteField';
+import { NoteBox } from '../../ui/NoteField';
 import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { SupersetSheet } from './SupersetSheets';
 import { Body, Label } from '../../ui/Text';
@@ -180,7 +181,7 @@ export const ExerciseCard = memo(function ExerciseCard({
           {a && noteOpen ? (
             <LiveMark field={planFields(ed.plan).exerciseNote(e.id)} active={open}>
               <Dimmed owner={`note:${e.id}`}>
-                <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" spotlight={`note:${e.id}`} />
+                <ExerciseNote exercise={e} actions={a} spotlight={`note:${e.id}`} />
               </Dimmed>
             </LiveMark>
           ) : null}

@@ -65,40 +65,39 @@ export function upgradeCommand({ command, input }: QueuedCommand, at: string): [
 /** When a command was given, on this phone's clock and so on its local day. */
 const givenAt = (iso: string) => localIsoTime(new Date(iso));
 
-/** Most need nothing, and an update writes no more than it must: a phone may be nearly full. */
-const changed = (was: { command: string; input: string }, now: QueuedCommand) => was.command !== now.command || was.input !== JSON.stringify(now.input);
+/**
+ * Gives a kept change today's name and shape, writing only one that differs (a phone may be nearly full), and
+ * resolves the further changes it splits into, each with an id of its own.
+ */
+function rewrite(sql: SqlDb, table: '_pending' | '_changes' | '_rejected', m: { change_id: string; command: string; input: string }, iso: string): { changeId: string; command: string; input: string }[] {
+  const [first, ...more] = upgradeCommand({ command: m.command, input: JSON.parse(m.input) as Input }, givenAt(iso));
+  const input = JSON.stringify(first.input);
+  if (m.command !== first.command || m.input !== input) sql.runSync(`UPDATE ${table} SET command = ?, input = ? WHERE change_id = ?`, first.command, input, m.change_id);
+  return more.map((c, i) => ({ changeId: derivedUuid(m.change_id, 'upgraded', String(i)), command: c.command, input: JSON.stringify(c.input) }));
+}
 
 /** Rewrites the outbox and the refused changes the user can still send again. Runs inside the caller's transaction. */
 export function upgradeOutbox(sql: SqlDb, nextMutationId: () => number): void {
   // An answered one is renamed too: a refusal is shown, and tried again, by its name. Only what is still to be sent is split.
-  const queued = sql.getAllSync<{ answered: number; id: number; change_id: string; command: string; input: string; issued_at: string; base_seq: number }>(
-    'SELECT result IS NOT NULL AS answered, id, change_id, command, input, issued_at, base_seq FROM _pending ORDER BY id',
+  const queued = sql.getAllSync<{ answered: number; change_id: string; command: string; input: string; issued_at: string; base_seq: number }>(
+    'SELECT result IS NOT NULL AS answered, change_id, command, input, issued_at, base_seq FROM _pending ORDER BY id',
   );
   for (const m of queued) {
-    const [first, ...more] = upgradeCommand({ command: m.command, input: JSON.parse(m.input) as Input }, givenAt(m.issued_at));
-    if (changed(m, first)) sql.runSync('UPDATE _pending SET command = ?, input = ? WHERE id = ?', first.command, JSON.stringify(first.input), m.id);
+    const more = rewrite(sql, '_pending', m, m.issued_at);
     if (m.answered) continue;
-    for (const [i, c] of more.entries())
+    for (const c of more)
       sql.runSync(
         'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)',
         nextMutationId(),
-        derivedUuid(m.change_id, 'upgraded', String(i)),
+        c.changeId,
         c.command,
-        JSON.stringify(c.input),
+        c.input,
         m.issued_at,
         m.base_seq,
       );
   }
   // What an undo reads of a change, by the same name.
-  for (const m of sql.getAllSync<{ change_id: string; command: string; input: string; issued_at: string }>('SELECT change_id, command, input, issued_at FROM _changes')) {
-    const [first] = upgradeCommand({ command: m.command, input: JSON.parse(m.input) as Input }, givenAt(m.issued_at));
-    if (changed(m, first)) sql.runSync('UPDATE _changes SET command = ?, input = ? WHERE change_id = ?', first.command, JSON.stringify(first.input), m.change_id);
-  }
-  const refused = sql.getAllSync<{ change_id: string; command: string; input: string; at: string; error: string }>('SELECT change_id, command, input, at, error FROM _rejected');
-  for (const r of refused) {
-    const [first, ...more] = upgradeCommand({ command: r.command, input: JSON.parse(r.input) as Input }, givenAt(r.at));
-    if (changed(r, first)) sql.runSync('UPDATE _rejected SET command = ?, input = ? WHERE change_id = ?', first.command, JSON.stringify(first.input), r.change_id);
-    for (const [i, c] of more.entries())
-      sql.runSync('INSERT INTO _rejected (change_id, command, input, error, at) VALUES (?, ?, ?, ?, ?)', derivedUuid(r.change_id, 'upgraded', String(i)), c.command, JSON.stringify(c.input), r.error, r.at);
-  }
+  for (const m of sql.getAllSync<{ change_id: string; command: string; input: string; issued_at: string }>('SELECT change_id, command, input, issued_at FROM _changes')) rewrite(sql, '_changes', m, m.issued_at);
+  for (const r of sql.getAllSync<{ change_id: string; command: string; input: string; at: string; error: string }>('SELECT change_id, command, input, at, error FROM _rejected'))
+    for (const c of rewrite(sql, '_rejected', r, r.at)) sql.runSync('INSERT INTO _rejected (change_id, command, input, error, at) VALUES (?, ?, ?, ?, ?)', c.changeId, c.command, c.input, r.error, r.at);
 }

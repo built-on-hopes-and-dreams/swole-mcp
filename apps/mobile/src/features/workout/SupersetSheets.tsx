@@ -1,3 +1,4 @@
+import { ExerciseNote } from './ExerciseNote';
 import { useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { SUPERSET_MAX, UNITS, blockOf, memberLetter, metric, roundOrder, setLabels, setName, type Block, type ResolvedUnits, type UnitId, type WorkoutExercise } from '@swole/shared';
@@ -5,7 +6,6 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { ChipChoice } from '../../ui/ChipSelect';
 import { NavList, NavRow } from '../../ui/NavRow';
-import { NoteField } from '../../ui/NoteField';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { TextButton } from '../../ui/TextButton';
 import { rowHeight, textPad } from '../../ui/nest';
@@ -166,7 +166,7 @@ export function MemberSheet({
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Superset" glyph="link" title={e.name} lead={<MemberBadge member={member} size={28} />} />
-      <NoteField label="Note" value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" />
+      <ExerciseNote label="Note" exercise={e} actions={a} />
       {e.metrics.map((m) => {
         const choices = unitChoices(m);
         const unit = unitFor(m, { display }, units);

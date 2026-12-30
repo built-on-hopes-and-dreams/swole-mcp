@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { PROGRESSION_SETS_MAX, UNITS, WORKING_SET_TYPES, loadMetricOf, metric, offeredSetTypes, progressionStepName, setLabels, setType, usableUnits, type ClimbMetric, type Progression, type ProgressionSet, type SetTypeId, type UnitId } from '@swole/shared';
+import { PROGRESSION_SETS_MAX, UNITS, WORKING_SET_TYPES, loadMetricOf, metric, offeredSetTypes, progressionStepName, setLabels, usableUnits, type ClimbMetric, type Progression, type ProgressionSet, type SetTypeId, type UnitId } from '@swole/shared';
 import { guarded } from '../../../../features/diet/actions';
 import { useExercise, useExercisePref } from '../../../../features/exercises/catalog';
 import type { LibraryExercise } from '../../../../features/exercises/library';
@@ -22,7 +22,7 @@ import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { SelectField } from '../../../../ui/SelectField';
 import { SettingRow, ValueCell } from '../../../../ui/SettingRow';
-import { setTypeMark } from '../../../../ui/SetMark';
+import { setTypeOptions } from '../../../../ui/SetMark';
 import { CELL_H } from '../../../../ui/cellSize';
 import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
 import { NavList, NavRow } from '../../../../ui/NavRow';
@@ -237,7 +237,7 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
     return [...(ex.setTypes.includes('warmup') ? [{ ...plain('warmup'), loadPercent: percents ? 50 : null }] : []), ...working];
   };
   const put = (i: number, patch: Partial<ProgressionSet>) => onChange(f.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const options = ex.setTypes.map((id) => ({ value: id, label: setType(id).label, mark: { text: setTypeMark(id), color: t.colors.setType[id] } }));
+  const options = setTypeOptions(t, ex.setTypes);
   const labels = setLabels(f.sets);
   const climbUnit = unitFor(f.climb, { display }, units);
   /** One column's share of the row; a header sits straight over its cells. */

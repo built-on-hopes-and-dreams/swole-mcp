@@ -40,10 +40,15 @@ export interface RoutineRow {
   overview: RoutineOverview;
 }
 
+/** The routines on the go or to come, with the workouts done for them; `days` moves when a date changes. */
+function useLiveRoutines() {
+  const data = useRoutineData((engine) => ({ routines: liveRoutines(engine), scheduled: scheduledWorkouts(engine) }));
+  return { data, days: useDays(data.routines) };
+}
+
 /** The user's routines with where each stands; running ones first. Local db: instant. */
 export function useRoutines(): RoutineRow[] {
-  const data = useRoutineData((engine) => ({ routines: liveRoutines(engine), scheduled: scheduledWorkouts(engine) }));
-  const days = useDays(data.routines);
+  const { data, days } = useLiveRoutines();
   return useMemo(() => {
     const now = Date.now();
     const done = doneFor(data.routines, data.scheduled);
@@ -77,8 +82,7 @@ export function useRoutine(id: string | null | undefined): (RoutineRow & { delet
 
 /** What routines have for today (or next), across all of them, for Home. */
 export function useNextRoutineWorkouts(): DueWorkout[] {
-  const data = useRoutineData((engine) => ({ routines: liveRoutines(engine), scheduled: scheduledWorkouts(engine) }));
-  const days = useDays(data.routines);
+  const { data, days } = useLiveRoutines();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `days` is when "today" changes
   return useMemo(() => nextWorkouts(data.routines, doneFor(data.routines, data.scheduled), Date.now()), [data, days]);
 }

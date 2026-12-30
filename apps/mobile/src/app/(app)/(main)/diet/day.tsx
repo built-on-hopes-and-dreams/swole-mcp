@@ -1,14 +1,14 @@
+import { grouped } from '../../../../lib/grouped';
+import { DayTop } from '../../../../features/diet/DayTop';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { localIsoTime, offsetOf, type DayKind } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
-import { DayHeader } from '../../../../features/diet/DayHeader';
 import { KindSwitch, MealSection, TotalsCard, WorkoutMarker, timeline, type DayEntry } from '../../../../features/diet/DayParts';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useShownFood } from '../../../../features/diet/hooks';
 import { foodBriefs } from '../../../../features/diet/lists';
 import { EntryMenu, LiveNutrientsSheet, MealMenu, copyDaySheet, type Then } from '../../../../features/diet/menus';
-import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { StackPicker } from '../../../../features/diet/StackPicker';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -42,8 +42,7 @@ export default function FoodDayScreen() {
   return (
     <Screen title="Food" footer={<PrimaryButton label="Log food" onPress={() => log()} />}>
       <View style={{ gap: t.space.lg }}>
-        <DayHeader day={day} />
-        {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}
+        <DayTop day={day} plans={plans} units={units} hide={hide} />
         {food ? (
           <>
             <TotalsCard day={food} units={units} hide={hide} onOpen={() => dialog.sheet(() => <LiveNutrientsSheet engine={engine} day={day} units={units} />)} />
@@ -78,8 +77,7 @@ export default function FoodDayScreen() {
 function Meals({ day, basis, units, hide, then, onLog }: { day: NonNullable<ReturnType<typeof useFoodDay>['data']>; basis: Map<string, 'g' | 'ml' | 'unit'>; units: ReturnType<typeof useDietUnits>; hide: boolean; then: Then; onLog: (slot?: string) => void }) {
   const t = useTheme();
   const { engine } = useUserScope();
-  const bySlot = new Map<string, DayEntry[]>();
-  for (const e of day.entries) (bySlot.get(e.mealSlotId) ?? bySlot.set(e.mealSlotId, []).get(e.mealSlotId)!).push(e);
+  const bySlot = grouped(day.entries, (e) => e.mealSlotId);
   // A meal slot renamed away (archived) keeps its entries: they show under "Other".
   const shown = new Set(day.mealSlots.map((s) => s.id));
   const other = day.entries.filter((e) => !shown.has(e.mealSlotId));

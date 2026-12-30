@@ -1,7 +1,8 @@
+import { CameraGate } from '../../../../ui/CameraGate';
 import { useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { Share, View } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
 import QRCode from 'react-native-qrcode-svg';
 import { inviteLink, parseInvite } from '@swole/shared';
 import { useProfile } from '../../../../features/profile/data';
@@ -47,7 +48,9 @@ export default function QrCode() {
             <Body tone="muted">Pick a username in your account first.</Body>
           )
         ) : (
-          <Scanner />
+          <CameraGate why="Swole needs the camera to read a friend's code. Nothing is recorded.">
+            <Scanner />
+          </CameraGate>
         )}
       </View>
     </Screen>
@@ -56,17 +59,8 @@ export default function QrCode() {
 
 function Scanner() {
   const t = useTheme();
-  const [permission, ask] = useCameraPermissions();
   const [wrong, setWrong] = useState(false);
   const done = useRef(false);
-  if (!permission) return null;
-  if (!permission.granted)
-    return (
-      <View style={{ gap: t.space.md }}>
-        <Body>Swole needs the camera to read a friend's code. Nothing is recorded.</Body>
-        {permission.canAskAgain ? <GhostButton label="Allow camera" tone="accent" solid onPress={() => void ask()} /> : <Body tone="muted">Turn the camera on for Swole in your phone's settings.</Body>}
-      </View>
-    );
   return (
     <View style={{ gap: t.space.sm }}>
       <View style={{ height: 320, borderRadius: t.radius.lg, overflow: 'hidden' }}>

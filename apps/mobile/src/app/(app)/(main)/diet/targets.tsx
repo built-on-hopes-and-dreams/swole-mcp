@@ -1,3 +1,4 @@
+import { confirmPlan } from '../../../../features/diet/confirmPlan';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -196,12 +197,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
       // Past the guardrail (X-6): saved as proposed; it takes effect once the user confirms it here.
       const p = ((await engine.query('get_nutrition_plan', { day: effective })).output as CommandOutput<'get_nutrition_plan'>).proposed.find((x) => x.id === out.id);
       const reasons = p ? guardReasons(p, units, hide) : [];
-      const yes = await dialog.confirm({
-        title: 'Confirm this plan?',
-        message: `${reasons.join('. ')}. Plans like this are best followed with care; you can change it at any time. Not now keeps it waiting on the food day.`,
-        confirmLabel: 'Confirm plan',
-        cancelLabel: 'Not now',
-      });
+      const yes = await confirmPlan(dialog, reasons, 'Not now keeps it waiting on the food day.');
       if (yes) await quiet(engine, 'confirm_nutrition_plan', { planId: out.id });
     }
     onDone();

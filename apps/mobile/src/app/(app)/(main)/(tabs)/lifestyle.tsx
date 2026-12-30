@@ -1,3 +1,4 @@
+import { DayTop } from '../../../../features/diet/DayTop';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -6,11 +7,9 @@ import { useQuery } from '../../../../data/query';
 import { useLiveMarksOf } from '../../../../data/useMarks';
 import { quiet, takeBackWater } from '../../../../features/diet/actions';
 import { followAutoStacks } from '../../../../features/diet/autoStacks';
-import { DayHeader } from '../../../../features/diet/DayHeader';
 import { atOnDay } from '../../../../features/diet/days';
 import { FoodCard, type WaterStep } from '../../../../features/diet/FoodCard';
 import { useLifestyleSettings, useShownFood } from '../../../../features/diet/hooks';
-import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { measurementDue } from '../../../../features/body/rounds';
 import { useLastMeasurementDay } from '../../../../features/body/hooks';
 import { BodyCard, SleepCard, StepsLine } from '../../../../features/lifestyle/cards';
@@ -70,8 +69,7 @@ function LifestyleDay() {
   };
   return (
     <View style={{ gap: t.space.lg }}>
-      <DayHeader day={day} />
-      {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}
+      <DayTop day={day} plans={plans} units={units} hide={hide} />
       <AgentAdding root="food_entries" thing="food" />
       <AgentAdding root="sleep_sessions" thing="a night of sleep" />
       <AgentAdding root="body_measurements" thing="a measurement" />

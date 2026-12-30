@@ -1,11 +1,9 @@
-import { FoodAdder, useFoodsOf } from './FoodAdder';
+import { FoodAdder, FoodAmounts, useFoodsOf } from './FoodAdder';
 import { View } from 'react-native';
 import { foodOwner, type CommandInput, type MealItem } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { useTheme } from '../../theme/ThemeProvider';
-import { FormGroup } from '../../ui/FormGroup';
-import { FoodAmountRow } from './FoodAmountRow';
-import { basisAmountText, basisCellUnit, basisToSI, siToBasis, type DietUnits } from './format';
+import { type DietUnits } from './format';
 
 /** One item of a saved meal or a stack, as an editor holds it. */
 export interface EditItem {
@@ -37,30 +35,9 @@ export function itemInputs(engine: Engine, items: readonly EditItem[]): ItemInpu
 export function ItemsEditor({ engine, items, onChange, units, placeholder }: { engine: Engine; items: readonly EditItem[]; onChange: (items: EditItem[]) => void; units: DietUnits; placeholder: string }) {
   const t = useTheme();
   const foods = useFoodsOf(engine, items);
-  const update = (key: string, quantity: number) => onChange(items.map((x) => (x.key === key ? { ...x, quantity } : x)));
   return (
     <View style={{ gap: t.space.sm }}>
-      {items.length ? (
-        <FormGroup>
-          {items.map((i) => {
-            const f = foods.get(i.foodId);
-            const unit = f?.current.basisUnit ?? 'g';
-            return (
-              <FoodAmountRow
-                key={i.key}
-                name={f?.current.name ?? 'A food that is gone'}
-                detail={i.portion ? `× ${i.portion.label} (${basisAmountText(i.portion.basisAmount, unit, units)})` : basisAmountText(i.quantity, unit, units)}
-                si={i.portion ? i.quantity : basisToSI(i.quantity, unit)}
-                unit={i.portion ? null : basisCellUnit(unit, units)}
-                fraction={!!i.portion || unit === 'unit'}
-                group="items"
-                onCommit={(si) => update(i.key, i.portion ? si : siToBasis(si, unit))}
-                onRemove={() => onChange(items.filter((x) => x.key !== i.key))}
-              />
-            );
-          })}
-        </FormGroup>
-      ) : null}
+      <FoodAmounts foods={foods} rows={items} units={units} group="items" explain onQuantity={(key, quantity) => onChange(items.map((x) => (x.key === key ? { ...x, quantity } : x)))} onRemove={(key) => onChange(items.filter((x) => x.key !== key))} />
       <FoodAdder
         engine={engine}
         placeholder={placeholder}

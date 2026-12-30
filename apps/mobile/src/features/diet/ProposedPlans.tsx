@@ -1,3 +1,4 @@
+import { confirmPlan } from './confirmPlan';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import type { CommandOutput } from '@swole/shared';
@@ -26,14 +27,7 @@ export function ProposedPlans({ plans, units, hide }: { plans: readonly Plan[]; 
   if (!plans.length) return null;
   const confirm = async (p: Plan) => {
     const reasons = guardReasons(p, units, hide);
-    if (reasons.length) {
-      const yes = await dialog.confirm({
-        title: 'Confirm this plan?',
-        message: `${reasons.join('. ')}. Plans like this are best followed with care; you can change it at any time.`,
-        confirmLabel: 'Confirm plan',
-      });
-      if (!yes) return;
-    }
+    if (reasons.length && !(await confirmPlan(dialog, reasons))) return;
     await quiet(engine, 'confirm_nutrition_plan', { planId: p.id });
   };
   return (

@@ -4,7 +4,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { CELL_H, VALUE_W, VALUE_W_WIDE } from './cellSize';
 import { GroupRow, usePlace } from './FormGroup';
 import { useProblemInView } from './keypad/KeypadScrollView';
-import { InfoButton } from './InfoButton';
+import { AboutName } from './AboutName';
 import { tuckEnd } from './nest';
 import { Body, Label } from './Text';
 
@@ -22,10 +22,9 @@ export function SettingRow({ label, about, hint, error, children }: { label: str
     <View ref={problem} collapsable={false} style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: CELL_H, marginRight: grouped ? tuckEnd(t, CELL_H) : 0 }}>
         {/* Its own space above and below, for a name of two lines beside cells that stand closer. */}
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingVertical: grouped ? t.space.sm : 0 }}>
+        <AboutName name={label} about={about} style={{ flex: 1, paddingVertical: grouped ? t.space.sm : 0 }}>
           <Body style={{ flexShrink: 1 }}>{label}</Body>
-          {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
-        </View>
+        </AboutName>
         {children}
       </View>
       {hint && !error ? <Label tone="accent" style={{ textAlign: 'right', paddingBottom: grouped ? t.space.sm : 0 }}>{hint}</Label> : null}

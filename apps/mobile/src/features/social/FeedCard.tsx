@@ -1,19 +1,20 @@
+import { sideStats } from '../workout/RecapParts';
 import { memo, useMemo } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { bestMedal, perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout, type ShareKind } from '@swole/shared';
+import { perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout, type ShareKind } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { useAgo } from '../../ui/Ago';
 import { Avatar } from '../../ui/Avatar';
 import { IconAction } from '../../ui/IconAction';
-import { Medal, MEDAL_NAMES } from '../../ui/Medal';
+import { Medal } from '../../ui/Medal';
 import { Skeleton } from '../../ui/Skeleton';
-import { StatStrip, type Stat } from '../../ui/StatStrip';
+import { StatStrip } from '../../ui/StatStrip';
 import { cardLook } from '../../ui/energy';
 import { Body, Display, Label } from '../../ui/Text';
 import { useExerciseLookup } from '../exercises/catalog';
 import type { LibraryExercise } from '../exercises/library';
-import { durationOf, headlineOf, supportingStats, workoutStats } from '../workout/format';
+import { durationOf, headlineOf, workoutStats } from '../workout/format';
 import { STAT_GLYPH, ScoreFace } from '../workout/RecapParts';
 import { ExerciseRail, ScorePanel } from '../workout/WorkoutSummary';
 import { medalWords, perfValueText } from '../performance/present';
@@ -98,19 +99,7 @@ export function PostScore({ workout: w, units, whole, facts, score }: { workout:
   const plan = useMemo(() => sharedPlan(w), [w]);
   const stats = workoutStats(plan, { facts, counted: new Set(w.counted), bodyMassKg: null }, units);
   const head = headlineOf(stats);
-  const prs = recordAchievements(w.records).length;
-  const medal = bestMedal(w.records);
-  const side: Stat[] = [
-    ...(whole && w.endedAt ? [{ label: 'Time', value: durationOf(w), icon: 'timer' } satisfies Stat] : []),
-    ...supportingStats(stats, 1).map(({ id, ...s }) => ({ ...s, icon: STAT_GLYPH[id] })),
-    {
-      label: 'PRs',
-      value: String(prs),
-      icon: 'trophy',
-      tone: prs > 0 ? 'accent' : 'ink',
-      lead: medal ? { mark: <Medal rank={medal} />, label: `best ${MEDAL_NAMES[medal].toLowerCase()} medal` } : undefined,
-    },
-  ];
+  const side = sideStats(stats, whole && w.endedAt ? durationOf(w) : null, w.records);
   if (score === 'row') return <StatStrip size={t.type.section} stats={[{ label: stats[head.id].label, value: head.text, icon: STAT_GLYPH[head.id] }, ...side]} />;
   return (
     <ScorePanel inside>

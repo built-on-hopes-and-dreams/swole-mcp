@@ -1,9 +1,9 @@
+import { AboutName } from './AboutName';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { CHECKBOX, Checkbox } from './Checkbox';
 import { RowLine, usePlace } from './FormGroup';
-import { InfoButton } from './InfoButton';
 import { Lock } from './LockedField';
 import { rowHeight, textPad, tuckEnd } from './nest';
 import { SWITCH, Switch } from './Switch';
@@ -55,10 +55,9 @@ function Row({ label, detail, about, role, checked, onPress, tucked, end }: Name
     <>
       {grouped ? <RowLine /> : null}
       <View style={{ flex: 1, gap: t.space.xxs, paddingVertical: grouped ? textPad(t) : t.space.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <AboutName name={label} about={about}>
           <Body weight={grouped ? '500' : '700'} style={{ flexShrink: 1 }}>{label}</Body>
-          {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
-        </View>
+        </AboutName>
         {detail ? <Label>{detail}</Label> : null}
       </View>
       {role ? (

@@ -4,6 +4,7 @@
  * spellings), plus the user's own foods; @swole/shared's rankFoods orders them with the user's history.
  * The acceptance scripts (scripts/foods/accept.ts) run this same function on a catalogue made from the pack.
  */
+import { grouped } from '../lib/grouped';
 import { CATALOGUE_ACCOUNT, DIET, rankFoods, textMatch, trigramQuery, wordQuery, type FoodCandidate, type FoodUse, type RankedFood } from '@swole/shared';
 import type { SqlDb } from './sqlite';
 
@@ -44,9 +45,7 @@ export function foodHistory(sql: SqlDb, owner: string, today: string): Map<strin
     today,
     `-${DIET.frequentWindowDays} days`,
   );
-  const out = new Map<string, number[]>();
-  for (const r of rows) (out.get(r.food_id) ?? out.set(r.food_id, []).get(r.food_id)!).push(r.ago);
-  return new Map([...out].map(([id, daysAgo]) => [id, { daysAgo }]));
+  return new Map([...grouped(rows, (r) => r.food_id, (r) => r.ago)].map(([id, daysAgo]) => [id, { daysAgo }]));
 }
 
 /**

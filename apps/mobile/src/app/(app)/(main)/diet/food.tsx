@@ -1,4 +1,4 @@
-import { FoodAdder, useFoodsOf } from '../../../../features/diet/FoodAdder';
+import { FoodAdder, FoodAmounts, useFoodsOf } from '../../../../features/diet/FoodAdder';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -29,7 +29,6 @@ import { Heading, Section } from '../../../../ui/Section';
 import { FormGroup } from '../../../../ui/FormGroup';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Card, CardTitle } from '../../../../ui/Card';
-import { FoodAmountRow } from '../../../../features/diet/FoodAmountRow';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
 const NO_MEASURE = 'none';
@@ -289,26 +288,14 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
     <LiveMark field={{ tbl: 'recipe_ingredients' }} style={{ gap: t.space.lg }}>
       <View style={{ gap: t.space.sm }}>
         <Heading title="Ingredients" />
-        {form.ingredients.length ? (
-          <FormGroup>
-            {form.ingredients.map((i) => {
-              const f = foods.get(i.foodId);
-              const unit = f?.current.basisUnit ?? 'g';
-              return (
-                <FoodAmountRow
-                  key={i.key}
-                  name={f?.current.name ?? 'A food that is gone'}
-                  si={basisToSI(i.amount, unit)}
-                  unit={basisCellUnit(unit, units)}
-                  fraction={unit === 'unit'}
-                  group="recipe"
-                  onCommit={(si) => set('ingredients', form.ingredients.map((x) => (x.key === i.key ? { ...x, amount: siToBasis(si, unit) } : x)))}
-                  onRemove={() => set('ingredients', form.ingredients.filter((x) => x.key !== i.key))}
-                />
-              );
-            })}
-          </FormGroup>
-        ) : null}
+        <FoodAmounts
+          foods={foods}
+          rows={form.ingredients.map(({ amount, ...i }) => ({ ...i, quantity: amount }))}
+          units={units}
+          group="recipe"
+          onQuantity={(key, amount) => set('ingredients', form.ingredients.map((x) => (x.key === key ? { ...x, amount } : x)))}
+          onRemove={(key) => set('ingredients', form.ingredients.filter((x) => x.key !== key))}
+        />
         <FoodAdder
           engine={engine}
           placeholder="Add an ingredient: atta, toor dal, ghee…"

@@ -6,6 +6,7 @@
  * Reads the phone's mirror and the catalogue (`cat`) in one query each; RN-free, so tests run them on
  * the food pack.
  */
+import { grouped } from '../../lib/grouped';
 import { CATALOGUE_ACCOUNT, DIET, type BasisUnit, type FoodKind } from '@swole/shared';
 import type { SqlDb } from '../../data/sqlite';
 
@@ -98,9 +99,7 @@ function portionsOf(sql: SqlDb, owner: string, ids: readonly string[]): Map<stri
   const q = (db: 'main' | 'cat', of: string, list: readonly string[]) =>
     list.length ? sql.getAllSync<{ food_id: string; id: string; label: string; basis_amount: number }>(`SELECT food_id, id, label, basis_amount FROM ${db}.food_portions WHERE owner_id = ? AND food_id IN (SELECT value FROM json_each(?)) ORDER BY position`, of, JSON.stringify(list)) : [];
   const rows = [...q('cat', CATALOGUE_ACCOUNT, ids.filter((id) => id.startsWith('f-'))), ...q('main', owner, ids.filter((id) => !id.startsWith('f-')))];
-  const out = new Map<string, { id: string; label: string; basis_amount: number }[]>();
-  for (const r of rows) (out.get(r.food_id) ?? out.set(r.food_id, []).get(r.food_id)!).push(r);
-  return out;
+  return grouped(rows, (r) => r.food_id);
 }
 
 function withLast(sql: SqlDb, owner: string, uses: readonly UseRow[]): UsedFood[] {

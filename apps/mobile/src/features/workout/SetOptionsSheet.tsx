@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { inSentence, perfMetricsFor, setLabels, setName, setType, type CountedSets, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { inSentence, perfMetricsFor, setLabels, setName, type CountedSets, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { useStore, type StoreApi } from 'zustand';
 import { NO_LIVE_RECORDS, type LiveRecordsState } from '../performance/live';
 import { SetPerformance } from '../performance/SetPerformance';
@@ -16,7 +16,7 @@ import { DurationField } from '../../ui/DurationField';
 import { FormGroup } from '../../ui/FormGroup';
 import { Panes } from '../../ui/Panes';
 import { SelectField } from '../../ui/SelectField';
-import { SetMark, setTypeMark } from '../../ui/SetMark';
+import { SetMark, setTypeOptions } from '../../ui/SetMark';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { Tabs } from '../../ui/Tabs';
 import { useKeyboardsGone } from '../../ui/keyboard/useKeyboardsGone';
@@ -66,11 +66,7 @@ export function SetOptionsSheet({
   // Named after the type it has now, which this sheet changes.
   const label = setLabels(e.sets.map((x) => (x.id === s.id ? { type } : x)))[e.sets.findIndex((x) => x.id === s.id)]!;
   // A dropdown, each type with its colour mark (ADR 0039).
-  const typeOptions = e.setTypes.map((id) => ({
-    value: id,
-    label: setType(id).label,
-    mark: { text: setTypeMark(id), color: t.colors.setType[id] },
-  }));
+  const typeOptions = setTypeOptions(t, e.setTypes);
 
   const remove = () =>
     close(async () => {

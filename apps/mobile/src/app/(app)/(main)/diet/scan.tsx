@@ -1,4 +1,5 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraGate } from '../../../../ui/CameraGate';
+import { CameraView } from 'expo-camera';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -28,7 +29,6 @@ type Mode = { kind: 'barcode' } | { kind: 'looking'; barcode: string } | { kind:
 export default function Scan() {
   const t = useTheme();
   const { engine } = useUserScope();
-  const [permission, ask] = useCameraPermissions();
   const [mode, setMode] = useState<Mode>({ kind: 'barcode' });
   const camera = useRef<CameraView>(null);
   const scanned = useRef(false);
@@ -72,12 +72,7 @@ export default function Scan() {
   return (
     <Screen title={label ? 'Scan a label' : 'Scan a barcode'}>
       <PageNote>{label ? 'Photograph the nutrition table, straight on.' : 'Point the camera at the barcode.'}</PageNote>
-      {!permission ? null : !permission.granted ? (
-        <View style={{ gap: t.space.md }}>
-          <Body>Swole needs the camera to read barcodes and labels. Nothing is recorded; a label photo is deleted once read.</Body>
-          {permission.canAskAgain ? <GhostButton label="Allow camera" tone="accent" solid onPress={() => void ask()} /> : <Body tone="muted">Turn the camera on for Swole in your phone's settings.</Body>}
-        </View>
-      ) : (
+      <CameraGate why="Swole needs the camera to read barcodes and labels. Nothing is recorded; a label photo is deleted once read.">
         <View style={{ gap: t.space.md }}>
           <View style={{ aspectRatio: 3 / 4, borderRadius: t.radius.md, overflow: 'hidden', borderWidth: t.effects.stroke, borderColor: t.colors.accent }}>
             <CameraView
@@ -98,7 +93,7 @@ export default function Scan() {
           ) : null}
           <Label>Barcodes: Open Food Facts (ODbL)</Label>
         </View>
-      )}
+      </CameraGate>
     </Screen>
   );
 }

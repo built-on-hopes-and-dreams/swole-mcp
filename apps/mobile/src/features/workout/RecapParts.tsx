@@ -2,14 +2,14 @@ import { StatCell, type Stat } from '../../ui/StatStrip';
 import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { formatSI, type GlyphSlot, type ResolvedUnits } from '@swole/shared';
+import { bestMedal, formatSI, recordAchievements, type GlyphSlot, type ResolvedUnits } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { accentFill, textGlow, cardLook } from '../../ui/energy';
-import { Medal } from '../../ui/Medal';
+import { MEDAL_NAMES, Medal } from '../../ui/Medal';
 import { FormGroup, RowLine } from '../../ui/FormGroup';
 import { Body, Figure, Kicker, Label } from '../../ui/Text';
 import type { ExerciseLine } from './recap';
-import type { WorkoutStatsView } from './format';
+import { supportingStats, type WorkoutStatsView } from './format';
 
 /** A block of the recap that drops in after the one before it on a fresh finish (`index` sets the order). */
 export function RecapBlock({ index, fresh, framed = true, children }: PropsWithChildren<{ index: number; fresh: boolean; framed?: boolean }>) {
@@ -83,6 +83,23 @@ export function Headline({
       ) : null}
     </View>
   );
+}
+
+/** The figures beside a workout's headline: how long it took (`time`, where that is its own), one more, and its PRs with the best medal. */
+export function sideStats(stats: WorkoutStatsView, time: string | null, records: Parameters<typeof recordAchievements>[0] & Parameters<typeof bestMedal>[0]): Stat[] {
+  const prs = recordAchievements(records).length;
+  const medal = bestMedal(records);
+  return [
+    ...(time != null ? [{ label: 'Time', value: time, icon: 'timer' } satisfies Stat] : []),
+    ...supportingStats(stats, 1).map(({ id, ...s }) => ({ ...s, icon: STAT_GLYPH[id] })),
+    {
+      label: 'PRs',
+      value: String(prs),
+      icon: 'trophy',
+      tone: prs > 0 ? 'accent' : 'ink',
+      lead: medal ? { mark: <Medal rank={medal} />, label: `best ${MEDAL_NAMES[medal].toLowerCase()} medal` } : undefined,
+    },
+  ];
 }
 
 /** What a finished workout's panel opens with (recap, feed post): its headline, and two or three more figures beside it. */
