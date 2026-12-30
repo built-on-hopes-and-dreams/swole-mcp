@@ -23,7 +23,7 @@ import { usePlanEditor } from './PlanContext';
 import { INDEX_W, ROW_GAP, ROW_H, SET_GAP, SetRow, hasEndColumn } from './SetRow';
 import { TimeSetAction } from './TimeSetAction';
 import { MemberSheet, OrderSheet, SupersetSheet } from './SupersetSheets';
-import { DEFAULT_REST_SEC, columnLabel, unitFor } from './format';
+import { DEFAULT_REST_SEC, columnLabel, setsLine, unitFor } from './format';
 
 /** Sets done one after the other by the same exercise. */
 interface Run {
@@ -106,6 +106,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
     <PlanCard
       ids={ids}
       name={spoken}
+      asks={b.exercises.map((e, i) => `${memberLetter(i)} ${setsLine(e, units)}`).join(', ')}
       sets={b.turns.map((x) => x.set)}
       mark={b.exercises.flatMap((e) => planFields(ed.plan).exercise(e.id))}
       lead={<Glyph name="link" size={20} color={t.colors.inkMuted} />}

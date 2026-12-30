@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { contrastRatio, mixColor, type DateKey } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body, Label } from '../../ui/Text';
@@ -18,16 +18,20 @@ export interface DayLook {
   missed?: boolean;
   /** Nothing to press. */
   off?: boolean;
-  /** Under the number, drawn in the colour the number has. */
-  marks?: (color: string) => ReactNode;
+  /** Under the number, drawn in the colour the number has. `room`: how wide the inside of a day is. */
+  marks?: (color: string, room: number) => ReactNode;
   /** What it says besides the date, for a screen reader. */
   says?: string;
 }
 
 /** Six weeks of days under their weekday letters: the one calendar of the app, for training, a routine, and picking a day. */
 export function MonthDays({ month, today, selected, onSelect, lookOf }: { month: MonthKey; today: DateKey; selected: DateKey | null; onSelect: (d: DateKey) => void; lookOf: (d: DateKey) => DayLook | undefined }) {
+  const t = useTheme();
+  // A day's inside, from the width the month is given; until it is laid out, from a card's on this phone.
+  const [width, setWidth] = useState(useWindowDimensions().width - 4 * t.space.md);
+  const room = width / 7 - t.space.xs - 2 * t.effects.stroke;
   return (
-    <View>
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {WEEKDAY_INITIALS.map((d, i) => (
           <Label key={i} style={{ width: CELL, textAlign: 'center' }}>
@@ -37,16 +41,19 @@ export function MonthDays({ month, today, selected, onSelect, lookOf }: { month:
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {monthGrid(month).map(({ day, inMonth }) => (
-          <DayCell key={day} day={day} inMonth={inMonth} today={day === today} selected={day === selected} look={lookOf(day) ?? PLAIN} onPress={() => onSelect(day)} />
+          <DayCell key={day} day={day} inMonth={inMonth} today={day === today} selected={day === selected} look={lookOf(day) ?? PLAIN} room={room} onPress={() => onSelect(day)} />
         ))}
       </View>
     </View>
   );
 }
 const PLAIN: DayLook = {};
+const NUMBER_LINE = 18;
 
-function DayCell({ day, inMonth, today, selected, look: { fill = 0, ring, missed, off, marks, says }, onPress }: { day: DateKey; inMonth: boolean; today: boolean; selected: boolean; look: DayLook; onPress: () => void }) {
+function DayCell({ day, inMonth, today, selected, look: { fill = 0, ring, missed, off, marks, says }, room, onPress }: { day: DateKey; inMonth: boolean; today: boolean; selected: boolean; look: DayLook; room: number; onPress: () => void }) {
   const t = useTheme();
+  // The number follows the phone's text size as far as a mark still fits under it.
+  const textMax = Math.max(1, (room - t.size.dayMark) / NUMBER_LINE);
   // The fill runs from the surface to the full accent; its text takes whichever ink reads better on it.
   const on = fill > 0 ? mixColor(t.colors.surface, t.colors.accent, fill) : 'transparent';
   const plain = missed ? t.colors.danger : today ? t.colors.accent : off ? t.colors.inkMuted : t.colors.ink;
@@ -75,10 +82,10 @@ function DayCell({ day, inMonth, today, selected, look: { fill = 0, ring, missed
             opacity: inMonth ? 1 : t.effects.faded,
           }}
         >
-          <Body weight={today || fill > 0 || ring ? '700' : '400'} style={{ color: ink, lineHeight: 18 }}>
+          <Body weight={today || fill > 0 || ring ? '700' : '400'} maxFontSizeMultiplier={textMax} style={{ color: ink, lineHeight: NUMBER_LINE }}>
             {String(Number(day.slice(8)))}
           </Body>
-          {marks?.(ink)}
+          {marks?.(ink, room)}
         </View>
       )}
     </Pressable>

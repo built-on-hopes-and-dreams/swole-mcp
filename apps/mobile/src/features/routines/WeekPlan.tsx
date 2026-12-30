@@ -18,7 +18,8 @@ const ALL_SHOWN = 4;
 /** Which template on which weekday (ADR 0098): a row per template with the seven days, lit where it is done. A day has one template, so a tap on one that another has moves it here. */
 export function WeekPlan({ week, templates, onChange, error }: { week: Week; templates: readonly { id: string; name: string }[]; onChange: (week: Week) => void; error: string | null }) {
   const t = useTheme();
-  const [added, setAdded] = useState<readonly string[]>([]);
+  // A template stays once it had a day here, so taking its last one off doesn't take its row away.
+  const [added, setAdded] = useState<readonly string[]>(() => Object.values(week));
   const used = new Set(Object.values(week));
   const gone = [...used].filter((id) => !templates.some((x) => x.id === id));
   const rows = [...(templates.length <= ALL_SHOWN ? templates : templates.filter((x) => used.has(x.id) || added.includes(x.id))), ...gone.map((id) => ({ id, name: 'Deleted template' }))];
@@ -31,7 +32,17 @@ export function WeekPlan({ week, templates, onChange, error }: { week: Week; tem
             <Body weight="700" numberOfLines={2}>
               {x.name}
             </Body>
-            <WeekDays of={x.name} on={(d) => week[d] === x.id} taken={(d) => week[d] !== undefined} onPress={(d) => onChange(giveDay(week, d, x.id))} />
+            <WeekDays
+              of={x.name}
+              on={(d) => week[d] === x.id}
+              taken={(d) => (week[d] === undefined ? null : (rows.find((r) => r.id === week[d])?.name ?? null))}
+              // A deleted one only gives its days back.
+              off={gone.includes(x.id) ? (d) => week[d] !== x.id : undefined}
+              onPress={(d) => {
+                setAdded([...new Set([...added, ...used, x.id])]);
+                onChange(giveDay(week, d, x.id));
+              }}
+            />
           </View>
         </GroupRow>
       ))}

@@ -19,6 +19,7 @@ import { NavList, NavRow } from '../../ui/NavRow';
 import { Heading } from '../../ui/Section';
 import { PeriodHeader } from '../../ui/PeriodHeader';
 import { Body } from '../../ui/Text';
+import { pickDay } from '../diet/days';
 import { Chip } from '../../ui/Chip';
 import { ChipWrap } from '../../ui/ChipWrap';
 import { templateName } from '../routines/format';
@@ -32,7 +33,7 @@ import { addMonths, dayTitle, monthOf, monthTitle, trainingDays, type MonthKey }
 /**
  * Home's month of training (ADR 0041). Each day is filled in the accent as hard as it was worked
  * (its done sets against the page's busiest day), and outlined where a routine plans a workout. The arrows step back
- * to the first workout's month and forward to the last planned one; the month doesn't scroll sideways, so a sideways swipe on it changes the
+ * to the first month with a workout in it or planned, and forward to the last planned one; the month doesn't scroll sideways, so a sideways swipe on it changes the
  * tab. Tap a day to see what was done on it or is planned for it underneath: each workout's name, when and how long, its
  * headline number and the muscles it worked most; tap one to open it. Everything reads the local
  * db, so a workout an agent logs or changes through MCP shows as it syncs.
@@ -43,13 +44,14 @@ export function TrainingCalendar() {
   const today = dateKeyAt(Date.now(), tz);
   const thisMonth = monthOf(today);
   const first = useFirstWorkoutStart();
-  const firstMonth = first ? monthOf(dateKeyAt(Date.parse(first), tz)) : thisMonth;
   const [picked, setShown] = useState<MonthKey>(thisMonth);
   const planned = usePlannedDays();
-  // Forward as far as something is planned. Never past that, nor before the first workout's month (an agent may change either while it shows).
+  // Back to the first workout, or the first one planned.
+  const firstMonth = monthOf([...planned.keys(), first ? dateKeyAt(Date.parse(first), tz) : today].reduce((a, b) => (b < a ? b : a), today));
+  // Forward as far as something is planned. Never past that, nor before the first month with something in it (an agent may change either while it shows).
   const lastPlanned = [...planned].reduce((last, [day, list]) => (day > last && list.some((p) => p.status === 'upcoming') ? day : last), today);
   const lastMonth = monthOf(lastPlanned);
-  const shown = picked > lastMonth ? lastMonth : picked < firstMonth && firstMonth <= thisMonth ? firstMonth : picked;
+  const shown = picked > lastMonth ? lastMonth : picked < firstMonth ? firstMonth : picked;
   const [selected, setSelected] = useState<DateKey>(today);
 
   return (
@@ -70,6 +72,12 @@ export function TrainingCalendar() {
 }
 
 const NOTHING: readonly PlannedDay[] = [];
+
+/** Food and sleep show the day Lifestyle is on, so it goes there first. */
+const openDay = (path: '/diet/day' | '/sleep/day', day: DateKey) => {
+  pickDay(day);
+  router.push(path);
+};
 
 /** The chosen day: what was done on it, what a routine plans or planned for it, and what else was logged. A tap opens each. */
 function DayPlan({ day, tz, today, planned }: { day: DateKey; tz: string; today: DateKey; planned: readonly PlannedDay[] }) {
@@ -103,8 +111,8 @@ function DayPlan({ day, tz, today, planned }: { day: DateKey; tz: string; today:
       )}
       {marks ? (
         <ChipWrap label="Also logged">
-          {marks.food ? <Chip glyph="food" label={marks.food === 'complete' ? 'Food day complete' : 'Food logged'} onPress={() => router.push({ pathname: '/diet/day', params: { day } })} /> : null}
-          {marks.sleep ? <Chip glyph="sleep" label="Sleep" onPress={() => router.push({ pathname: '/sleep/day', params: { day } })} /> : null}
+          {marks.food ? <Chip glyph="food" label={marks.food === 'complete' ? 'Food day complete' : 'Food logged'} onPress={() => openDay('/diet/day', day)} /> : null}
+          {marks.sleep ? <Chip glyph="sleep" label="Sleep" onPress={() => openDay('/sleep/day', day)} /> : null}
           {marks.weighIn ? <Chip glyph="scale" label="Weigh-in" onPress={() => router.push('/body')} /> : null}
         </ChipWrap>
       ) : null}

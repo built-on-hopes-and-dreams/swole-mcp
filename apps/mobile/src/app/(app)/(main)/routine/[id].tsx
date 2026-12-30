@@ -81,7 +81,7 @@ export default function RoutineOverviewScreen() {
   ) : nextMissing ? null : (
     <PrimaryButton
       glyph="dumbbell"
-      label={`${next.status === 'due' ? 'Start' : 'Start early:'} ${templateName(names, next.templateId)}`}
+      label={next.status === 'due' ? `Start ${templateName(names, next.templateId)}` : 'Start early'}
       onPress={() => openPreview(next.templateId, { routineId: r.id, occurrence: next.occurrence! })}
     />
   );

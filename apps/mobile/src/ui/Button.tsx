@@ -43,7 +43,7 @@ export function PrimaryButton({ label, glyph, busy, disabled, onPress, style, ..
       ]}
     >
       {glyph ? <Glyph name={glyph} color={off ? t.colors.inkMuted : t.colors.onAccent} size={24} /> : null}
-      <ButtonLabel tone={off ? 'muted' : 'onAccent'} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1 }}>
+      <ButtonLabel numberOfLines={2} tone={off ? 'muted' : 'onAccent'} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1 }}>
         {label}
       </ButtonLabel>
       {busy ? <ActivityIndicator color={t.colors.inkMuted} /> : <Glyph name="arrow.forward" color={off ? t.colors.inkMuted : t.colors.onAccent} size={22} />}

@@ -18,8 +18,8 @@ export const cornerAt = (i: number, n: number): readonly [number, number] => {
   return [Math.cos(a), Math.sin(a)];
 };
 
-/** The words follow the phone's text size this far: past it nine of them leave no web between them on a phone. */
-export const TEXT_MAX = 1.3;
+/** The words follow the phone's text size this far, and on a narrow page less: past it nine of them leave no web between them. */
+export const textMax = (width: number) => Math.min(1.3, Math.max(1, (width / 2 - 47) / 70));
 
 const MAX_R = 120;
 const MIN_R = 40;
@@ -33,12 +33,16 @@ export function radarLayout(boxes: readonly Box[], width: number, gap: number): 
   const n = boxes.length;
   const reach = boxes.map((b) => gap + b.height / 2);
   const first = boxes.map((_, i) => cornerAt(i, n)[1] * reach[i]!);
-  const l = placed(boxes, width, gap, first);
-  return clear(l.labels, boxes) ? l : placed(boxes, width, gap, spread(boxes, l.r, first, reach));
+  let l = placed(boxes, width, gap, first);
+  // Words that moved change the web's size, and that where they have to stand: it settles within a few rounds.
+  for (let i = 0; i < 6 && !clear(l.labels, boxes); i++) l = placed(boxes, width, gap, spread(boxes, l.r, first, reach));
+  return l;
 }
 
+/** Less than any screen shows: words that just touch are clear of each other. */
+const NONE = 0.01;
 const clear = (at: RadarLayout['labels'], boxes: readonly Box[]) =>
-  at.every((p, i) => at.every((q, j) => j <= i || p.x + boxes[i]!.width <= q.x || q.x + boxes[j]!.width <= p.x || p.y + boxes[i]!.height <= q.y || q.y + boxes[j]!.height <= p.y));
+  at.every((p, i) => at.every((q, j) => j <= i || p.x + boxes[i]!.width <= q.x + NONE || q.x + boxes[j]!.width <= p.x + NONE || p.y + boxes[i]!.height <= q.y + NONE || q.y + boxes[j]!.height <= p.y + NONE));
 
 /** Down the right side (the left is its mirror), each word's height off its corner so that none stands on the next: moved down from the top, then up from the bottom, as little as it takes. */
 function spread(boxes: readonly Box[], r: number, first: readonly number[], reach: readonly number[]): number[] {

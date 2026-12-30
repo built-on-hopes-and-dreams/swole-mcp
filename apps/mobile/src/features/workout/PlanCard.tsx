@@ -97,10 +97,12 @@ export interface PlanCardProps {
  * A card of a plan, for one exercise or a superset: the header that opens it, is held to reorder it and says how far
  * it is, and its body. The first of `ids` is the one it is dragged by.
  */
-export function PlanCard({ ids, name, sets, mark, lead, title, bodyH, open, onToggle, revealKey = 0, children }: Pick<PlanCardProps, 'open' | 'onToggle' | 'revealKey'> & {
+export function PlanCard({ ids, name, asks, sets, mark, lead, title, bodyH, open, onToggle, revealKey = 0, children }: Pick<PlanCardProps, 'open' | 'onToggle' | 'revealKey'> & {
   ids: readonly string[];
   /** Its name for a screen reader. */
   name: string;
+  /** What its sets ask for, said after them where it is written under its name. */
+  asks: string;
   sets: readonly WorkoutSet[];
   /** The rows of an agent's changes that light its header, so a closed card shows them too. */
   mark: FieldMark | readonly FieldMark[];
@@ -131,7 +133,7 @@ export function PlanCard({ ids, name, sets, mark, lead, title, bodyH, open, onTo
       }}
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={live ? `${name}, ${done} of ${sets.length} sets done` : `${name}, ${setsLabel(sets)}`}
+      accessibilityLabel={live ? `${name}, ${done} of ${sets.length} sets done` : [name, setsLabel(sets), ed.brief && asks].filter(Boolean).join(', ')}
       accessibilityHint={ed.actions ? 'Hold 1 second, then drag, to reorder' : undefined}
       style={({ pressed }) => cardHeader(t, open, pressed)}
     >
@@ -156,13 +158,14 @@ const cardBody = (t: Theme): ViewStyle => ({ paddingHorizontal: t.space.sm, padd
 /** Stand-in for a card while the screen opens (ADR 0003), with the real paddings, so the content lands where the skeleton was: a line per name and, for the card that will open, its body. */
 export function PlanCardSkeleton({ names, children }: { names: number; children?: ReactNode }) {
   const t = useTheme();
+  const { brief } = usePlanEditor();
   return (
     <View style={cardPanel(t)}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, padding: t.space.sm }}>
         <Skeleton width={INDEX_W} height={INDEX_W} style={{ borderRadius: INDEX_W / 2 }} />
         <View style={{ flex: 1, gap: t.space.xs }}>
           {Array.from({ length: names }, (_, i) => (
-            <Skeleton key={i} width="70%" height={22} />
+            <Skeleton key={i} width="70%" height={brief ? 22 + 17 : 22} />
           ))}
         </View>
         <Skeleton width={56} height={CELL_H} />

@@ -47,7 +47,7 @@ export function MonthPage({ month, tz, today, selected, onSelect, planned = NO_P
             ring: plan,
             // Nothing to see on a day to come that has no plan.
             off: day > today && !plan,
-            marks: m ? (color) => <Marks marks={m} color={color} /> : undefined,
+            marks: m ? (color, room) => <Marks marks={m} color={color} room={room} /> : undefined,
             says: [done === 0 ? 'no workout' : `${done} ${done === 1 ? 'workout' : 'workouts'}`, plan ? 'workout planned' : null, marksText(m)].filter(Boolean).join(', '),
           };
         }}
@@ -64,12 +64,14 @@ export function MonthPage({ month, tz, today, selected, onSelect, planned = NO_P
 }
 
 /** A day's lifestyle marks under its number, only the ones it has. */
-function Marks({ marks, color }: { marks: DayMarks; color: string }) {
+function Marks({ marks, color, room }: { marks: DayMarks; color: string; room: number }) {
   const t = useTheme();
+  // All three stand inside the day, whatever its width.
+  const size = Math.min(t.size.dayMark, (room - (MARKS.length - 1) * t.space.xxs) / MARKS.length);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xxs }}>
       {MARKS.filter(({ of }) => marks[of]).map(({ of, glyph }) => (
-        <Glyph key={of} name={glyph} size={t.size.dayMark} color={color} />
+        <Glyph key={of} name={glyph} size={size} color={color} />
       ))}
     </View>
   );

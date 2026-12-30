@@ -11,21 +11,21 @@ import { WORKOUT_TABLES, finishedRev } from './read';
 export const openPreview = (templateId: string, scheduled?: ScheduledRef | null) =>
   router.push({ pathname: '/workout/template/[id]', params: { id: templateId, ...(scheduled ? { routine: scheduled.routineId, occurrence: String(scheduled.occurrence) } : {}) } });
 
-const READS = [...aggregateTables('template'), ...aggregateTables('exercise_preference'), ...WORKOUT_TABLES];
+const READS = [...aggregateTables('template'), ...aggregateTables('exercise'), ...aggregateTables('exercise_preference'), ...WORKOUT_TABLES];
 
-/** The template's exercises as they would start now, today's targets worked out by their rules, under the template's own ids (what an agent's change lights). */
-export function useTodaysPlan(template: Template | null): readonly WorkoutExercise[] {
+/** The template's exercises as they would start now, today's targets worked out by their rules, under the template's own ids (what an agent's change lights). Worked out once the page is open (`ready`): until then the cards are skeletons, and need only its exercises. */
+export function useTodaysPlan(template: Template | null, ready: boolean): readonly WorkoutExercise[] {
   const { engine, activeWorkout } = useUserScope();
   return useLocal(
     engine,
     READS,
     () => {
-      const w = template && activeWorkout.actions.preview(template);
+      const w = ready && template && activeWorkout.actions.preview(template);
       // A deleted one can't start: its plan as it was saved.
       if (!w) return template?.exercises ?? [];
       return w.exercises.map((e) => ({ ...e, id: e.templateExerciseId ?? e.id, sets: e.sets.map((s) => ({ ...s, id: s.templateSetId ?? s.id })) }));
     },
-    [template],
+    [template, ready],
     () => `${engine.version(READS.filter((x) => !WORKOUT_TABLES.includes(x)))}|${finishedRev(engine)}`,
   );
 }

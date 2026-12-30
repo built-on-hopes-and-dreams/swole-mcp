@@ -58,7 +58,7 @@ async function foods() {
   for (const d of [0, 1, 2, 3]) await m.push(['log_food', { at: ago(d, -0.2), items: [{ foodId: 'f-in-roti', amount: 120 }, { foodId: 'f-in-dal-tadka', amount: 250 }] }]);
 }
 
-/** Four templates and a routine that lays three of them over the weekdays since three weeks ago, the first one today. */
+/** Three templates and a routine that lays them over the weekdays since three weeks ago, the first one today. */
 async function planner() {
   const { member } = await import('./member.mjs');
   const m = await member(LIFTER, 'token?grant_type=password');

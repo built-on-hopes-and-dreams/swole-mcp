@@ -4,7 +4,7 @@ import Svg, { Circle, Line, Polygon } from 'react-native-svg';
 import type { RadarAxisId, RadarValue } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Label } from '../../ui/Text';
-import { TEXT_MAX, cornerAt, radarLayout, type Box, type RadarLayout } from './radarLayout';
+import { cornerAt, radarLayout, textMax, type Box, type RadarLayout } from './radarLayout';
 
 /** Rings of the web, as shares of its size. */
 const RINGS = [1 / 3, 2 / 3, 1];
@@ -50,10 +50,10 @@ export function MuscleRadar({ values, lit, width }: { values: readonly RadarValu
           onLayout={measure}
           style={{ position: 'absolute', left: l?.labels[i]!.x ?? 0, top: l?.labels[i]!.y ?? 0, opacity: l ? 1 : 0, alignItems: 'center' }}
         >
-          <Label maxFontSizeMultiplier={TEXT_MAX} numberOfLines={1} tone={v.id === lit ? 'accent' : 'ink'} style={{ fontWeight: '700' }}>
+          <Label maxFontSizeMultiplier={textMax(width)} numberOfLines={1} tone={v.id === lit ? 'accent' : 'ink'} style={{ fontWeight: '700' }}>
             {v.label}
           </Label>
-          <Label maxFontSizeMultiplier={TEXT_MAX} numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
+          <Label maxFontSizeMultiplier={textMax(width)} numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
             {percent(v.share)}
           </Label>
         </View>

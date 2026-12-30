@@ -53,7 +53,7 @@ export default function TemplateSummary() {
   const dialog = useDialog();
   const { openIds, toggle } = usePlanCards(() => []);
   const routine = useRoutine(routineId ?? null);
-  const plan = useTodaysPlan(found?.template ?? null);
+  const plan = useTodaysPlan(found?.template ?? null, ready);
   const planned = useMemo(() => asPlanned(plan, new Date(0).toISOString()), [plan]);
 
   if (!found) {

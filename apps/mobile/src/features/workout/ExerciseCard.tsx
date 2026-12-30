@@ -21,7 +21,7 @@ import { planFields } from '../live/fields';
 import { AddRow, CardIcons, PlanCard, PlanCardSkeleton, RestAction, useRemoveExercise, type PlanCardProps } from './PlanCard';
 import { usePlanEditor } from './PlanContext';
 import { ExerciseName } from './ExerciseName';
-import { DEFAULT_REST_SEC } from './format';
+import { DEFAULT_REST_SEC, setsLine } from './format';
 import { useExercisePref } from '../exercises/catalog';
 import { styleOf, typeName } from '../exercises/progression';
 import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, ROW_H, ROW_RIM, SET_GAP, SetRow, hasEndColumn } from './SetRow';
@@ -123,6 +123,7 @@ export const ExerciseCard = memo(function ExerciseCard({
     <PlanCard
       ids={[e.id]}
       name={e.name}
+      asks={setsLine(e, units)}
       sets={e.sets}
       mark={planFields(ed.plan).exercise(e.id)}
       lead={<IconButton glyph="info" accessibilityLabel={`About ${e.name}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })} />}
