@@ -1,5 +1,4 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef } from 'react';
 import type { DailyStack } from '@swole/shared';
 import { useAggregate } from '../../../../data/hooks';
 import { guarded, undoable } from '../../../../features/diet/actions';
@@ -10,7 +9,6 @@ import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { ItemsEditor, editItems, itemInputs, withoutKeys, type EditItem } from '../../../../features/diet/ItemsEditor';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { LiveMark } from '../../../../ui/AgentEdit';
-import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Field } from '../../../../ui/Field';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Screen } from '../../../../ui/Screen';

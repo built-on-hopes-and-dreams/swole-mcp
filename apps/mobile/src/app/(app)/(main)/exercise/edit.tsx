@@ -49,9 +49,7 @@ import { NumberCell } from '../../../../ui/NumberCell';
 import { ProblemText } from '../../../../ui/ProblemText';
 import { effortLabel, effortOf, effortProblem, fitEffort, percentsOf, sharesOf, typeEffort, withMuscles, type EffortRow } from '../../../../features/exercises/effort';
 import { Field } from '../../../../ui/Field';
-import { Screen } from '../../../../ui/Screen';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
-import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import type { FieldMark } from '../../../../data/marks';
 import { LiveMark } from '../../../../ui/AgentEdit';
 

@@ -21,7 +21,7 @@ import {
 import { useQuery } from '../../../../data/query';
 import { quiet, savePlan } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
-import { energyText, grams, guardReasons, HIDDEN, pinnedText, rateText, targetsText, waterText, type DietUnits } from '../../../../features/diet/format';
+import { energyText, guardReasons, HIDDEN, pinnedText, rateText, targetsText, type DietUnits } from '../../../../features/diet/format';
 import { useDietUnits, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
 import { FoldGroups } from '../../../../ui/FoldGroups';
 import { NutrientGroups } from '../../../../features/diet/NutrientGroups';

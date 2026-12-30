@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { SLEEP_TAGS, type CommandInput } from '@swole/shared';
 import { quiet } from '../../../../features/diet/actions';
 import { DayHeader } from '../../../../features/diet/DayHeader';
-import { dayTitle, useShownDay } from '../../../../features/diet/days';
+import { useShownDay } from '../../../../features/diet/days';
 import { useLifestyleSettings } from '../../../../features/diet/hooks';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';

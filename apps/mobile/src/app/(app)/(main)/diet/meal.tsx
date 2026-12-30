@@ -8,7 +8,6 @@ import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { ItemsEditor, editItems, itemInputs, withoutKeys } from '../../../../features/diet/ItemsEditor';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { LiveMark } from '../../../../ui/AgentEdit';
-import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Field } from '../../../../ui/Field';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Screen } from '../../../../ui/Screen';

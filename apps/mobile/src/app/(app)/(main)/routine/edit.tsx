@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { MISSED_POLICIES, WEEKDAYS, type MissedPolicy, type Weekday } from '@swole/shared';
 import { askForNotifications, notificationsAllowed } from '../../../../features/notifications/permission';
@@ -22,7 +21,6 @@ import {
 import { useTemplates } from '../../../../features/templates/hooks';
 import { useUserScope } from '../../../../user/UserScope';
 import type { FieldMark } from '../../../../data/marks';
-import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { LiveMark } from '../../../../ui/AgentEdit';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { EditorPage } from '../../../../features/live/LiveForm';
@@ -32,7 +30,6 @@ import { ChipSelect } from '../../../../ui/ChipSelect';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { Field } from '../../../../ui/Field';
 import { ProblemText } from '../../../../ui/ProblemText';
-import { Screen } from '../../../../ui/Screen';
 import { SelectField } from '../../../../ui/SelectField';
 import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
 import { NavRow } from '../../../../ui/NavRow';
@@ -40,7 +37,6 @@ import { Section } from '../../../../ui/Section';
 import { IconButton } from '../../../../ui/IconButton';
 import { TimeField } from '../../../../ui/TimeField';
 import { ToggleRow } from '../../../../ui/ToggleRow';
-import { Label } from '../../../../ui/Text';
 
 const REST = 'rest';
 const KINDS = [

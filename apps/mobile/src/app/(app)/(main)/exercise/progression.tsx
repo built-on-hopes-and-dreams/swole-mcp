@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { PROGRESSION_SETS_MAX, UNITS, WORKING_SET_TYPES, loadMetricOf, metric, offeredSetTypes, progressionStepName, setLabels, setType, usableUnits, type ClimbMetric, type Progression, type ProgressionSet, type SetTypeId, type UnitId } from '@swole/shared';
@@ -13,11 +13,9 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { EditorPage } from '../../../../features/live/LiveForm';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
-import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { DurationCell } from '../../../../ui/duration/DurationCell';
 import { IconButton } from '../../../../ui/IconButton';
-import { InfoButton } from '../../../../ui/InfoButton';
 import { MarkSelect } from '../../../../ui/MarkSelect';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageNote } from '../../../../ui/PageNote';

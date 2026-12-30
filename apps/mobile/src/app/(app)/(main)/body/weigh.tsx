@@ -1,5 +1,4 @@
 import { useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
 import { UNITS, measurementUnit, type BodyMeasurement } from '@swole/shared';
 import { useAggregate, useLocal } from '../../../../data/hooks';
 import { guarded, undoable } from '../../../../features/diet/actions';

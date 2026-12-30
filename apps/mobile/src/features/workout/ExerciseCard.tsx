@@ -1,90 +1,30 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, useSharedValue } from 'react-native-reanimated';
-import { Pressable, View, type ViewStyle } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { progressionStepName, setLabels, withAlpha, type ResolvedUnits, type WorkoutExercise } from '@swole/shared';
-import { Glyph, useTheme, type Theme } from '../../theme/ThemeProvider';
+import { progressionStepName, setLabels, type ResolvedUnits, type WorkoutExercise } from '@swole/shared';
+import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { IconAction } from '../../ui/IconAction';
-import { CELL_H, FIXED_TEXT_MAX } from '../../ui/cellSize';
-import { Collapsible } from '../../ui/Collapsible';
+import { CELL_H } from '../../ui/cellSize';
 import { IconButton } from '../../ui/IconButton';
 import { Dimmed } from '../../ui/focus/FocusDim';
-import { CountBadge } from '../../ui/CountBadge';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteBox, NoteField } from '../../ui/NoteField';
 import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { SupersetSheet } from './SupersetSheets';
-import { ReorderHandle } from '../../ui/reorder/Reorder';
-import { useRevealAbovePad } from '../../ui/keypad/KeypadScrollView';
-import { cardLook } from '../../ui/energy';
-import { inner } from '../../ui/nest';
 import { Body, Label } from '../../ui/Text';
 import { Skeleton } from '../../ui/Skeleton';
 import { LiveMark } from '../../ui/AgentEdit';
 import { AgentField } from '../live/AgentField';
 import { planFields } from '../live/fields';
+import { AddRow, CardIcons, PlanCard, PlanCardSkeleton, RestAction, useRemoveExercise, type PlanCardProps } from './PlanCard';
 import { usePlanEditor } from './PlanContext';
-import { DEFAULT_REST_SEC, REST_MAX_SEC, formatRest, setsLabel } from './format';
+import { DEFAULT_REST_SEC } from './format';
 import { useExercisePref } from '../exercises/catalog';
 import { styleOf, typeName } from '../exercises/progression';
-import { useDurationPopover } from '../../ui/duration/DurationPopover';
 import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, ROW_H, ROW_RIM, SET_GAP, SetRow, hasEndColumn } from './SetRow';
-import { haptic } from '../../lib/haptics';
 import { AddMedia, ExerciseMedia } from '../media/AddMedia';
 import { TimeSetAction } from './TimeSetAction';
-
-/**
- * Each exercise is its own panel (ADR 0045): a rounded surface a little in from the screen edge, so
- * cards read as cards and the gap between them separates exercises. Never outlined: a card whose sets are all
- * done is known by its count and its green rows.
- */
-export function cardPanel(t: Theme): ViewStyle {
-  return {
-    marginHorizontal: t.space.xs,
-    ...cardLook(t),
-    borderWidth: t.effects.stroke,
-    borderColor: 'transparent',
-  };
-}
-/** A card's header, which opens it: the press highlight runs its full width and keeps the card's top corners (all four while it is closed). */
-export const cardHeader = (t: Theme, open: boolean, pressed: boolean): ViewStyle => ({
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: ROW_GAP,
-  paddingVertical: t.space.sm,
-  paddingHorizontal: t.space.sm,
-  borderTopLeftRadius: t.radius.lg,
-  borderTopRightRadius: t.radius.lg,
-  borderBottomLeftRadius: open ? 0 : t.radius.lg,
-  borderBottomRightRadius: open ? 0 : t.radius.lg,
-  backgroundColor: pressed ? t.colors.raised : 'transparent',
-});
-
-/** A text button across the card's foot. It takes the touches of the space around it too. */
-export function AddRow({ label, onPress }: { label: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Dimmed style={{ marginTop: -t.space.xs, marginBottom: -t.space.sm }}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        style={({ pressed }) => ({
-          height: CELL_H + t.space.xs + t.space.sm,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: t.space.xs,
-          borderCurve: 'continuous',
-          borderRadius: inner(t.radius.lg, t.space.sm + t.effects.stroke),
-          backgroundColor: pressed ? t.colors.raised : 'transparent',
-        })}
-      >
-        <Glyph name="plus" size={t.type.kickerGlyph} color={t.colors.accent} />
-        <Label tone="accent" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{label}</Label>
-      </Pressable>
-    </Dimmed>
-  );
-}
 
 /** Opens an exercise's progression rule. */
 export const openRule = (exerciseId: string) => router.push({ pathname: '/exercise/progression', params: { id: exerciseId } });
@@ -117,30 +57,13 @@ export function RuleLine({ exercise: e }: { exercise: WorkoutExercise }) {
   );
 }
 
-/** How far a card's content sits from the screen edge: its margin, outline and padding. Lines the header up with the cards (ADR 0033). */
-export const cardContentInset = (t: Theme) => t.space.xs + t.effects.stroke + t.space.sm;
-
-/**
- * Stand-in for a card while the screen opens (ADR 0003): the same header row as the real card
- * (info button, title, done/total badge) and, for the card that will open, the same body (actions,
- * column labels, one row per set with its rest under the number, Add set), with the real paddings,
- * so the content lands where the skeleton was.
- */
+/** Its stand-in while the screen opens: for the one that will open, actions, column labels and a row a set. */
 export function ExerciseCardSkeleton({ exercise: e, open }: { exercise: WorkoutExercise; open: boolean }) {
   const t = useTheme();
   return (
-    <View style={cardPanel(t)}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, paddingVertical: t.space.sm, paddingHorizontal: t.space.sm }}>
-        <View style={{ width: INDEX_W, alignItems: 'center' }}>
-          <Skeleton width={INDEX_W} height={INDEX_W} style={{ borderRadius: INDEX_W / 2 }} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Skeleton width="70%" height={22} />
-        </View>
-        <Skeleton width={56} height={CELL_H} />
-      </View>
+    <PlanCardSkeleton names={1}>
       {open ? (
-        <View style={{ paddingHorizontal: t.space.sm, paddingBottom: t.space.sm, gap: t.space.sm }}>
+        <>
           <View style={{ flexDirection: 'row', gap: t.space.sm, paddingLeft: INDEX_W + ROW_GAP }}>
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} width={CELL_H} height={CELL_H} />
@@ -152,10 +75,9 @@ export function ExerciseCardSkeleton({ exercise: e, open }: { exercise: WorkoutE
               <Skeleton key={s.id} width="100%" height={ROW_H} style={{ borderRadius: ROW_H / 2, marginTop: i === 0 ? 0 : SET_GAP }} />
             ))}
           </View>
-          <Skeleton width={2 * CELL_H} height={CELL_H} style={{ alignSelf: 'center' }} />
-        </View>
+        </>
       ) : null}
-    </View>
+    </PlanCardSkeleton>
   );
 }
 
@@ -170,121 +92,51 @@ export const ExerciseCard = memo(function ExerciseCard({
   open,
   onToggle,
   onSetDone,
-  revealKey = 0,
+  revealKey,
   units,
-}: {
-  exercise: WorkoutExercise;
-  /** Position in the plan: orders the keypad's next/previous across cards. */
-  index: number;
-  open: boolean;
-  /** `collapsingBy` = body height about to disappear (0 when opening), so the list can hold its scroll. */
-  onToggle: (ids: readonly string[], collapsingBy: number) => void;
-  /** Live: a set was just ticked; `bodyHeight` reads the open body's height (for the scroll hold). */
-  onSetDone?: (id: string, bodyHeight: () => number) => void;
-  /** Changes when this card was opened by auto-advance: scroll it into view once it has opened. */
-  revealKey?: number;
-  units: ResolvedUnits;
-}) {
+}: PlanCardProps & { exercise: WorkoutExercise; units: ResolvedUnits }) {
   const t = useTheme();
   const ed = usePlanEditor();
   const a = ed.actions;
-  const live = ed.mode === 'live';
   const dialog = useDialog();
-  const restAll = useDurationPopover();
+  const remove = useRemoveExercise();
   const pref = useExercisePref(e.exerciseId);
   // Where a rest dial opens for a set with no rest: the exercise's saved rest, else the app's.
   const restDefault = pref?.restSec ?? DEFAULT_REST_SEC;
   // One rest shared by every set shows on the Rest chip; mixed or none shows plain "Rest".
   const allRest = e.sets.length > 0 && e.sets.every((s) => s.restSec != null && s.restSec === e.sets[0]!.restSec) ? e.sets[0]!.restSec : null;
   const [noteOpen, setNoteOpen] = useState(e.note.length > 0);
-  const done = e.sets.filter((s) => s.doneAt).length;
   const bodyH = useSharedValue(0);
   const labels = useMemo(() => setLabels(e.sets), [e.sets]);
   const markOf = useCallback((setId: string) => labels[e.sets.findIndex((s) => s.id === setId)], [labels, e.sets]);
   const endColumn = hasEndColumn(ed);
-  const card = useRef<ComponentRef<typeof View>>(null);
-  const reveal = useRevealAbovePad();
-  const settleMs = t.motion.base + 130;
-  useEffect(() => {
-    if (!revealKey) return;
-    // After the open (and the collapse above it) settles, so the measured position is final.
-    const id = setTimeout(() => reveal?.showBlock(card.current), settleMs);
-    return () => clearTimeout(id);
-  }, [revealKey, reveal, settleMs]);
   const setDone = useCallback(() => onSetDone?.(e.id, () => bodyH.value), [onSetDone, e.id, bodyH]);
-
-  const remove = async () => {
-    const yes = await dialog.confirm({
-      title: 'Remove exercise?',
-      message: `${e.name} and its ${setsLabel(e.sets)} leave this ${live ? 'workout' : 'template'}.`,
-      confirmLabel: 'Remove',
-      tone: 'danger',
-    });
-    if (yes) a?.removeExercise(e.id);
-  };
 
   const more = useAnchoredPicker();
   const superset = () =>
     dialog.sheet((close) => <SupersetSheet exercises={ed.exercises!()} from={e.id} actions={a!} onAddNew={() => ed.addTo!(e.id)} close={close} />);
 
-  const header = (
-    <Pressable
-      onPress={() => {
-        haptic('card');
-        onToggle([e.id], open ? bodyH.value : 0);
-      }}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      accessibilityLabel={live ? `${e.name}, ${done} of ${e.sets.length} sets done` : `${e.name}, ${setsLabel(e.sets)}`}
-      accessibilityHint={a ? 'Hold 1 second, then drag, to reorder' : undefined}
-      style={({ pressed }) => cardHeader(t, open, pressed)}
-    >
-      <View style={{ width: INDEX_W, alignItems: 'center' }}>
-        <IconButton
-          glyph="info"
-          accessibilityLabel={`About ${e.name}`}
-          onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })}
-        />
-      </View>
-      <Body weight="700" style={{ flex: 1, fontSize: 18, paddingVertical: t.space.nest }} numberOfLines={2}>
-        {e.name}
-      </Body>
-      {live ? <CountBadge done={done} total={e.sets.length} open={open} /> : <CountBadge label={setsLabel(e.sets)} open={open} />}
-    </Pressable>
-  );
-
   return (
-    <View ref={card} collapsable={false} style={cardPanel(t)}>
-      {/* An agent's change anywhere in this exercise lights its title, so a closed card shows it too. */}
-      <LiveMark field={planFields(ed.plan).exercise(e.id)}>
-        <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>
-      </LiveMark>
-
-      <Collapsible open={open} resize="spring" height={bodyH}>
-        <View style={{ paddingHorizontal: t.space.sm, paddingBottom: t.space.sm, gap: t.space.sm }}>
+    <PlanCard
+      ids={[e.id]}
+      name={e.name}
+      sets={e.sets}
+      mark={planFields(ed.plan).exercise(e.id)}
+      lead={<IconButton glyph="info" accessibilityLabel={`About ${e.name}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })} />}
+      title={
+        <Body weight="700" style={{ flex: 1, fontSize: 18, paddingVertical: t.space.nest }} numberOfLines={2}>
+          {e.name}
+        </Body>
+      }
+      bodyH={bodyH}
+      open={open}
+      onToggle={onToggle}
+      revealKey={revealKey}
+    >
           {a ? (
-            // Icon-only actions, left to right from the title's left edge; hold one to see its name. What is done
-            // to the exercise itself, seldom, is in the menu at their end, in words.
-            <Dimmed style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, paddingLeft: INDEX_W + ROW_GAP, zIndex: 1 }}>
-              <View ref={restAll.ref} collapsable={false}>
-                <IconAction
-                  glyph="timer"
-                  label={allRest ? `Rest ${formatRest(allRest)} after every set` : 'Rest after every set'}
-                  badge={allRest ? formatRest(allRest) : undefined}
-                  active={allRest != null}
-                  onPress={() =>
-                    restAll.open({
-                      value: allRest ?? undefined,
-                      fallback: e.sets.find((s) => s.restSec)?.restSec ?? restDefault,
-                      maxSec: REST_MAX_SEC,
-                      secondStep: 5,
-                      onCommit: (sec) => a.setRestAll(e.id, sec),
-                      onClear: () => a.setRestAll(e.id, null),
-                      clearLabel: 'No rest',
-                    })
-                  }
-                />
-              </View>
+            // What is done to the exercise itself, seldom, is in the menu at their end, in words.
+            <CardIcons>
+              <RestAction after="set" same={allRest} fallback={e.sets.find((s) => s.restSec)?.restSec ?? restDefault} onSet={(sec) => a.setRestAll(e.id, sec)} />
               <IconAction glyph="note" label={noteOpen ? 'Hide note' : 'Note'} active={noteOpen} onPress={() => setNoteOpen((v) => !v)} />
               <TimeSetAction exercise={e} bodyHeight={() => bodyH.value} />
               {ed.media ? <AddMedia engine={ed.media.engine} target={{ workoutId: ed.media.workoutId, exerciseInstanceId: e.id, setId: null }} as="icon" /> : null}
@@ -303,17 +155,17 @@ export const ExerciseCard = memo(function ExerciseCard({
                         { value: 'remove', label: 'Remove exercise' },
                       ],
                       tone: { remove: 'danger' },
-                      onSelect: (v) => (v === 'replace' ? ed.replace!(e.id) : void remove()),
+                      onSelect: (v) => (v === 'replace' ? ed.replace!(e.id) : void remove(e)),
                     })
                   }
                 />
               </View>
-            </Dimmed>
+            </CardIcons>
           ) : ed.share ? (
-            <View style={{ flexDirection: 'row', gap: t.space.sm, paddingLeft: INDEX_W + ROW_GAP, zIndex: 1 }}>
+            <CardIcons>
               <IconAction glyph="share" label="Share this exercise" onPress={() => ed.share!.exercise(e.id)} />
               {ed.media ? <AddMedia engine={ed.media.engine} target={{ workoutId: ed.media.workoutId, exerciseInstanceId: e.id, setId: null }} as="icon" /> : null}
-            </View>
+            </CardIcons>
           ) : null}
 
           <RuleLine exercise={e} />
@@ -373,8 +225,6 @@ export const ExerciseCard = memo(function ExerciseCard({
           {a ? (
             <AddRow label="Add set" onPress={() => a.addSet(e.id)} />
           ) : null}
-        </View>
-      </Collapsible>
-    </View>
+    </PlanCard>
   );
 });

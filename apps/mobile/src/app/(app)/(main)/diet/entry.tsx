@@ -1,5 +1,4 @@
 import { useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
 import type { FoodEntry } from '@swole/shared';
 import { useAggregate } from '../../../../data/hooks';
 import { guarded, undoable } from '../../../../features/diet/actions';
@@ -16,7 +15,6 @@ import { Field } from '../../../../ui/Field';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Label } from '../../../../ui/Text';
 import { TimeField } from '../../../../ui/TimeField';
 import { useUserScope } from '../../../../user/UserScope';
 

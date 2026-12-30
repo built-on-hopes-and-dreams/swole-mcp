@@ -10,7 +10,6 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
-import { Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
 
 /**

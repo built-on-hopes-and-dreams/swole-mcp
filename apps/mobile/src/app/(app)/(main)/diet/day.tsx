@@ -5,7 +5,7 @@ import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { DayHeader } from '../../../../features/diet/DayHeader';
 import { KindSwitch, MealSection, TotalsCard, WorkoutMarker, timeline, type DayEntry } from '../../../../features/diet/DayParts';
-import { dayTitle, useShownDay } from '../../../../features/diet/days';
+import { useShownDay } from '../../../../features/diet/days';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers, useNutritionPlans } from '../../../../features/diet/hooks';
 import { foodBriefs } from '../../../../features/diet/lists';
 import { EntryMenu, LiveNutrientsSheet, MealMenu, copyDaySheet, type Then } from '../../../../features/diet/menus';
@@ -19,7 +19,6 @@ import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { NavList, NavRow } from '../../../../ui/NavRow';
-import { Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 

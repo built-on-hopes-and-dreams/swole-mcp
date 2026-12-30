@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 import type { UserCard } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';

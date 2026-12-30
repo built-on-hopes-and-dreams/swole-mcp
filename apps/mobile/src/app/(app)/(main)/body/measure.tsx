@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { UNITS, measurementUnit } from '@swole/shared';
 import { quiet } from '../../../../features/diet/actions';
-import { atOnDay, dayInWords, dayTitle, useShownDay } from '../../../../features/diet/days';
+import { atOnDay, dayInWords, useShownDay } from '../../../../features/diet/days';
 import { useHideNumbers, useLifestyleSettings } from '../../../../features/diet/hooks';
 import { measurementText, seriesKey, siteLabel } from '../../../../features/body/format';
 import { dayOfAt, useLatestReadings } from '../../../../features/body/hooks';
