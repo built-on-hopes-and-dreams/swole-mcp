@@ -3,7 +3,7 @@
  * wide as most (360 dp; the emulator has 411) and on a narrow one read with large text. Returns what is wrong, the words cut
  * off at the phone's edge first of all.
  */
-import { find, go, pastEdges, picture, sh, tap, wait } from './phone.mjs';
+import { find, go, like, pastEdges, picture, seen, sh, tap, wait, words } from './phone.mjs';
 
 const SIZES = [
   { name: 'usual', density: '480', text: '1.0' }, // 1080 px across: 360 dp
@@ -24,7 +24,7 @@ export async function timerSheet(then) {
   const usual = sh('wm', 'density').match(/(\d+)\s*$/)[1];
   try {
     for (const { name, density, text } of SIZES) {
-      const whole = (what, title) => faults.push(...pastEdges(title).map((w) => `${name}, ${what}: cut off or about to be: ${w}`));
+      const whole = (what, title, screen) => faults.push(...pastEdges(title, screen).map((w) => `${name}, ${what}: cut off or about to be: ${w}`));
       await size(density, text);
       tap(await find(/^Start a timer$/));
       for (const mode of ['Countdown', 'Stopwatch', 'My timers']) {
@@ -44,10 +44,14 @@ export async function timerSheet(then) {
       const runs = await find(/^Open timer, /);
       if (!/, (10:00|\d:\d\d)$/.test(runs.says)) faults.push(`${name}: a countdown of 10:00 reads "${runs.says}"`);
       tap(runs);
-      await wait(1800);
+      await wait(4000);
       picture(`timer-${name}-running`);
-      whole('running', /^Countdown$/);
-      tap(await find(/^Stop timer$/));
+      // One look for all of it: while the ring moves, a look can take this phone four minutes, and three are longer than the countdown.
+      const running = seen();
+      whole('running', /^Countdown$/, running);
+      const stop = running.find(like(/^Stop timer$/));
+      if (!stop) throw new Error(`the running timer has no Stop. On the screen: ${words()}`);
+      tap(stop);
       await wait(1500);
       await then?.(name);
     }

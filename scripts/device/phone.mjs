@@ -94,15 +94,15 @@ export function alive(when) {
   }
 }
 export const like = (what) => (n) => what.test(n.text) || what.test(n.says);
-/** Waits for something and for it to stand still: a tap where a sheet still slides past lands on nothing. */
-export async function find(what, { ms = 30_000, kind } = {}) {
+/** Waits for something and for it to stand still: a tap where a sheet still slides past lands on nothing. `once`: it stands already, and a second look would take minutes (a large timer that runs). */
+export async function find(what, { ms = 30_000, kind, once = false } = {}) {
   const until = Date.now() + ms;
   // Reading a screen that moves (a running rest) takes ten seconds and more, so time alone doesn't end the search.
   for (let looks = 1; ; looks++) {
     if (started) alive(`waiting for ${what}`);
     const now = () => seen().find((e) => like(what)(e) && (!kind || e.kind.includes(kind)) && e.y1 > e.y0);
     const n = now();
-    const again = n && now();
+    const again = n && (once ? n : now());
     if (again && again.x === n.x && again.y === n.y) return again;
     if (Date.now() > until && looks >= 4) {
       picture('not-found');
@@ -150,11 +150,11 @@ export const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number)
 /**
  * What an open sheet writes closer to the phone's side edges than any page does (theme `space.md`). The phone reports a word that
  * runs past the edge, or past the box it lies in, as ending there: so one that reaches this far is, or is about to be, cut off.
- * `title`: the sheet's first line, since the page behind it is on the screen too.
+ * `title`: the sheet's first line, since the page behind it is on the screen too. `screen`: one that was read already.
  */
-export function pastEdges(title) {
+export function pastEdges(title, screen = seen()) {
   const margin = (16 * Number(sh('wm', 'density').match(/(\d+)\s*$/)[1])) / 160 - 1;
-  const now = seen().filter((n) => n.text.trim() && n.y1 > n.y0);
+  const now = screen.filter((n) => n.text.trim() && n.y1 > n.y0);
   const top = now.findLastIndex(like(title));
   if (top < 0) throw new Error(`no sheet with ${title} at its top. On the screen: ${words()}`);
   // The sheet comes after the page behind it, whose words are its own affair.
