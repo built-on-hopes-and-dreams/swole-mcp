@@ -99,6 +99,7 @@ await use(async () => {
   await scrollTo(/^Vitamins,/, 0.5);
   await wait(1500);
   picture('weeks');
+  await opened('Minerals', 'weeks-minerals');
   go('/diet/targets');
   tap(await find(/^Edit$/, { ms: 60_000 }));
   await scrollTo(/^Starts$/, 0.3);
