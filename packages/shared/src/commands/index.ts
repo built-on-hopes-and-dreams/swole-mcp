@@ -22,14 +22,14 @@ import { TIMER_COMMANDS } from './timers.ts';
 import { WORKOUT_COMMANDS } from './workouts.ts';
 
 export * from './define.ts';
-export { HEALTH_DATA_WRITES } from './health.ts';
-export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, changesCursor, type ChangeSummary } from './account.ts';
+export { HEALTH_DATA_WRITES, requireHealthDataConsent } from './health.ts';
+export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, changesCursor, type ChangeSummary, undoChange } from './account.ts';
 export { profileView, latestQuery, type WorkoutQuery } from './data.ts';
 export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDraftContent } from './edits.ts';
 export { adoptedExercise, ownExerciseFields } from './exercises.ts';
-export { addedExercise, countedFor, movedAfter, nextSetType, replacedExercise, startedWorkout, turnOfNew, withRules } from './workouts.ts';
+export { addedExercise, countedFor, movedAfter, nextSetType, replacedExercise, startedWorkout, turnOfNew, withMedalsOf, withRules } from './workouts.ts';
 export { nutrientValuesSchema, stackEntryId } from './diet.ts';
-export { DEFAULT_MEAL_SLOTS, defaultMealSlots, entryNutrients, foodOwner, nearestSlot, revisionsFor } from './lifestyle-data.ts';
+export { DEFAULT_MEAL_SLOTS, defaultMealSlots, entryNutrients, foodOwner, mealSlots, nearestSlot, revisionsFor, shownMealSlots } from './lifestyle-data.ts';
 export { exerciseOwner, offeredSetTypes, toLibraryEntry, type LibraryEntry } from './plan.ts';
 
 /** A health-data write runs only with the user's consent (HEALTH_DATA_WRITES), whoever calls it and wherever it runs. */

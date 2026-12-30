@@ -147,8 +147,9 @@ export function buildDeletes(table: string, keys: readonly Rec[]): Query {
   const p = new Params('pg', table);
   const cols = Object.keys(keys[0]!);
   cols.forEach((c) => checkColumn(table, c));
-  const values = keys.map((key) => `(${cols.map((c) => p.add(c, key[c] as Scalar)).join(', ')})`);
-  return { text: `delete from ${tableRef('pg', table)} as t where (${cols.map((c) => `t.${quote('pg', c)}`).join(', ')}) in (${values.join(', ')})`, params: p.list };
+  const values = keys.map((key) => `(${cols.map((c) => `${p.add(c, key[c] as Scalar)}::${typeOf(table, c)}`).join(', ')})`);
+  const names = cols.map((c) => quote('pg', c));
+  return { text: `delete from ${tableRef('pg', table)} as t using (values ${values.join(', ')}) as v (${names.join(', ')}) where ${names.map((c) => `t.${c} = v.${c}`).join(' and ')}`, params: p.list };
 }
 
 // ── the same semantics in TypeScript ───────────────────────────────────────────

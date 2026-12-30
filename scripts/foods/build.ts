@@ -20,7 +20,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { CATALOGUE_ACCOUNT, DIET, HOUSEHOLD_MEASURES, KCAL, NUTRIENT_IDS, recipeValues, uuidv5, type NutrientId, type Nutrients, type VectorPack } from '@swole/shared';
+import { CATALOGUE_ACCOUNT, DIET, HOUSEHOLD_MEASURES, KCAL, NUTRIENT_IDS, recipeValues, uuidv5, measured, openFoodId, openTableOf, type NutrientId, type Nutrients, type VectorPack } from '@swole/shared';
 import { CATALOG_DDL, CATALOG_SCHEMA_HASH } from '../../apps/mobile/src/data/mirror.gen.ts';
 import { DISHES, type Dish } from '../../data/foods/indian/dishes.ts';
 import { DERIVED, DERIVED_SOURCES, INGREDIENTS, type IngredientKey } from '../../data/foods/indian/ingredients.ts';
@@ -58,17 +58,6 @@ interface SourceRow {
   measures?: { label: string; grams: number }[];
 }
 
-/** Dataset (row id prefix) → our food source id and food id prefix. AFCD is dropped (O-2: share-alike). */
-const DATASETS: Record<string, { source: string; prefix: string } | null> = {
-  'usda-sr': { source: 'usda_sr', prefix: 'usda-sr' },
-  'usda-fdn': { source: 'usda_fdc', prefix: 'usda-fdc' },
-  cnf: { source: 'cnf', prefix: 'cnf' },
-  cofid: { source: 'cofid', prefix: 'cofid' },
-  bls: { source: 'bls', prefix: 'bls' },
-  swiss: { source: 'fsvo', prefix: 'fsvo' },
-  afcd: null,
-};
-
 /** swole-gpt's nutrient keys → ours (lifestyle 2.4): energy kcal → J; ash is not kept. */
 const KEY_MAP: Record<string, NutrientId | null> = {
   energy_kcal: 'energy_j',
@@ -81,9 +70,6 @@ const KEY_MAP: Record<string, NutrientId | null> = {
   ash_g: null,
 };
 
-/** Six significant digits: values are measurements, and a stable text keeps the hash stable. */
-const round = (v: number) => (v === 0 ? 0 : Number(v.toPrecision(6)));
-
 export function mapNutrients(per100: Record<string, number>): Nutrients {
   const out: Nutrients = {};
   for (const [k, v] of Object.entries(per100)) {
@@ -91,16 +77,14 @@ export function mapNutrients(per100: Record<string, number>): Nutrients {
     const id = k in KEY_MAP ? KEY_MAP[k] : (k as NutrientId);
     if (id === null) continue;
     if (!NUTRIENT_IDS.includes(id)) throw new Error(`unknown nutrient key ${k}`);
-    out[id] = round(id === 'energy_j' ? v * KCAL : v);
+    out[id] = measured(id === 'energy_j' ? v * KCAL : v);
   }
   return out;
 }
 
 export const foodIdOf = (rowId: string): string | null => {
-  const [ds, ref] = [rowId.slice(0, rowId.indexOf(':')), rowId.slice(rowId.indexOf(':') + 1)];
-  const d = DATASETS[ds];
-  if (d === undefined) throw new Error(`unknown dataset in ${rowId}`);
-  return d ? `f-${d.prefix}-${ref.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}` : null;
+  if (openTableOf(rowId) === undefined) throw new Error(`unknown dataset in ${rowId}`);
+  return openFoodId(rowId);
 };
 
 /** A name the schema takes (≤120 characters), cut at a comma where one is near; the full name goes to the note. */
@@ -147,7 +131,7 @@ function usdaPortions(measures: readonly { label: string; grams: number }[]) {
     const id = /^tbsp\b|^tablespoon/i.test(l) ? 'tablespoon' : /^tsp\b|^teaspoon/i.test(l) ? 'teaspoon' : /^cup\b/i.test(l) ? 'cup' : /^scoop\b/i.test(l) ? 'scoop' : null;
     const text = /^racc$/i.test(l) ? 'Serving (reference amount)' : l.charAt(0).toUpperCase() + l.slice(1);
     if (out.some((p) => p.label === label40(text))) continue;
-    out.push({ measureId: id, label: label40(text), basisAmount: round(m.grams) });
+    out.push({ measureId: id, label: label40(text), basisAmount: measured(m.grams) });
   }
   return out;
 }
@@ -158,7 +142,7 @@ function rulePortions(name: string, category: string | undefined) {
   const r = MEASURE_RULES.find((r) => r.food.test(name) && !r.not?.test(name) && (!r.category || !category || r.category.test(category)));
   return (r?.measures ?? []).map((m) => {
     const size = MEASURE_SIZES[m]!;
-    return { measureId: m, label: MEASURE_LABEL[m]!, basisAmount: round(size.g ?? size.ml! * r!.density) };
+    return { measureId: m, label: MEASURE_LABEL[m]!, basisAmount: measured(size.g ?? size.ml! * r!.density) };
   });
 }
 
@@ -184,7 +168,7 @@ function openTableItems(rows: readonly SourceRow[]): Item[] {
   for (const r of rows) {
     const id = foodIdOf(r.id);
     if (!id) continue;
-    const d = DATASETS[r.id.slice(0, r.id.indexOf(':'))]!;
+    const d = openTableOf(r.id)!;
     const { name, cut } = fitName(r.name);
     const usda = usdaPortions(r.measures ?? []);
     items.push({
@@ -255,7 +239,7 @@ function indianItems(byRow: Map<string, Item>): Item[] {
       const dm = 100 - (fresh.water_g ?? NaN);
       if (!(dm > 0)) throw new Error(`derived ${k}: the fresh row has no water value`);
       const f = (100 - d.waterG) / dm;
-      values = Object.fromEntries(Object.entries(fresh).map(([n, v]) => [n, round(n === 'water_g' ? d.waterG : v! * f)]));
+      values = Object.fromEntries(Object.entries(fresh).map(([n, v]) => [n, measured(n === 'water_g' ? d.waterG : v! * f)]));
     } else if ('same' in d) {
       values = { ...valuesOf.get(ingredientId.get(d.same)!)!.values };
     } else {
@@ -303,7 +287,7 @@ function recipeOf(ings: readonly { foodId: string; amount: number; retention?: P
     }),
     { yieldG },
   );
-  return Object.fromEntries(Object.entries(r.values).map(([n, v]) => [n, round(v!)]));
+  return Object.fromEntries(Object.entries(r.values).map(([n, v]) => [n, measured(v!)]));
 }
 
 function dishItem(dish: Dish, ingredientId: Map<string, string>, valuesOf: Map<string, Item>): Item {
@@ -319,15 +303,15 @@ function dishItem(dish: Dish, ingredientId: Map<string, string>, valuesOf: Map<s
   const cooked = (k: string) => uncooked !== 'all' && !uncooked?.includes(k as IngredientKey);
   const codeOf = (k: string): RetentionCode | undefined => (!cooked(k) ? undefined : /^milk/.test(k) && MILK_HEATED[dish.slug] ? MILK_HEATED[dish.slug] : COOKED_AS[k as IngredientKey]);
   const yieldOf = (k: string) => (cooked(k) ? (YIELDS[k as IngredientKey]?.factor ?? 1) : 1);
-  const yieldG = dish.yield ?? round(parts.reduce((a, [k, g]) => a + g * yieldOf(k), 0));
+  const yieldG = dish.yield ?? measured(parts.reduce((a, [k, g]) => a + g * yieldOf(k), 0));
   const withCooking = ingredients.map((i, n) => {
     const code = codeOf(parts[n]![0]);
     return code ? { ...i, retention: RETENTION[code].factors } : i;
   });
-  const cites = parts.map(([k, g]) => `${k} ${round(g)} g (${k in INGREDIENTS ? sourceLabel(INGREDIENTS[k as keyof typeof INGREDIENTS]) : 'derived'}${codeOf(k) ? `; retention ${codeOf(k)}` : ''}${!dish.yield && yieldOf(k) !== 1 ? `; yield ${yieldOf(k)}` : ''})`).join('; ');
+  const cites = parts.map(([k, g]) => `${k} ${measured(g)} g (${k in INGREDIENTS ? sourceLabel(INGREDIENTS[k as keyof typeof INGREDIENTS]) : 'derived'}${codeOf(k) ? `; retention ${codeOf(k)}` : ''}${!dish.yield && yieldOf(k) !== 1 ? `; yield ${yieldOf(k)}` : ''})`).join('; ');
   const cooking = parts.some(([k]) => codeOf(k)) ? ' Retention: USDA Table of Nutrient Retention Factors Release 6 (codes above).' : '';
   const yields = !dish.yield && parts.some(([k]) => yieldOf(k) !== 1) ? ' Yields: Bognár 2002, BFE-R-02-03.' : '';
-  const note = `Recipe by Swole, values computed from open tables: ${cites}. Pot ${round(sum)} g${dish.yield ? `, cooked weight ${dish.yield} g (water lost in cooking)` : `, cooked weight ${yieldG} g (cooked rows as measured; raw ingredients at their cooking yield)`}.${cooking}${yields} Recipe and portion weights: nutritionist review pending (O-1).`;
+  const note = `Recipe by Swole, values computed from open tables: ${cites}. Pot ${measured(sum)} g${dish.yield ? `, cooked weight ${dish.yield} g (water lost in cooking)` : `, cooked weight ${yieldG} g (cooked rows as measured; raw ingredients at their cooking yield)`}.${cooking}${yields} Recipe and portion weights: nutritionist review pending (O-1).`;
   if (note.length > 2000) throw new Error(`${dish.slug}: source note too long`);
   return {
     id: `f-in-${dish.slug}`,

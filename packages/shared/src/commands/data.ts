@@ -20,6 +20,8 @@ export interface WorkoutQuery {
   after?: string;
   /** Only workouts with this exercise. */
   exerciseId?: string;
+  /** Only workouts with one of these. */
+  exerciseIds?: readonly string[];
   /** Only workouts started for this routine. */
   routineId?: string;
   /** Only finished ones (a running workout is never shown as finished). */
@@ -39,8 +41,9 @@ export async function workoutsWhere(tx: BaseTx, q: WorkoutQuery): Promise<Loaded
   if (q.before || q.after) where.started_at = { ...(q.before ? { lt: q.before } : {}), ...(q.after ? { gte: q.after } : {}) };
   if (q.routineId) where.routine_id = q.routineId;
   if (q.finishedOnly) where.ended_at = { ne: null };
-  if (q.exerciseId) {
-    const inst = await tx.select('workout_exercises', { exercise_id: q.exerciseId });
+  const exercises = q.exerciseId ? [q.exerciseId] : q.exerciseIds;
+  if (exercises) {
+    const inst = await tx.select('workout_exercises', { exercise_id: { in: exercises } });
     const ids = [...new Set(inst.map((i) => i.workout_id))];
     if (!ids.length) return [];
     where.id = { in: ids };

@@ -22,6 +22,9 @@ import { pgCatalogStore, type CatalogStore } from './catalog/store.js';
 import { syncRoutes } from './sync/routes.js';
 import { database, type Db } from './db/client.js';
 import { accountRoutes, type AccountAdmin } from './account/routes.js';
+import { swoleGptImport } from './swolegpt/import.js';
+import { swoleGptPublicRoutes, swoleGptRoutes } from './swolegpt/routes.js';
+import { swoleGptSource, type Source } from './swolegpt/source.js';
 import { supabaseAccountAdmin } from './supabase.js';
 
 export interface AppDeps {
@@ -37,6 +40,8 @@ export interface AppDeps {
   /** Supabase Auth admin: account deletion removes the sign-in. */
   accounts: AccountAdmin;
   admins: ReadonlySet<string>;
+  /** SwoleGPT, to bring an account over from; null while that is closed. */
+  swoleGpt: Source | null;
   publicUrl: string;
   supabaseUrl: string;
   publishableKey: string;
@@ -55,6 +60,7 @@ export const defaultDeps = (db: () => Db = () => database(env.databaseUrl)): App
   push: expoPushSender(fetch, env.expoAccessToken),
   accounts: supabaseAccountAdmin(),
   admins: env.adminUserIds,
+  swoleGpt: env.swoleGptUrl ? swoleGptSource({ address: env.swoleGptUrl, publicUrl: env.publicUrl, fetch }) : null,
   publicUrl: env.publicUrl,
   supabaseUrl: env.supabaseUrl,
   publishableKey: env.supabasePublishableKey,
@@ -74,6 +80,8 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
   app.register(mcpRoutes({ verify: d.verifyToken, resolve, db: d.db, publicUrl: d.publicUrl, supabaseUrl: d.supabaseUrl }));
   app.register(oauthRoutes({ verify: d.verifyToken, gateway: d.oauth, store: d.access, supabaseUrl: d.supabaseUrl, publishableKey: d.publishableKey, publicUrl: d.publicUrl }));
 
+  app.register(swoleGptPublicRoutes(d.swoleGpt));
+
   // Protected by default: add new user-facing routes here. Agents' tokens are refused.
   const userRoutes: FastifyPluginAsync = async (scope) => {
     // Leaving works from any version: an app too old for the rest can still delete its account.
@@ -88,6 +96,7 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
     await scope.register(syncRoutes(d.db, { report }));
     await scope.register(agentRoutes(d.db, d.access, d.oauth));
     await scope.register(socialRoutes({ store: d.social, admins: d.admins }));
+    await scope.register(swoleGptRoutes(d.swoleGpt && swoleGptImport(d.db, d.swoleGpt, { report: (err) => app.log.error({ err }, 'a SwoleGPT import failed') })));
   };
   app.register(protectedScope(d.verifyToken, userRoutes));
 

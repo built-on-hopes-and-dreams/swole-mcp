@@ -23,6 +23,8 @@ export const env = {
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? '',
   /** Accounts that may review reports (comma-separated user ids). Empty: nobody (ADR 0029). */
   adminUserIds: new Set<string>(String(process.env.ADMIN_USER_IDS ?? '').split(',').map((s: string) => s.trim()).filter(Boolean)),
+  /** SwoleGPT's API (no trailing slash), to bring accounts over from. Unset: that is closed (packages/shared SWOLEGPT_OPEN). */
+  swoleGptUrl: (process.env.SWOLEGPT_URL ?? '').replace(/\/+$/, ''),
   /** Optional: only if push security is turned on for the Expo project. */
   expoAccessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
 };

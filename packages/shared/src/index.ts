@@ -41,6 +41,8 @@ export * from './body.ts';
 export * from './lifestyle.ts';
 export * from './diet/nutrients.ts';
 export * from './diet/vocab.ts';
+export * from './diet/open-tables.ts';
+export * from './swolegpt.ts';
 export * from './sleep/vocab.ts';
 export * from './lifestyle-constants.ts';
 export * from './lifestyle-reminders.ts';

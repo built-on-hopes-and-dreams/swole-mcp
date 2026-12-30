@@ -1,0 +1,243 @@
+// The whole import on the harness Postgres, through the API's own doors and a stand-in for SwoleGPT: sign in, look, save,
+// look again, undo. Skips without Postgres binaries.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
+import { after, before, describe, test } from 'node:test';
+import { SWOLEGPT_CLOSED, SWOLEGPT_OPEN, SYNC_PROTOCOL, PROTOCOL_HEADER, defaultMealSlots, swoleGptChangesSchema, swoleGptViewSchema, type SwoleGptReview, type SwoleGptSave, type SwoleGptView } from '@swole/shared';
+import { readFileSync } from 'node:fs';
+import { buildApp } from '../app.js';
+import { PG_BIN } from '../db/pg-harness.js';
+import { u } from '../db/sql-fixtures.js';
+import { SUPABASE_URL, startKit, type Kit } from '../db/test-kit.js';
+import { pgProfileStore } from '../profile/store.js';
+import type { OldAccount } from './input.js';
+import { everydayAccount } from './sample-account.js';
+import { swoleGptSource } from './source.js';
+import { standIn } from './stand-in.js';
+
+const [ME, OTHER, NEW] = [u(0xb1), u(0xb2), u(0xb3)] as const;
+const NOW = Date.now();
+const user = (owner: string) => ({ owner, kind: 'app' as const, changeSet: randomUUID() });
+
+const settled = (r: SwoleGptReview): SwoleGptSave => ({ review: r.id, overlaps: Object.fromEntries(r.overlaps.map((o) => [o.id, 'both'])), foodDays: Object.fromEntries(r.foodDays.map((d) => [d.day, 'both'])), offers: [], countAll: r.countsAll });
+
+test('the switch, the server and the app’s way in are closed or open together', () => {
+  const render = readFileSync(new URL('../../../../render.yaml', import.meta.url), 'utf8');
+  assert.equal(/key: SWOLEGPT_URL/.test(render), SWOLEGPT_OPEN);
+});
+
+describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
+  let kit: Kit;
+  let app: ReturnType<typeof buildApp>;
+  let old: Server;
+  let account: OldAccount;
+  const asked: string[] = [];
+
+  const call = async (user: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, payload?: object) => {
+    const res = await app.inject({ method, url: `/v1/swolegpt${path}`, headers: { authorization: `Bearer ${await kit.token(user)}`, [PROTOCOL_HEADER]: String(SYNC_PROTOCOL) }, ...(payload ? { payload } : {}) });
+    return { status: res.statusCode, body: res.json() as Record<string, unknown> & { message?: string } };
+  };
+  const view = async (user: string): Promise<SwoleGptView> => swoleGptViewSchema.parse((await call(user, 'GET', '')).body);
+  const over = async (user: string) => {
+    for (;;) {
+      const v = await view(user);
+      if (v.state !== 'saving') return v;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+  /** Goes to the address the app would open, as a browser does, and gives what the app is opened with. */
+  const signIn = async (url: string) => {
+    const back = (await fetch(url, { redirect: 'manual' })).headers.get('location')!;
+    const res = await app.inject({ method: 'GET', url: back.replace('https://swole.test', '') });
+    assert.equal(res.statusCode, 302);
+    const link = new URL(String(res.headers.location));
+    assert.equal(`${link.protocol}//${link.host}${link.pathname}`, 'swole://swolegpt/return');
+    return { state: link.searchParams.get('state')!, code: link.searchParams.get('code')! };
+  };
+  const begin = async (user: string) => {
+    const r = await call(user, 'POST', '/start', { timeZone: 'Asia/Kolkata' });
+    assert.equal(r.status, 200, r.body.message);
+    return signIn(String(r.body.url));
+  };
+  const lookAt = async (user: string) => {
+    const r = await call(user, 'POST', '/finish', await begin(user));
+    assert.equal(r.status, 200, r.body.message);
+    const v = swoleGptViewSchema.parse(r.body);
+    assert.equal(v.state, 'review', JSON.stringify(v).slice(0, 600));
+    return (v as Extract<SwoleGptView, { state: 'review' }>).review;
+  };
+  const rows = (table: string, user = ME) => Number(kit.pg.sql(`select count(*) from app.${table} where owner_id = '${user}';`));
+  const everything = () => kit.pg.sql(`select string_agg(t || ' ' || n, ', ' order by t) from (select name as t, (xpath('/row/c/text()', query_to_xml('select count(*) as c from app.' || name || ' where owner_id = ''${ME}''', false, true, '')))[1]::text as n from sync.tables) x where n <> '0';`);
+
+  before(async () => {
+    kit = await startKit([ME, OTHER, NEW]);
+    kit.pg.sql(`set swole.purging = 'on'; update app.profiles set username = 'p' || right(replace(owner_id::text, '-', ''), 6), display_name = 'P', birth_date = '1995-01-01', sex = 'male', onboarded_at = now() where owner_id in ('${ME}','${OTHER}');
+      insert into app.consents (owner_id, id, purpose, notice_version, granted_at) select o, gen_random_uuid(), 'health_data', '1', now() from unnest(array['${ME}','${OTHER}']::uuid[]) o; reset swole.purging;`);
+    account = everydayAccount(NOW, 12);
+    old = standIn(() => account);
+    await new Promise<void>((r) => old.listen(0, '127.0.0.1', r));
+    const address = `http://127.0.0.1:${(old.address() as AddressInfo).port}`;
+    const source = swoleGptSource({ address, publicUrl: 'https://swole.test', fetch: (async (url: string, init: RequestInit) => (asked.push(new URL(url).pathname), fetch(url, init))) as typeof fetch });
+    app = buildApp({ verifyToken: kit.verify, db: () => kit.db, profiles: pgProfileStore(() => kit.db, SUPABASE_URL), swoleGpt: source });
+  });
+  after(async () => {
+    await app?.close();
+    old?.close();
+    await kit?.stop();
+  });
+
+  test('closed, every door says so and nothing is written', async () => {
+    const shut = buildApp({ verifyToken: kit.verify, db: () => kit.db, profiles: pgProfileStore(() => kit.db, SUPABASE_URL), swoleGpt: null });
+    const headers = { authorization: `Bearer ${await kit.token(ME)}`, [PROTOCOL_HEADER]: String(SYNC_PROTOCOL) };
+    for (const [method, url] of [['GET', '/v1/swolegpt'], ['POST', '/v1/swolegpt/start'], ['POST', '/v1/swolegpt/finish'], ['PUT', '/v1/swolegpt/meals'], ['GET', '/v1/swolegpt/changes'], ['POST', '/v1/swolegpt/save'], ['POST', '/v1/swolegpt/undo'], ['DELETE', '/v1/swolegpt'], ['GET', '/swolegpt/client.json'], ['GET', '/swolegpt/return?code=1&state=2']] as const) {
+      const res = await shut.inject({ method, url, headers, ...(method === 'POST' || method === 'PUT' ? { payload: {} } : {}) });
+      assert.equal(res.statusCode, 403, `${method} ${url}`);
+      assert.equal(res.json().code, SWOLEGPT_CLOSED);
+    }
+    await shut.close();
+    assert.equal(rows('swolegpt_imports'), 0);
+  });
+
+  test('Swole’s setup and the health notice come first', async () => {
+    assert.deepEqual(await view(NEW), { state: 'start', needs: 'setup', timeZone: null });
+    assert.equal((await call(NEW, 'POST', '/start', { timeZone: 'Asia/Kolkata' })).status, 409);
+    kit.pg.sql(`set swole.purging = 'on'; update app.profiles set username = 'p' || right(replace(owner_id::text, '-', ''), 6), display_name = 'P', birth_date = '1995-01-01', sex = 'male', onboarded_at = now() where owner_id = '${NEW}'; reset swole.purging;`);
+    assert.deepEqual(await view(NEW), { state: 'start', needs: 'consent', timeZone: null });
+    assert.equal((await call(NEW, 'POST', '/start', { timeZone: 'Asia/Kolkata' })).status, 403);
+  });
+
+  test('a sign-in works once, for the person who began it', async () => {
+    const mine = await begin(ME);
+    assert.equal((await call(OTHER, 'POST', '/finish', mine)).status, 409);
+    assert.equal((await call(ME, 'POST', '/finish', { ...mine, state: 'made-up' })).status, 409);
+    assert.equal((await call(ME, 'POST', '/finish', { ...mine, code: 'made-up' })).status, 503);
+    assert.equal((await call(ME, 'POST', '/finish', mine)).status, 200);
+    assert.equal((await call(ME, 'POST', '/finish', mine)).status, 409);
+    assert.deepEqual([...new Set(asked)], ['/api/auth/oauth2/token', '/v1/export']);
+    assert.equal(kit.pg.sql(`select count(*) from app.swolegpt_imports where oauth_state is not null or code_verifier is not null;`), '0');
+    // Given up, it is gone.
+    assert.equal((await call(ME, 'DELETE', '')).status, 200);
+    assert.deepEqual(await view(ME), { state: 'start', needs: null, timeZone: 'Asia/Kolkata' });
+    assert.equal(rows('swolegpt_imports'), 0);
+  });
+
+  test('one history goes to one Swole account', async () => {
+    const r = await call(OTHER, 'POST', '/finish', await begin(OTHER));
+    assert.equal(r.status, 409);
+    assert.match(r.body.message!, /already linked/);
+    assert.equal(rows('swolegpt_links', OTHER), 0);
+  });
+
+  let first: string;
+  test('what is looked at is what is saved, whole', async () => {
+    const review = await lookAt(ME);
+    assert.deepEqual(review.adds, { workouts: 48, templates: 3, routines: 1, exercises: 1, foods: 2, entries: 420, weights: 12 });
+    assert.ok(review.left.some((r) => r.rule === 'workout-empty'));
+    assert.ok(review.changed.some((r) => r.rule === 'workout-end'));
+    assert.equal(review.offers.filter((o) => o.rule).length, 6);
+    for (const { rule, count } of [...review.changed, ...review.left]) {
+      const page = swoleGptChangesSchema.parse((await call(ME, 'GET', `/changes?rule=${rule}`)).body);
+      assert.equal(page.changes.length, Math.min(count, 100));
+      for (const c of page.changes) assert.ok(c.what && !/undefined|\[object|NaN/.test(JSON.stringify(c)), JSON.stringify(c));
+    }
+    assert.deepEqual(await call(ME, 'POST', '/save', { ...settled(review), review: 'another' }).then((r) => r.status), 409);
+    // Two rules for one exercise: they have to pick.
+    const both = review.offers.filter((o) => o.rule && review.offers.some((x) => x.rule && x !== o && x.exerciseId === o.exerciseId));
+    assert.equal((await call(ME, 'POST', '/save', { ...settled(review), offers: both.map((o) => o.id) })).status, 400);
+    assert.equal(rows('workouts'), 0);
+
+    const bench = review.offers.find((o) => o.exerciseId === 'cat-bench')!;
+    const saved = await call(ME, 'POST', '/save', { ...settled(review), offers: [bench.id], countAll: true });
+    assert.equal(saved.status, 202, saved.body.message);
+    const now = await over(ME);
+    assert.equal(now.state, 'saved', JSON.stringify(now).slice(0, 500));
+    assert.deepEqual((now as Extract<SwoleGptView, { state: 'saved' }>).adds, review.adds);
+    assert.deepEqual([rows('workouts'), rows('templates'), rows('routines'), rows('exercises'), rows('foods'), rows('food_entries'), rows('body_measurements')], [48, 3, 1, 1, 2, 420, 12]);
+    // Rice is Swole's own rice; the Australian food is theirs, with its credit.
+    assert.equal(kit.pg.sql(`select count(distinct food_id) from app.food_entries where owner_id = '${ME}' and food_id like 'f-%';`), '5');
+    assert.match(kit.pg.sql(`select source_note from app.food_revisions where owner_id = '${ME}' and source_note is not null;`), /Food Standards Australia/);
+    // Medals are worked out, oldest first; the first of each exercise has none; friends hear nothing.
+    assert.ok(Number(kit.pg.sql(`select count(*) from app.workout_records where owner_id = '${ME}';`)) > 20);
+    assert.equal(kit.pg.sql(`select count(*) from app.workout_records r join app.workouts w on w.owner_id = r.owner_id and w.id = r.workout_id where r.owner_id = '${ME}' and w.started_at = (select min(started_at) from app.workouts where owner_id = '${ME}');`), '0');
+    assert.equal(kit.pg.sql(`select count(*) from private.jobs;`), '0');
+    assert.equal(kit.pg.sql(`select climb_from || ' ' || load_step_kg from app.exercise_progressions where owner_id = '${ME}';`), '8 2.5');
+    assert.equal(kit.pg.sql(`select count(*) from app.set_type_counts where owner_id = '${ME}' and counts;`), '2');
+    first = everything();
+  });
+
+  test('a second import brings what is new and leaves the rest alone', async () => {
+    // One deleted in Swole stays deleted; one done since comes; a day with food in both is asked about.
+    const [gone] = kit.pg.sql(`select id from app.workouts where owner_id = '${ME}' order by started_at limit 1;`).split('\n');
+    kit.pg.api(user(ME), `delete from app.workouts where owner_id = '${ME}' and id = '${gone}';`);
+    const last = account.workouts[47] as Extract<OldAccount['workouts'][number], { startedAt: number }>;
+    const at = NOW - 3 * 3_600_000;
+    account = { ...account, workouts: [...account.workouts, { ...last, id: 'later', startedAt: at, endedAt: at + 3_600_000 }] };
+    const review = await lookAt(ME);
+    assert.deepEqual(review.adds, { workouts: 1, templates: 0, routines: 0, exercises: 0, foods: 0, entries: 0, weights: 0 });
+    assert.equal((await call(ME, 'POST', '/save', settled(review))).status, 202);
+    assert.equal((await over(ME)).state, 'saved');
+    assert.equal(rows('workouts'), 48);
+    // Nothing new: nothing to add.
+    assert.deepEqual(Object.values((await lookAt(ME)).adds), [0, 0, 0, 0, 0, 0, 0]);
+    await call(ME, 'DELETE', '');
+  });
+
+  test('undo takes back the newest whole, and refuses once something in it was changed', async () => {
+    assert.equal((await call(ME, 'POST', '/undo')).status, 202);
+    const v = await over(ME);
+    assert.equal(v.state, 'saved');
+    assert.equal(rows('workouts'), 47);
+    // The first one has a workout that was deleted since.
+    const no = await call(ME, 'POST', '/undo');
+    assert.equal(no.status, 409, no.body.message);
+    assert.equal(rows('workouts'), 47);
+  });
+
+  test('training and food in both apps are each asked about, and Swole’s alone can stay', async () => {
+    // Someone new to it, with a workout and food of their own at the same times, and a meal gone.
+    kit.pg.sql(`set swole.purging = 'on'; insert into app.consents (owner_id, id, purpose, notice_version, granted_at) values ('${NEW}', gen_random_uuid(), 'health_data', '1', now()); reset swole.purging;`);
+    account = { ...everydayAccount(NOW, 2), account: 'old-2' };
+    const w = account.workouts[0] as { startedAt: number };
+    const slots = defaultMealSlots(NEW);
+    const t = (ms: number) => new Date(ms).toISOString();
+    kit.pg.api(user(NEW), `
+      insert into app.workouts (owner_id, id, name, started_at, utc_offset_min, ended_at, updated_at) values ('${NEW}', '${u(0xb302)}', 'Mine', '${t(w.startedAt + 1_800_000)}', 330, '${t(w.startedAt + 5_400_000)}', now());
+      ${slots.map((s, i) => `insert into app.meal_slots (owner_id, id, name, usual_time, position, archived_at) values ('${NEW}', '${s.id}', '${s.name}', '${s.usualTime}', 'a${i}', ${s.name === 'Snacks' ? 'now()' : 'null'});`).join('\n')}
+      insert into app.food_entries (owner_id, id, at, utc_offset_min, meal_slot_id, food_id, food_revision, quantity, origin_id) values ('${NEW}', '${u(0xb303)}', '${t(w.startedAt)}', 330, '${slots[0]!.id}', 'f-usda-sr-173944', 1, 100, 'search');`);
+    const r = await call(NEW, 'POST', '/finish', await begin(NEW));
+    assert.deepEqual(r.body, { state: 'meals', missing: ['snacks'], slots: slots.filter((s) => s.name !== 'Snacks').map((s) => ({ id: s.id, name: s.name })) }, JSON.stringify(r.body).slice(0, 400));
+    const picked = swoleGptViewSchema.parse((await call(NEW, 'PUT', '/meals', { meals: { snacks: slots[1]!.id } })).body);
+    assert.equal(picked.state, 'review');
+    const { review } = picked as Extract<SwoleGptView, { state: 'review' }>;
+    assert.equal(review.overlaps.length, 1);
+    assert.deepEqual(review.foodDays.map((d) => [d.old, d.swole]), [[5, 1]]);
+    assert.equal((await call(NEW, 'POST', '/save', { ...settled(review), overlaps: {} })).status, 400);
+    assert.equal((await call(NEW, 'POST', '/save', { ...settled(review), overlaps: { [review.overlaps[0]!.id]: 'swole' }, foodDays: { [review.foodDays[0]!.day]: 'swole' } })).status, 202);
+    assert.equal((await over(NEW)).state, 'saved');
+    assert.equal(rows('workouts', NEW), 8);
+    assert.equal(rows('food_entries', NEW), 70 - 5 + 1);
+    // Settled: it isn't asked about again.
+    assert.deepEqual((await lookAt(NEW)).overlaps, []);
+    await call(NEW, 'DELETE', '');
+    // Undone, everything is as it was, and it can all be brought over again, the same.
+    assert.equal((await call(NEW, 'POST', '/undo')).status, 202);
+    assert.equal((await over(NEW)).state, 'start');
+    assert.deepEqual([rows('workouts', NEW), rows('food_entries', NEW), rows('templates', NEW), rows('foods', NEW), rows('exercises', NEW), rows('body_measurements', NEW)], [1, 1, 0, 0, 0, 0]);
+    const again = await lookAt(NEW);
+    assert.deepEqual([again.adds.workouts, again.overlaps.length, again.adds.entries], [8, 1, 70]);
+  });
+
+  test('a record no SwoleGPT saved stops it, by name, and nothing is written', async () => {
+    const before = everything();
+    account = { ...everydayAccount(NOW, 1), account: 'old-everyday' };
+    (account.workouts[2] as unknown as { mood: string }).mood = 'good';
+    const v = swoleGptViewSchema.parse((await call(ME, 'POST', '/finish', await begin(ME))).body);
+    assert.equal(v.state, 'refused');
+    assert.match(JSON.stringify(v), /workouts\.2/);
+    assert.equal((await call(ME, 'POST', '/save', { review: 'x', overlaps: {}, foodDays: {}, offers: [], countAll: false })).status, 409);
+    assert.equal(everything(), before);
+    assert.ok(first);
+  });
+});

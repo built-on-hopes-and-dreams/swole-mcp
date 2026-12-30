@@ -1,5 +1,5 @@
 /** Old food logs, own meals and weigh-ins as Swole's (docs/features/swolegpt-import.md). */
-import { KCAL, dateKeyAt, epochAt, type BodyMeasurement, type Food, type FoodEntry, type NutrientId, type Nutrients } from '@swole/shared';
+import { KCAL, dateKeyAt, epochAt, measured, type BodyMeasurement, type Food, type FoodEntry, type NutrientId, type Nutrients } from '@swole/shared';
 import { nameOf, readable, type Note, type Run } from './common.js';
 import { saved } from './exercises.js';
 import { NUTRIENT_NAMES, OUTCOMES, type OldAccount, type OldFoodEntry, type OldNutrient, type OldNutrients } from './input.js';
@@ -33,6 +33,9 @@ export function nutrientsOf(old: OldNutrients, note: Note, where: string): Nutri
 
 const near = (a: number | null | undefined, b: number | null | undefined) => (a == null || b == null ? a == null && b == null : Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b)));
 const same = (a: Nutrients, b: Nutrients) => ([...new Set([...Object.keys(a), ...Object.keys(b)])] as NutrientId[]).every((k) => near(a[k], b[k]));
+
+/** Swole's list keeps six digits of each value, so an old one is the same food when it rounds to them. */
+const asListed = (values: Nutrients): Nutrients => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v == null ? v : measured(v)]));
 
 function ownFood(run: Run, o: { id: string; name: string; values: Nutrients; credit: string | null; at: string; portions: Food['portions'] }): Food {
   return {
@@ -79,7 +82,7 @@ export function foodsOf(run: Run, account: OldAccount): { foods: Food[]; entries
     const listed = e.food.sourceId === 'custom' ? null : run.to.food(e.food.id);
     const meal = e.food.sourceId === 'custom' ? meals.get(e.food.id) : undefined;
     let food: { id: string; revision: number };
-    if (listed && same(listed.values, values)) {
+    if (listed && same(listed.values, asListed(values))) {
       food = { id: listed.id, revision: listed.revision };
       if (listed.name !== name) note('food-name', 'food.name', name, listed.name);
     }

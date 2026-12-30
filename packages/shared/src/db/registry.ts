@@ -185,6 +185,9 @@ export const REGISTRY: readonly TableDef[] = [
     'access_grants',
     'access_grant_scopes',
     'food_reports',
+    'swolegpt_links',
+    'swolegpt_imports',
+    'swolegpt_records',
   ),
   // ── catalogue-only: public reference data written by seeds ──
   ...other('catalogue', 'catalog_releases', 'food_aliases', 'exercise_search_vectors', 'food_search_vectors'),

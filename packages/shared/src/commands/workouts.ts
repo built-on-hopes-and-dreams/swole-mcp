@@ -12,7 +12,7 @@ import type { BaseTx } from '../db/tx.ts';
 import { numberInput, textInput } from '../db/limits.ts';
 import { exerciseSchema, usableUnits } from '../exercises.ts';
 import { METRICS, metric } from '../metrics.ts';
-import { factsOrLogged, rankWorkout, workoutEntries, type PerfFacts } from '../performance.ts';
+import { Board, factsOrLogged, rankWorkout, workoutEntries, type PerfFacts } from '../performance.ts';
 import { scheduledRefSchema, type ScheduledRef } from '../routines.ts';
 import { countedSetTypes, setCount, setTypeIdSchema, type CountedSets } from '../set-types.ts';
 import { setCountsOf } from '../db/aggregates.ts';
@@ -93,27 +93,30 @@ export async function countedFor(tx: BaseTx): Promise<CountedSets> {
   return countedSetTypes(setCountsOf(await tx.select('set_type_counts', {})));
 }
 
-/** The medals `w` earns against the finished workouts that started before it (as on the phone). */
-async function rank(tx: BaseTx, w: Workout, library: ReadonlyMap<string, LibraryEntry>, fallbackKg: number | null) {
+const earlier = (a: Workout, b: Workout) => Date.parse(a.startedAt) - Date.parse(b.startedAt) || (a.id < b.id ? -1 : 1);
+
+/**
+ * New (or changed) finished workouts with the medals each earns against the finished ones before it, the
+ * others here included (as on the phone; at the same start the lower id counts as earlier). `fallbackKg` is
+ * the body weight for a workout with none of its own.
+ */
+export async function withMedalsOf(tx: BaseTx, drafts: readonly Workout[], lookup: (exerciseId: string) => PerfFacts | undefined, fallbackKg: number | null): Promise<Workout[]> {
+  if (!drafts.length) return [];
   const counted = await countedFor(tx);
-  const factsOf = factsOrLogged(factsLookup(library));
-  const ids = [...new Set(w.exercises.map((e) => e.exerciseId))];
-  const before = new Map<string, Workout[]>();
-  for (const id of ids) {
-    const all = await workoutsWhere(tx, { exerciseId: id, finishedOnly: true, before: new Date(Date.parse(w.startedAt) + 1).toISOString() });
-    // Same start: the lower id counts as earlier (as on the phone).
-    before.set(
-      id,
-      all.map((x) => x.value).filter((x) => x.id !== w.id && (Date.parse(x.startedAt) < Date.parse(w.startedAt) || x.id < w.id)),
-    );
+  const factsOf = factsOrLogged(lookup);
+  const inOrder = [...drafts].sort(earlier);
+  const mine = new Set(drafts.map((w) => w.id));
+  const until = new Date(Date.parse(inOrder.at(-1)!.startedAt) + 1).toISOString();
+  const ids = [...new Set(drafts.flatMap((w) => w.exercises.map((e) => e.exerciseId)))];
+  const there = (await workoutsWhere(tx, { exerciseIds: ids, finishedOnly: true, before: until })).map((x) => x.value).filter((w) => !mine.has(w.id));
+  const boards = new Map(ids.map((id) => [id, new Board()]));
+  const done = new Map<string, Workout>();
+  for (const w of [...there, ...inOrder].sort(earlier)) {
+    if (mine.has(w.id)) done.set(w.id, { ...w, records: rankWorkout(w, (id) => boards.get(id)!, factsOf, w.bodyMassKg ?? fallbackKg, counted).records });
+    for (const id of new Set(w.exercises.map((e) => e.exerciseId)))
+      for (const entry of boards.has(id) ? workoutEntries(w, id, factsOf(id, w), w.bodyMassKg ?? fallbackKg, counted) : []) boards.get(id)!.add(entry);
   }
-  return rankWorkout(
-    w,
-    (id) => (before.get(id) ?? []).flatMap((x) => workoutEntries(x, id, factsOf(id, x), x.bodyMassKg ?? fallbackKg, counted)),
-    factsOf,
-    w.bodyMassKg ?? fallbackKg,
-    counted,
-  ).records;
+  return drafts.map((w) => done.get(w.id)!);
 }
 
 /** Every time of a workout written at its start's offset (they compare and read alike). */
@@ -157,8 +160,7 @@ async function workoutToChange(tx: BaseTx, id: string, version: string | undefin
 
 /** Medals for a workout written as finished. */
 async function withMedals(tx: BaseTx, draft: Workout, library: ReadonlyMap<string, LibraryEntry>): Promise<Workout> {
-  const fallback = (await latestWeighIn(tx))?.massKg ?? null;
-  return { ...draft, records: await rank(tx, draft, library, fallback) };
+  return (await withMedalsOf(tx, [draft], factsLookup(library), (await latestWeighIn(tx))?.massKg ?? null))[0]!;
 }
 
 /** Friends hear of new records and tags once the change commits (jobs worker: app.social_after_workout). */

@@ -124,7 +124,8 @@ const size = async (density, text) => {
 const home = async () => {
   go('/');
   await wait(2500);
-  for (let i = 0; i < 12; i++) drag(W * 0.06, H * 0.3, W * 0.06, H * 0.8, 200);
+  // Down the margin: a quick pull that begins on a button can press it.
+  for (let i = 0; i < 12; i++) drag(W * 0.02, H * 0.3, W * 0.02, H * 0.8, 200);
   await wait(1200);
 };
 
