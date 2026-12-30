@@ -46,6 +46,8 @@ export interface ActiveWorkoutState {
 export interface ActiveWorkoutActions extends PlanActions {
   /** Starts empty, or from a template (its exercises and sets, today's columns), maybe for a routine workout. */
   start: (template?: Template, scheduled?: ScheduledRef | null) => void;
+  /** The workout `start` would make now, today's targets worked out, with nothing started. Null when the template isn't on the phone or was deleted. */
+  preview: (template: Template) => Workout | null;
   /** Resolves once the tick is saved and in the workout: true, or false when it was done already or refused. */
   completeSet: (instanceId: string, setId: string) => Promise<boolean>;
   resetSet: (instanceId: string, setId: string) => void;
@@ -222,6 +224,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
 
   const actions: ActiveWorkoutActions = {
     ...plan,
+    preview: (template) => optimisticStart(engine, engine.uuid(), localIsoTime(engine.now()), template, null),
     start: (template, scheduled) =>
       act(() => {
         if (current() || store.getState().starting) return; // one running workout at a time; resume instead

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import * as Crypto from 'expo-crypto';
-import { MISSED_POLICIES, WEEKDAYS, type MissedPolicy, type Weekday } from '@swole/shared';
+import { View } from 'react-native';
+import { MISSED_POLICIES, type MissedPolicy } from '@swole/shared';
 import { askForNotifications, notificationsAllowed } from '../../../../features/notifications/permission';
 import { DayField } from '../../../../features/calendar/DayField';
 import { useRoutine } from '../../../../features/routines/hooks';
@@ -11,10 +12,12 @@ import {
   PROBLEM_TEXT,
   routineFromForm,
   todayHere,
-  WEEKDAY_LABEL,
-  WEEKDAY_SHORT,
   type FormProblem,
 } from '../../../../features/routines/form';
+import { WeekPlan } from '../../../../features/routines/WeekPlan';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { Body } from '../../../../ui/Text';
+import { WeekDays } from '../../../../ui/WeekDays';
 import { useTemplateNames, useTemplates } from '../../../../features/templates/hooks';
 import { useUserScope } from '../../../../user/UserScope';
 import type { FieldMark } from '../../../../data/marks';
@@ -22,7 +25,6 @@ import { LiveMark } from '../../../../ui/AgentEdit';
 import { EditorPage } from '../../../../features/live/LiveForm';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
-import { ChipSelect } from '../../../../ui/ChipSelect';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { Field } from '../../../../ui/Field';
 import { ProblemText } from '../../../../ui/ProblemText';
@@ -34,7 +36,6 @@ import { IconButton } from '../../../../ui/IconButton';
 import { TimeField } from '../../../../ui/TimeField';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 
-const REST = 'rest';
 const KINDS = [
   { value: 'weekly', label: 'Same days weekly' },
   { value: 'rotation', label: 'In turn' },
@@ -58,7 +59,6 @@ const F = {
   reminder: { tbl: 'routines', col: 'reminder_time' },
   note: { tbl: 'routines', col: 'note' },
 } satisfies Record<string, FieldMark | readonly FieldMark[]>;
-const DAY_OPTIONS = WEEKDAYS.map((d) => ({ value: d, label: WEEKDAY_SHORT[d] }));
 
 /**
  * Create or edit a routine (ADR 0025): which template on which day, or templates in turn on set
@@ -76,6 +76,7 @@ export default function RoutineEditor() {
   const { routines, engine } = useUserScope();
   const templates = useTemplates();
   const dialog = useDialog();
+  const t = useTheme();
   const today = useMemo(() => todayHere(), []);
   // What the form was filled from: the routine as stored then, and its stored version, so a change
   // made elsewhere while the screen is open (an agent, another phone) can be told apart (ADR 0030).
@@ -140,25 +141,20 @@ export default function RoutineEditor() {
             <SelectField label="Repeats" options={KINDS} value={form.kind} onChange={(kind) => set({ kind })} />
 
             {form.kind === 'weekly' ? (
-              <>
-                {WEEKDAYS.map((d: Weekday) => (
-                  <SelectField
-                    key={d}
-                    label={WEEKDAY_LABEL[d]}
-                    value={form.weekly[d] ?? REST}
-                    options={[{ value: REST, label: 'Rest' }, ...options(form.weekly[d])]}
-                    onChange={(v) => set({ weekly: { ...form.weekly, [d]: v === REST ? undefined : v } })}
-                  />
-                ))}
-                {err('no-days') ? (
-                  <GroupRow>
-                    <ProblemText text={err('no-days')} />
-                  </GroupRow>
-                ) : null}
-              </>
+              <WeekPlan week={form.weekly} templates={templates.map((r) => r.template)} onChange={(weekly) => set({ weekly })} error={err('no-days')} />
             ) : (
               <>
-                <ChipSelect label="Training days" options={DAY_OPTIONS} value={form.rotationDays} onChange={(rotationDays) => set({ rotationDays })} error={err('no-days')} />
+                <GroupRow>
+                  <View style={{ gap: t.space.sm }}>
+                    <Body>Training days</Body>
+                    <WeekDays
+                      of="Training day"
+                      on={(d) => form.rotationDays.includes(d)}
+                      onPress={(d) => set({ rotationDays: form.rotationDays.includes(d) ? form.rotationDays.filter((x) => x !== d) : [...form.rotationDays, d] })}
+                    />
+                    {err('no-days') ? <ProblemText text={err('no-days')} /> : null}
+                  </View>
+                </GroupRow>
                 {form.sequence.map((tid, i) => (
                   <NavRow
                     key={`${tid}-${i}`}

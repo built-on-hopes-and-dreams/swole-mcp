@@ -1,4 +1,4 @@
-import type { CommandInput, CommandOutput, Timer, WorkoutExercise } from '@swole/shared';
+import type { Timer, WorkoutExercise } from '@swole/shared';
 import { useUserScope } from '../../user/UserScope';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { IconAction } from '../../ui/IconAction';
@@ -8,7 +8,7 @@ import { usePlanEditor } from './PlanContext';
 import { finishTimedSet } from './setTiming';
 import { useTimedSet, workoutTimer } from './timer';
 import { LiveTimerSheet, SetTimerSheet } from './TimerSheets';
-import { startersFor, useTimers } from './timers';
+import { useTimers } from './timers';
 
 /**
  * Times the next open set of an exercise that records time (ADR 0071), in a live workout: with the
@@ -43,19 +43,10 @@ export function TimeSetAction({ exercise: e, setIds, bodyHeight, size }: { exerc
       <SetTimerSheet
         name={e.name}
         timers={timers}
-        starters={startersFor(timers)}
         close={close}
-        onPick={async (choice) => {
-          if (choice === 'stopwatch') return start(choice);
-          // A ready-made one becomes theirs, and the exercise keeps it: one change.
-          const groupId = engine.uuid();
-          const made = 'id' in choice ? choice : await guarded(async () => {
-            const r = await engine.run<CommandOutput<'create_timer'>>('create_timer', choice satisfies CommandInput<'create_timer'>, { groupId });
-            return engine.aggregate('timer', { id: r.output.timer.id })!.value;
-          });
-          if (!made) return;
-          void guarded(() => engine.run('set_exercise_preference', { exerciseId: e.exerciseId, timerId: made.id }, { groupId }));
-          start(made);
+        onPick={(choice) => {
+          if (choice !== 'stopwatch') void guarded(() => engine.run('set_exercise_preference', { exerciseId: e.exerciseId, timerId: choice.id }));
+          start(choice);
         }}
       />
     ));

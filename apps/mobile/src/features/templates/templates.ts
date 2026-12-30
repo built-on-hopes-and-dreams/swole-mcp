@@ -47,7 +47,7 @@ export interface TemplateEditorState {
 }
 
 export interface TemplateEditorActions extends PlanActions {
-  /** Edit a saved template, or a new one (`id` null; `from` seeds it, e.g. a starter). */
+  /** Edit a saved template, or a new one (`id` null; `from` seeds it, e.g. a copy). */
   open: (id: string | null, from?: Pick<Template, 'name' | 'note' | 'exercises'>) => string;
   rename: (name: string) => void;
   setTemplateNote: (note: string) => void;

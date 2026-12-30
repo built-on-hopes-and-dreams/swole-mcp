@@ -6,6 +6,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import type { Routine } from '@swole/shared';
 import { scope } from '../../../test/stubs/user-scope';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
@@ -59,9 +60,22 @@ test('the month page says each day’s marks and redraws when a weigh-in arrives
   assert.match(labelOf(r, 'December 19'), /no workout, food day complete, sleep$/);
   assert.match(labelOf(r, 'December 18'), /no workout, food logged$/);
   assert.match(labelOf(r, 'December 17'), /no workout$/);
-  assert.match(JSON.stringify(r.toJSON()), /Food day complete.*Food logged.*Sleep.*Weigh-in/, 'the key under the month');
+  assert.match(JSON.stringify(r.toJSON()), /Trained.*Planned.*Food.*Sleep.*Weigh-in/, 'the key under the month');
   await act(async () => {
     await engine.run('log_weight', { massKg: 80.2, at: '2026-12-17T07:00:00.000+05:30', method: 'manual', note: '' });
   });
   assert.match(labelOf(r, 'December 17'), /no workout, weigh-in$/);
+});
+
+test('a planned workout is outlined and can be opened ahead of its day; a day to come with nothing on it can not', async (t) => {
+  scope.engine = await aPhone();
+  scope.marks = createLiveMarks({ versionOf: () => null });
+  const plan = (date: string, status: 'missed' | 'upcoming') => [date, [{ date, status, templateId: 'x', occurrence: 1, routine: {} as Routine }]] as const;
+  const r = await render(t, <MonthPage month="2026-12" tz="Asia/Kolkata" today="2026-12-20" selected="2026-12-20" onSelect={() => {}} planned={new Map([plan('2026-12-15', 'missed'), plan('2026-12-22', 'upcoming')])} />);
+  const cell = (day: string) => r.root.findAll((n) => typeof n.type === 'string' && String(n.props.accessibilityLabel ?? '').includes(day))[0]!;
+  assert.match(labelOf(r, 'December 22'), /workout planned$/);
+  assert.equal(cell('December 22').props.accessibilityState.disabled, false);
+  assert.equal(JSON.stringify(r.toJSON()).split('"dashed"').length - 1, 2, 'the day, and what it means in the key');
+  assert.equal(cell('December 23').props.accessibilityState.disabled, true);
+  assert.doesNotMatch(labelOf(r, 'December 15'), /planned/, 'a missed one is no longer to come');
 });

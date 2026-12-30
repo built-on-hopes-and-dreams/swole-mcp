@@ -112,18 +112,22 @@ export const setValuesLine = (e: Pick<WorkoutExercise, 'metrics' | 'display'>, v
     })
     .join(' × ');
 
-export function setCountLine(e: { sets: readonly { type: SetTypeId; values: Partial<Record<MetricId, number>> }[]; metrics: readonly MetricId[] }, units: ResolvedUnits): string {
-  const first = e.sets[0];
-  if (!first) return 'No sets';
-  const parts = e.metrics
-    .map((m) => {
-      const v = first.values[m];
-      if (v == null) return null;
-      const u = unitFor(m, { display: {} }, units);
-      return u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v, true);
+/** What an exercise's sets ask for, each value from its least to its most: "60 kg × 8 reps", "40–60 kg × 8–12 reps". Warm-ups and cool-downs are left out unless there is nothing else. */
+export function setsLine(e: Pick<WorkoutExercise, 'metrics' | 'display' | 'sets'>, units: ResolvedUnits): string {
+  const main = e.sets.filter((s) => s.type !== 'warmup' && s.type !== 'cooldown');
+  const sets = main.length ? main : e.sets;
+  return e.metrics
+    .flatMap((m) => {
+      const all = sets.flatMap((s) => s.values[m] ?? []);
+      if (!all.length) return [];
+      const [least, most] = [Math.min(...all), Math.max(...all)];
+      const u = unitFor(m, e, units);
+      const unit = u == null ? metric(m).label.toLowerCase() : UNITS[u].symbol;
+      const text = (v: number) => (u == null ? `${v} ${unit}` : formatSI(u, v, true));
+      const [low, high] = [text(least), text(most)];
+      return [low === high ? high : `${low.endsWith(` ${unit}`) ? low.slice(0, -unit.length - 1) : low}–${high}`];
     })
-    .filter(Boolean);
-  return `${setCount(e.sets)} × ${parts.join(' · ')}`;
+    .join(' × ');
 }
 
 /** Longest rest the wheels offer. */

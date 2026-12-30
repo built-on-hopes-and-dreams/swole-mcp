@@ -29,6 +29,7 @@ export default function RoutinesPage() {
       {items.map(({ routine, overview }) => (
         <AgentRow key={routine.id} root="routines" id={routine.id}>
           <NavRow
+            badge="calendar"
             detail={nextLabel(overview, names)}
             title={routine.name}
             onPress={() => router.push({ pathname: '/routine/[id]', params: { id: routine.id } })}

@@ -5,7 +5,7 @@ import { FieldFrame, fieldTextStyle } from '../../ui/FieldFrame';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { Body } from '../../ui/Text';
 import { DayGrid } from './DayGrid';
-import { dayTitle } from './month';
+import { dayLabel } from '../routines/format';
 
 /**
  * A calendar day (ADR 0063): a tap opens a month to pick it from. For days near today, like a routine's
@@ -14,7 +14,7 @@ import { dayTitle } from './month';
 export function DayField({ label, value, onChange, today, min, error }: { label: string; value: string | null; onChange: (day: string) => void; today: string; min?: string | null; error?: string | null }) {
   const t = useTheme();
   const dialog = useDialog();
-  const shown = value ? `${dayTitle(value)}${value.slice(0, 4) === today.slice(0, 4) ? '' : ` ${value.slice(0, 4)}`}` : 'Choose';
+  const shown = value ? dayLabel(value, today) : 'Choose';
   const open = () =>
     dialog.sheet((close) => (
       <View style={{ gap: t.space.md }}>
@@ -25,7 +25,7 @@ export function DayField({ label, value, onChange, today, min, error }: { label:
   return (
     <FieldFrame label={label} error={error}>
       <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${label}: ${shown}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <Body numberOfLines={1} style={[fieldTextStyle(t), { flex: 1, lineHeight: 22 }, !value && { color: t.colors.inkMuted }]}>
+        <Body numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[fieldTextStyle(t), { flex: 1, lineHeight: 22 }, !value && { color: t.colors.inkMuted }]}>
           {shown}
         </Body>
         <Glyph name="calendar" size={18} color={t.colors.inkMuted} />

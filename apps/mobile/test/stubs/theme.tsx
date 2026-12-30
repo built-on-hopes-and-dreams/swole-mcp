@@ -4,10 +4,12 @@
 import { createContext, createElement, use, type ReactNode } from 'react';
 import { orchid } from '../../src/theme/orchid';
 import { ronin } from '../../src/theme/ronin';
+import { atlas } from '../../src/theme/atlas';
+import { obsidian } from '../../src/theme/obsidian';
 import { slate } from '../../src/theme/slate';
 import { volt } from '../../src/theme/volt';
 
-export const THEMES = [volt, slate, orchid, ronin];
+export const THEMES = [volt, slate, orchid, ronin, obsidian, atlas];
 const Context = createContext<typeof volt>(volt);
 export const useTheme = () => use(Context);
 export const Themed = ({ theme, children }: { theme: typeof volt; children?: ReactNode }) => createElement(Context, { value: theme }, children);

@@ -22,7 +22,7 @@ const MAY: Record<string, string> = {
   'features/workout/PlanCard.tsx': 'the outline is the state of the exercise: open, complete',
   'features/workout/MemberBadge.tsx': 'an empty place in a superset',
   'features/workout/WorkoutTitleInput.tsx': 'the title turns into a box while it is edited',
-  'features/calendar/MonthPage.tsx': 'the outline is data: today, food logged',
+  'features/calendar/MonthDays.tsx': 'the outline is data: a planned workout, the day chosen',
   'features/muscles/MuscleReadout.tsx': 'a color scale',
   'features/social/ShareComposer.tsx': 'the picture that is shared, not a card on the page',
   'app/(app)/(main)/diet/scan.tsx': "the camera's frame",

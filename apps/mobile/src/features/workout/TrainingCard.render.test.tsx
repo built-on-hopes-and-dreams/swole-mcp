@@ -15,7 +15,7 @@ const totals: Totals = { workouts: 4, volumeKg: 12450, durationMs: 13_500_000, d
 async function card(t: TestContext, change: Totals | null, onDays: (d: WindowDays) => void = () => {}) {
   let r!: ReactTestRenderer;
   await act(async () => {
-    r = create(<TrainingCard days={7} onDays={onDays} window={{ totals, change, shortSince: null, work: new Map() }} units={resolveUnits({ system: 'metric', custom: {} })} />);
+    r = create(<TrainingCard days={7} onDays={onDays} window={{ totals, change, work: new Map() }} units={resolveUnits({ system: 'metric', custom: {} })} />);
   });
   t.after(() => act(async () => r.unmount()));
   const says = (label: RegExp) => r.root.findAll((n) => typeof n.type === 'string' && label.test(String(n.props.accessibilityLabel ?? '')));
@@ -41,9 +41,9 @@ test('three choices, the open one marked; another tells the screen, the same one
   assert.deepEqual(picked, [14, 30]);
 });
 
-test('with nothing before, no trend is shown and the card says why', async (t) => {
+test('with nothing before, no trend is shown, and nothing is explained', async (t) => {
   const { says, text } = await card(t, null);
   assert.ok(says(/^Workouts, 4$/).length > 0);
   assert.ok(!/No change|[+−]\d/.test(text));
-  assert.match(text, /Trends show once you have trained for more than 7 days/);
+  assert.ok(!/Trends|Compared/.test(text));
 });

@@ -199,6 +199,8 @@ export interface ThemeTokens {
     ring: number;
     /** A day's "logged" dot under the calendar sheet's date. */
     calendarDot: number;
+    /** An icon under a day's number (food, sleep, a weigh-in). */
+    dayMark: number;
     /** A checkbox inside a row (the Food day's "Everything I ate is logged"). */
     checkSmall: number;
     /** The least height of a line in a list that is only read, and the width of its last column (a share of a reference). */
@@ -308,6 +310,8 @@ export const GLYPH_SLOTS = [
   'thermometer',
   'drop',
   'food',
+  // A night's sleep.
+  'sleep',
   'heart',
   'shield',
   'agent',

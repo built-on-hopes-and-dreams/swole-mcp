@@ -1,11 +1,13 @@
 import { createContext, use, useEffect, useMemo, type PropsWithChildren } from 'react';
-import { AppState, Appearance } from 'react-native';
+import { AppState, Appearance, type ImageSourcePropType } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
 import type { GlyphSlot, ThemeTokens } from '@swole/shared';
 import { followRootBackground } from './rootBackground';
 import { useChosenTheme } from './chosen';
 import { orchid } from './orchid';
 import { ronin } from './ronin';
+import { atlas } from './atlas';
+import { obsidian } from './obsidian';
 import { restingBody } from './restingBody';
 import { slate } from './slate';
 import { volt } from './volt';
@@ -16,6 +18,8 @@ export interface Theme extends ThemeTokens {
   glyphs: GlyphSet;
   /** Measurement-site pictures and photo pose outlines (B-2, B-4). */
   art: BodyArt;
+  /** What the page itself is made of, drawn once behind everything on it (ui/Ground). None: the plain canvas. */
+  ground?: ImageSourcePropType;
 }
 
 /** The themes that come with the app, the first one its default. A new one is one more set of values here. */
@@ -24,6 +28,8 @@ export const THEMES: readonly [Theme, ...Theme[]] = [
   { ...slate, glyphs: voltGlyphs, art: bodyArt },
   { ...orchid, glyphs: voltGlyphs, art: bodyArt },
   { ...ronin, glyphs: voltGlyphs, art: bodyArt },
+  { ...obsidian, glyphs: voltGlyphs, art: bodyArt },
+  { ...atlas, glyphs: voltGlyphs, art: bodyArt, ground: require('../../assets/themes/atlas-ground.webp') },
 ];
 const ThemeContext = createContext<Theme>(THEMES[0]);
 

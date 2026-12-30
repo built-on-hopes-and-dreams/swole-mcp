@@ -7,8 +7,8 @@
 Five tabs in a bottom control pane: Network, Lifestyle, Dashboard, Progress, Library. The app
 opens on Dashboard, the raised button in the middle. Tap a button to open its tab
 (ADR 0043, 0064: no swiping). Dashboard shows a month of training as a calendar: tap a day for what was
-done on it, then a workout to open it; under each day, marks for food (outlined while logged, filled
-once the day is complete), sleep and a weigh-in. Lifestyle shows one day of food, sleep, body and
+done on it or is planned for it, then a workout to open it; under each day, an icon for food, sleep and a weigh-in,
+said in words for the day chosen (ADR 0098). Lifestyle shows one day of food, sleep, body and
 steps (behind the health-data consent on first use). Progress shows training over 4 or 12
 weeks: the weeks, the lifts, the muscles and the latest workouts (ADR 0093).
 
@@ -16,7 +16,7 @@ weeks: the weeks, the lifts, the muscles and the latest workouts (ADR 0093).
 - mobile: `apps/mobile/src/app/(app)/(main)/(tabs)/` (layout + one file per tab; Dashboard is `index.tsx`)
 - mobile: `apps/mobile/src/navigation/tabs.ts` (order, labels, glyphs, raised)
 - mobile: `apps/mobile/src/ui/ControlPane.tsx`, `ui/PlannedList.tsx`, `features/tabs/TabPlaceholder.tsx`
-- mobile: `apps/mobile/src/ui/TabSkeleton.tsx` (`TabBody`: a tab's content, a skeleton until first opened), `features/calendar/` (Home's calendar, month by arrows; `MonthPage.tsx`, `marks.ts` lifestyle marks)
+- mobile: `apps/mobile/src/ui/TabSkeleton.tsx` (`TabBody`: a tab's content, a skeleton until first opened), `features/calendar/` (Home's calendar, month by arrows; `MonthDays.tsx`, the one month of days that Home, a routine and every day picker draw; `MonthPage.tsx`, `marks.ts` lifestyle marks)
 - mobile: `features/progress/` (`Training.tsx` weeks, strength, muscles; `LiftOverTime.tsx`; `lifts.ts` lifts to follow, phone-only), `app/(app)/(main)/progress/` (`lift`, `lifts`, `workouts`), `features/trends/` (the range and the weeks card every page of trends uses), `ui/WeekBars.tsx`
 - shared: `progress.ts` (weeks, weekly training and where the work went, weekly diet and sleep, relative strength, sessions against the night before)
 - shared: `packages/shared/src/theme.ts` (glyph slots `tab.*`); art in `apps/mobile/src/theme/glyphs.tsx`

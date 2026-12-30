@@ -1,6 +1,5 @@
 import { EditAndMore } from '../../../../../ui/EditAndMore';
 import { LivePage } from '../../../../../features/live/LivePage';
-import { setCount } from '@swole/shared';
 import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
@@ -11,6 +10,9 @@ import { useProfile } from '../../../../../features/profile/data';
 import { asPlanned, planSummary } from '../../../../../features/templates/format';
 import { useTemplate, useTemplateWorkouts } from '../../../../../features/templates/hooks';
 import { useOpenTemplateEditor } from '../../../../../features/templates/useOpenEditor';
+import { useTodaysPlan } from '../../../../../features/workout/preview';
+import { dayLabel } from '../../../../../features/routines/format';
+import { useRoutine } from '../../../../../features/routines/hooks';
 import { useRunningWorkout, useWorkoutActions } from '../../../../../features/workout/hooks';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { PlanCards, usePlanCards } from '../../../../../features/workout/PlanCards';
@@ -25,21 +27,21 @@ import { pageEdge } from '../../../../../ui/page';
 import { PageNote } from '../../../../../ui/PageNote';
 import { notSaved } from '../../../../../ui/notice/notSaved';
 import { Screen } from '../../../../../ui/Screen';
-import { StatStrip } from '../../../../../ui/StatStrip';
-import { Card } from '../../../../../ui/Card';
-import { Body, Label } from '../../../../../ui/Text';
+import { Heading } from '../../../../../ui/Section';
+import { Body } from '../../../../../ui/Text';
 
-const VIEW: PlanEditor = { mode: 'view', plan: 'template', actions: null };
+const VIEW: PlanEditor = { mode: 'view', plan: 'template', actions: null, brief: true };
 
 /**
- * A template's summary (ADR 0023): the plan in the same exercise cards as a workout, read-only,
- * what it trains, and the workouts done from it. Start, edit, duplicate, delete. A deleted
- * template still opens (workouts link to it) and can be brought back.
+ * A template's page (ADR 0023), and the look before every workout with exercises (ADR 0098): each exercise with the
+ * sets it will have today, its rule's targets worked out, then what it trains and the workouts done from it. Start is
+ * here and nowhere else; opened for a routine's planned workout (`routine`, `occurrence`), it counts for it. Edit,
+ * duplicate, delete. A deleted template still opens (workouts link to it) and can be brought back.
  */
 export default function TemplateSummary() {
   const t = useTheme();
   const ready = useTransitionReady();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, routine: routineId, occurrence } = useLocalSearchParams<{ id: string; routine?: string; occurrence?: string }>();
   const found = useTemplate(id);
   const history = useTemplateWorkouts(id, 5);
   const { profile, units } = useProfile();
@@ -50,9 +52,11 @@ export default function TemplateSummary() {
   const openEditor = useOpenTemplateEditor();
   const dialog = useDialog();
   const { openIds, toggle } = usePlanCards(() => []);
-  const planned = useMemo(() => (found ? asPlanned(found.template.exercises, found.template.updatedAt) : null), [found]);
+  const routine = useRoutine(routineId ?? null);
+  const plan = useTodaysPlan(found?.template ?? null);
+  const planned = useMemo(() => asPlanned(plan, new Date(0).toISOString()), [plan]);
 
-  if (!found || !planned) {
+  if (!found) {
     return (
       <Screen title="Template not found">
         <PageNote>This template is not on this phone. If you made it on another device, it arrives with the next sync.</PageNote>
@@ -61,8 +65,11 @@ export default function TemplateSummary() {
   }
   const { template: tpl, deleted } = found;
 
+  // The planned workout it was opened for, while that is still to do: moved, done or dropped since, it is a workout of its own.
+  const due = routine && !routine.deleted ? routine.overview.days.find((d) => d.occurrence !== null && String(d.occurrence) === occurrence && d.templateId === tpl.id) : undefined;
+
   const start = () => {
-    actions.start(tpl);
+    actions.start(tpl, due ? { routineId: routine!.routine.id, occurrence: due.occurrence! } : null);
     router.dismissTo('/');
     router.push('/workout/active');
   };
@@ -89,25 +96,17 @@ export default function TemplateSummary() {
   const footer = deleted ? (
     <PrimaryButton label="Restore template" onPress={() => templates.restore(tpl.id)} />
   ) : running ? (
-    <PrimaryButton label={running.templateId === tpl.id ? 'Resume workout' : `Resume ${running.name || 'workout'}`} onPress={() => router.push('/workout/active')} />
+    <PrimaryButton glyph="play" label={running.templateId === tpl.id ? 'Resume workout' : `Resume ${running.name || 'workout'}`} onPress={() => router.push('/workout/active')} />
   ) : (
-    <PrimaryButton label="Start workout" onPress={start} />
+    <PrimaryButton glyph="dumbbell" label="Start workout" onPress={start} />
   );
 
   return (
     <LivePage agent={agent} what="template" title={tpl.name} mark={TEMPLATE.name} footer={footer}>
         <LiveMark field={TEMPLATE.note}>
-          <PageNote>{[deleted ? 'Deleted template' : '', tpl.note].filter(Boolean).join(' · ')}</PageNote>
+          <PageNote>{[deleted ? 'Deleted template' : '', due ? `${routine!.routine.name} · ${dayLabel(due.date)}` : '', planSummary(plan), history[0] ? `last ${workoutDate(history[0].startedAt)}` : ''].filter(Boolean).join(' · ')}</PageNote>
+          {tpl.note ? <Body tone="muted" style={{ paddingHorizontal: t.space.md }}>{tpl.note}</Body> : null}
         </LiveMark>
-        <Card>
-        <StatStrip
-          stats={[
-            { label: 'Exercises', value: String(tpl.exercises.length) },
-            { label: 'Sets', value: String(tpl.exercises.reduce((n, e) => n + setCount(e.sets), 0)) },
-            { label: 'Last done', value: history[0] ? workoutDate(history[0].startedAt) : 'Never' },
-          ]}
-        />
-        </Card>
         {deleted ? null : (
           <EditAndMore<'duplicate' | 'delete'>
             onEdit={() => void openEditor(tpl.id)}
@@ -121,25 +120,21 @@ export default function TemplateSummary() {
           />
         )}
 
-        {/* Overview before the detail, as in a workout: the box sits high, never half under the Start bar. */}
+        {/* What will be done, first: cards run edge to edge, like in a workout. */}
+        <View style={{ marginTop: t.space.lg, marginHorizontal: -pageEdge(t) }}>
+          <PlanEditorProvider value={VIEW}>
+            <PlanCards exercises={plan} units={units} openIds={openIds} onToggle={toggle} ready={ready} empty="This template has no exercises." />
+          </PlanEditorProvider>
+        </View>
+
         <View style={{ marginTop: t.space.xl }}>
           <MuscleSummary workout={planned} bodyMassKg={profile.bodyMassKg} defaultOpen={false} title="Muscles it trains" ready={ready} />
         </View>
 
-        <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-          <Label>{planSummary(tpl.exercises)}</Label>
-          {/* Cards run edge to edge, like in a workout. */}
-          <View style={{ marginHorizontal: -pageEdge(t) }}>
-            <PlanEditorProvider value={VIEW}>
-              <PlanCards exercises={tpl.exercises} units={units} openIds={openIds} onToggle={toggle} ready={ready} empty="This template has no exercises." />
-            </PlanEditorProvider>
-          </View>
-        </View>
-
-        <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-          <Label>Done from this template</Label>
-          {history.length === 0 ? <Body tone="muted">Not yet. Workouts you start from it show here.</Body> : <WorkoutList workouts={history} />}
-        </View>
+        {history.length ? <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
+          <Heading title="Done from this template" />
+          <WorkoutList workouts={history} />
+        </View> : null}
     </LivePage>
   );
 }

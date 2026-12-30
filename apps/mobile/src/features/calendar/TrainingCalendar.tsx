@@ -19,15 +19,21 @@ import { NavList, NavRow } from '../../ui/NavRow';
 import { Heading } from '../../ui/Section';
 import { PeriodHeader } from '../../ui/PeriodHeader';
 import { Body } from '../../ui/Text';
-import { useFirstWorkoutStart, useMonthWorkouts } from './hooks';
+import { Chip } from '../../ui/Chip';
+import { ChipWrap } from '../../ui/ChipWrap';
+import { templateName } from '../routines/format';
+import { usePlannedDays, type PlannedDay } from '../routines/hooks';
+import { PlannedRow } from '../routines/PlannedRow';
+import { useTemplateNames } from '../templates/hooks';
+import { useFirstWorkoutStart, useMonthMarks, useMonthWorkouts } from './hooks';
 import { MonthPage } from './MonthPage';
 import { addMonths, dayTitle, monthOf, monthTitle, trainingDays, type MonthKey } from './month';
 
 /**
  * Home's month of training (ADR 0041). Each day is filled in the accent as hard as it was worked
- * (its done sets against the page's busiest day), with a dot per workout. The arrows step back a
- * month and forward again; the month doesn't scroll sideways, so a sideways swipe on it changes the
- * tab. Tap a day to see what was done on it underneath: each workout's name, when and how long, its
+ * (its done sets against the page's busiest day), and outlined where a routine plans a workout. The arrows step back
+ * to the first workout's month and forward to the last planned one; the month doesn't scroll sideways, so a sideways swipe on it changes the
+ * tab. Tap a day to see what was done on it or is planned for it underneath: each workout's name, when and how long, its
  * headline number and the muscles it worked most; tap one to open it. Everything reads the local
  * db, so a workout an agent logs or changes through MCP shows as it syncs.
  */
@@ -39,8 +45,11 @@ export function TrainingCalendar() {
   const first = useFirstWorkoutStart();
   const firstMonth = first ? monthOf(dateKeyAt(Date.parse(first), tz)) : thisMonth;
   const [picked, setShown] = useState<MonthKey>(thisMonth);
-  // Never past this month, nor before the first workout's (an agent may delete it while it shows).
-  const shown = picked > thisMonth ? thisMonth : picked < firstMonth && firstMonth <= thisMonth ? firstMonth : picked;
+  const planned = usePlannedDays();
+  // Forward as far as something is planned. Never past that, nor before the first workout's month (an agent may change either while it shows).
+  const lastPlanned = [...planned].reduce((last, [day, list]) => (day > last && list.some((p) => p.status === 'upcoming') ? day : last), today);
+  const lastMonth = monthOf(lastPlanned);
+  const shown = picked > lastMonth ? lastMonth : picked < firstMonth && firstMonth <= thisMonth ? firstMonth : picked;
   const [selected, setSelected] = useState<DateKey>(today);
 
   return (
@@ -49,26 +58,30 @@ export function TrainingCalendar() {
         title={monthTitle(shown, today.slice(0, 4))}
         extra={<WaitingToSync />}
         back={{ label: 'Month before', disabled: shown <= firstMonth, onPress: () => setShown(addMonths(shown, -1)) }}
-        next={{ label: 'Month after', disabled: shown >= thisMonth, onPress: () => setShown(addMonths(shown, 1)) }}
+        next={{ label: 'Month after', disabled: shown >= lastMonth, onPress: () => setShown(addMonths(shown, 1)) }}
       />
       <Card>
-        <MonthPage month={shown} tz={tz} today={today} selected={selected} onSelect={setSelected} />
+        <MonthPage month={shown} tz={tz} today={today} selected={selected} onSelect={setSelected} planned={planned} />
       </Card>
       <AgentAdding root="workouts" thing="a workout" />
-      <DayWorkouts day={selected} tz={tz} today={today} />
+      <DayPlan day={selected} tz={tz} today={today} planned={planned.get(selected) ?? NOTHING} />
     </View>
   );
 }
 
-/** What was done on the chosen day: each workout a row that opens it. */
-function DayWorkouts({ day, tz, today }: { day: DateKey; tz: string; today: DateKey }) {
+const NOTHING: readonly PlannedDay[] = [];
+
+/** The chosen day: what was done on it, what a routine plans or planned for it, and what else was logged. A tap opens each. */
+function DayPlan({ day, tz, today, planned }: { day: DateKey; tz: string; today: DateKey; planned: readonly PlannedDay[] }) {
   const t = useTheme();
   const workouts = useMonthWorkouts(monthOf(day), tz);
   const done = useMemo(() => trainingDays(workouts, tz).get(day)?.workouts ?? [], [workouts, tz, day]);
+  const names = useTemplateNames();
+  const marks = useMonthMarks(monthOf(day)).get(day);
   return (
     <View style={{ gap: t.space.sm }}>
       <Heading title={day === today ? `Today, ${dayTitle(day)}` : dayTitle(day)} />
-      {done.length === 0 ? (
+      {done.length + planned.length === 0 ? (
         <FormGroup>
           <GroupRow>
             <Body tone="muted">{day === today ? 'Nothing logged yet today.' : 'No workout this day.'}</Body>
@@ -81,8 +94,20 @@ function DayWorkouts({ day, tz, today }: { day: DateKey; tz: string; today: Date
               <DayWorkout workout={w} />
             </AgentRow>
           ))}
+          {planned.map((p, i) => (
+            <AgentRow key={`${p.routine.id}-${i}`} root="routines" id={p.routine.id}>
+              <PlannedRow name={templateName(names, p.templateId)} day={p} routineId={p.routine.id} of={p.routine.name} />
+            </AgentRow>
+          ))}
         </NavList>
       )}
+      {marks ? (
+        <ChipWrap label="Also logged">
+          {marks.food ? <Chip glyph="food" label={marks.food === 'complete' ? 'Food day complete' : 'Food logged'} onPress={() => router.push({ pathname: '/diet/day', params: { day } })} /> : null}
+          {marks.sleep ? <Chip glyph="sleep" label="Sleep" onPress={() => router.push({ pathname: '/sleep/day', params: { day } })} /> : null}
+          {marks.weighIn ? <Chip glyph="scale" label="Weigh-in" onPress={() => router.push('/body')} /> : null}
+        </ChipWrap>
+      ) : null}
     </View>
   );
 }
@@ -105,6 +130,7 @@ function DayWorkout({ workout: w }: { workout: Workout }) {
   const headline = head.id === 'sets' ? `${head.text} sets` : head.text;
   return (
     <NavRow
+      badge="dumbbell"
       title={w.name}
       detail={[`${time} · ${lengthOf(w)} · ${headline}`, groups.join(' · ')].filter(Boolean).join('\n')}
       accessory={medal ? <Medal rank={medal} size={t.type.kickerGlyph} count={prs} /> : null}

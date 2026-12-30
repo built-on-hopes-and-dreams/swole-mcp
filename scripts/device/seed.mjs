@@ -43,6 +43,8 @@ await push(['create_template', {
     { exerciseId: 'cat-farmers-walk', sets: rest(2, { load: 32, duration: 15 }, 60) },
   ],
 }]);
+const timer = (name, durationSec, everySec, countdownSec, checkpoints) => ['create_timer', { name, direction: 'up', durationSec, leadSec: 5, everySec, countdownSec, checkpoints }];
+await push(timer('Plank', null, 10, 0, []), timer('Carry', 60, 15, 5, [{ atSec: 50, say: 'Keep going' }]));
 // Asked for by the pictures only: the rounds start where someone new does, before the health-data notice.
 if (process.env.LIFESTYLE) {
   const { lifestyleOf } = await import('./lifestyle.mjs');

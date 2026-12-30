@@ -17,6 +17,7 @@ import { planFields } from '../live/fields';
 import { AddMedia, ExerciseMedia } from '../media/AddMedia';
 import { RuleLine, openRule } from './ExerciseCard';
 import { AddRow, CardIcons, PlanCard, PlanCardSkeleton, RestAction, useRemoveExercise, type PlanCardProps } from './PlanCard';
+import { ExerciseName } from './ExerciseName';
 import { MemberBadge, useMemberColor } from './MemberBadge';
 import { usePlanEditor } from './PlanContext';
 import { INDEX_W, ROW_GAP, ROW_H, SET_GAP, SetRow, hasEndColumn } from './SetRow';
@@ -113,9 +114,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
           {b.exercises.map((e, i) => (
             <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
               <MemberBadge member={i} />
-              <Body weight="700" style={{ flex: 1, fontSize: 18 }} numberOfLines={2}>
-                {e.name}
-              </Body>
+              <ExerciseName exercise={e} units={units} />
             </View>
           ))}
         </View>

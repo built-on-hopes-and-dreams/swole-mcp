@@ -190,7 +190,7 @@ await use(async () => {
     await wait(1500);
     picture('which-timer');
     // The timer's row in the sheet; the exercise behind it is "Plank, 0 of 2 sets done".
-    tap(await see(/^Plank, Ready-made/));
+    tap(await see(/^Plank, Stopwatch/));
     await wait(1800);
     picture('get-into-place');
     await wait(15_000);

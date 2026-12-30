@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { TIMER_CHECKPOINTS_MAX, TIMER_COUNT_MAX_SEC, TIMER_EVERY_SEC, TIMER_LEAD_MAX_SEC, TIMER_MAX_SEC, TIMER_STARTERS, cuesOf, timerSchema, type Timer } from '@swole/shared';
+import { TIMER_CHECKPOINTS_MAX, TIMER_COUNT_MAX_SEC, TIMER_EVERY_SEC, TIMER_LEAD_MAX_SEC, TIMER_MAX_SEC, cuesOf, timerSchema, type Timer } from '@swole/shared';
 import { WorkoutAlert } from '../../../../../modules/workout-alert';
 import { guarded } from '../../../../features/diet/actions';
 import { VoiceNote } from '../../../../features/workout/TimerSheets';
@@ -38,14 +38,14 @@ export default function TimerEdit() {
   const dialog = useDialog();
   const voice = useVoice();
   const { engine } = useUserScope();
-  const params = useLocalSearchParams<{ id?: string; starter?: string }>();
+  const params = useLocalSearchParams<{ id?: string }>();
   const live = useLiveForm<Form>({
     root: 'timer_presets',
     id: params.id ?? null,
     what: 'timer',
     read: () => {
       const own = params.id ? engine.aggregate('timer', { id: params.id }) : null;
-      return { form: own ? formOf(own.value) : (TIMER_STARTERS.find((s) => s.name === params.starter) ?? BLANK), version: own ? String(own.root.version) : null };
+      return { form: own ? formOf(own.value) : BLANK, version: own ? String(own.root.version) : null };
     },
   });
   const { form: f, put: set } = live;

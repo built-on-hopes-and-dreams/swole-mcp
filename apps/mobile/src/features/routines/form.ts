@@ -53,6 +53,12 @@ export function formFromRoutine(r: Routine | null, today: string): RoutineForm {
   };
 }
 
+/** A weekday's template set to `id`, or taken off when it already is. */
+export function giveDay(week: RoutineForm['weekly'], d: Weekday, id: string): RoutineForm['weekly'] {
+  const { [d]: had, ...rest } = week;
+  return had === id ? rest : { ...rest, [d]: id };
+}
+
 export type FormProblem = 'no-name' | 'no-days' | 'no-templates' | 'ends-before-start' | 'no-start' | 'no-end' | 'open-carry-extend';
 
 export const PROBLEM_TEXT: Record<FormProblem, string> = {

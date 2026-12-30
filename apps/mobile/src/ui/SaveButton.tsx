@@ -58,7 +58,7 @@ export function SaveButton({ save, label = 'Save', disabled }: { save: Save; lab
           </Body>
         </View>
       ) : null}
-      <PrimaryButton label={label} disabled={disabled} onPress={save.press} />
+      <PrimaryButton label={label} glyph="check" disabled={disabled} onPress={save.press} />
     </View>
   );
 }

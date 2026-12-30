@@ -89,10 +89,3 @@ export function cuesOf(t: TimerVoice, totalSec: number | null): Cue[] {
   const cues = [...say].map(([atSec, text]) => ({ atSec, text }));
   return cues.sort((a, b) => (down ? b.atSec - a.atSec : a.atSec - b.atSec));
 }
-
-/** Ready-made timers to begin from: nothing is saved until one is added. */
-export const TIMER_STARTERS: readonly Omit<Timer, 'id' | 'createdAt' | 'updatedAt'>[] = [
-  { name: 'Plank', direction: 'up', durationSec: null, leadSec: 5, everySec: 10, countdownSec: 0, checkpoints: [] },
-  { name: 'Carry', direction: 'up', durationSec: 60, leadSec: 5, everySec: 15, countdownSec: 5, checkpoints: [{ atSec: 50, say: 'Keep going' }] },
-  { name: '2 minute hold', direction: 'down', durationSec: 120, leadSec: 5, everySec: 30, countdownSec: 10, checkpoints: [] },
-];

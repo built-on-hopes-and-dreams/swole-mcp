@@ -161,11 +161,13 @@ export function VoiceNote() {
   return <Body tone="muted">This phone has no English voice for use without internet, so timers beep but don’t speak. Add one in the phone’s text-to-speech settings.</Body>;
 }
 
-/** Timers to choose from, each with what it says and when. `made` marks the ready-made ones. */
-export const timerRows = <T extends Starter & { id?: string }>(list: readonly T[], onPick: (x: T) => void, made?: string) =>
-  list.map((x) => <NavRow key={x.id ?? x.name} detail={[made, timerLine(x)].filter(Boolean).join(' · ')} title={x.name} onPress={() => onPick(x)} />);
+/** Timers to choose from, each with what it says and when. */
+export const timerRows = (list: readonly Timer[], onPick: (x: Timer) => void) => list.map((x) => <NavRow key={x.id} detail={timerLine(x)} title={x.name} onPress={() => onPick(x)} />);
 
-const editTimers = (close: Close) => close(() => router.push('/workout/timers'));
+/** To the user's timers, or to making the first. */
+const EditTimers = ({ timers, close }: { timers: readonly Timer[]; close: Close }) => (
+  <TextButton label={timers.length ? 'Edit timers' : 'New timer'} glyph={timers.length ? 'note' : 'plus'} onPress={() => close(() => router.push(timers.length ? '/workout/timers' : '/workout/timer-edit'))} />
+);
 
 /** Pick stopwatch, countdown + its length, or one of the user's own timers. */
 export function TimerSheet({ initial, timers, onStart, close }: { initial: number; timers: readonly Timer[]; onStart: (choice: 'stopwatch' | number | Timer) => void; close: Close }) {
@@ -182,9 +184,9 @@ export function TimerSheet({ initial, timers, onStart, close }: { initial: numbe
           {timers.length ? (
             <NavList>{timerRows(timers, onStart)}</NavList>
           ) : (
-            <Body tone="muted">Make a stopwatch or countdown that says the time aloud while you hold or carry.</Body>
+            <Body tone="muted">No timers yet</Body>
           )}
-          <TextButton label={timers.length ? 'Edit timers' : 'Make a timer'} glyph={timers.length ? 'note' : 'plus'} onPress={() => editTimers(close)} />
+          <EditTimers timers={timers} close={close} />
         </>
       ) : (
         <>
@@ -202,22 +204,19 @@ export function TimerSheet({ initial, timers, onStart, close }: { initial: numbe
   );
 }
 
-type Starter = Omit<Timer, 'id' | 'createdAt' | 'updatedAt'>;
-
 /** What to time an exercise's sets with, asked once: the timer picked is its timer from then on. */
-export function SetTimerSheet({ name, timers, starters, onPick, close }: { name: string; timers: readonly Timer[]; starters: readonly Starter[]; onPick: (choice: 'stopwatch' | Timer | Starter) => void; close: Close }) {
+export function SetTimerSheet({ name, timers, onPick, close }: { name: string; timers: readonly Timer[]; onPick: (choice: 'stopwatch' | Timer) => void; close: Close }) {
   const t = useTheme();
-  const pick = (choice: 'stopwatch' | Timer | Starter) => close(() => onPick(choice));
+  const pick = (choice: 'stopwatch' | Timer) => close(() => onPick(choice));
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Time your sets" glyph="stopwatch" title={name} />
       <VoiceNote />
       <NavList>
         {timerRows(timers, pick)}
-        {timerRows(starters, pick, 'Ready-made')}
         <NavRow glyph="stopwatch" title="Plain stopwatch" onPress={() => pick('stopwatch')} />
       </NavList>
-      <TextButton label="Edit timers" glyph="note" onPress={() => editTimers(close)} />
+      <EditTimers timers={timers} close={close} />
     </View>
   );
 }

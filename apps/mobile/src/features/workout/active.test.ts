@@ -259,11 +259,16 @@ test('a start whose exercises have a progression rule shows, on its first frame,
   const { engine, active, tpl, doWorkout } = await setup();
   await doWorkout();
   await engine.run('set_exercise_preference', { exerciseId: 'cat-bench', progression: { climb: 'reps', from: 8, to: 8, step: 1, loadStepKg: 2.5, missLimit: null, deloadPercent: null, sets: [{ type: 'main' }, { type: 'main' }, { type: 'main' }, { type: 'main' }] } });
+  // Looked at before it starts: the same sets, and nothing has started (ADR 0098).
+  const preview = active.actions.preview(tpl)!;
+  assert.equal(active.getState().workout, null);
   active.actions.start(tpl);
   const first = active.getState().workout!;
   await engine.settled();
   const stored = active.getState().workout!;
   assert.deepEqual(stored.exercises, first.exercises);
+  const asked = (w: typeof preview) => w.exercises.map((e) => [e.exerciseId, e.progression, e.sets.map((x) => [x.type, x.values, x.restSec])]);
+  assert.deepEqual(asked(preview), asked(first));
   // Two of its four sets were done last time: the same weight again, not more.
   assert.equal(stored.exercises[0]!.progression, 'same');
   assert.equal(stored.exercises[0]!.sets.length, 4);

@@ -11,7 +11,7 @@ import { ButtonLabel } from './Text';
  * The screen's focal action (ADR 0032): the accent gradient with its glow, a bold label,
  * a spring when pressed and a firm haptic when it fires. Off, it is a quiet solid: it may float over a page.
  */
-export function PrimaryButton({ label, busy, disabled, onPress, style, ...p }: Omit<PressableProps, 'style'> & { label: string; busy?: boolean; style?: ViewStyle }) {
+export function PrimaryButton({ label, glyph, busy, disabled, onPress, style, ...p }: Omit<PressableProps, 'style'> & { label: string; /** What it is about, before the label. */ glyph?: GlyphSlot; busy?: boolean; style?: ViewStyle }) {
   const t = useTheme();
   const off = disabled || busy;
   const press = usePressed(t, p);
@@ -42,7 +42,8 @@ export function PrimaryButton({ label, busy, disabled, onPress, style, ...p }: O
         press.style,
       ]}
     >
-      <ButtonLabel tone={off ? 'muted' : 'onAccent'} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1 }}>
+      {glyph ? <Glyph name={glyph} color={off ? t.colors.inkMuted : t.colors.onAccent} size={24} /> : null}
+      <ButtonLabel tone={off ? 'muted' : 'onAccent'} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1 }}>
         {label}
       </ButtonLabel>
       {busy ? <ActivityIndicator color={t.colors.inkMuted} /> : <Glyph name="arrow.forward" color={off ? t.colors.inkMuted : t.colors.onAccent} size={22} />}
@@ -65,7 +66,7 @@ export function OutlineButton({ label, glyph, busy, style, ...p }: Omit<Pressabl
           backgroundColor: press.pressed ? t.colors.line : t.colors.raised,
           minHeight: 56,
           paddingVertical: t.space.xs,
-          paddingHorizontal: t.space.md,
+          paddingHorizontal: t.space.lg,
           flexDirection: 'row',
           alignItems: 'center',
           gap: t.space.md,
@@ -76,7 +77,7 @@ export function OutlineButton({ label, glyph, busy, style, ...p }: Omit<Pressabl
         press.style,
       ]}
     >
-      <Glyph name={glyph} size={22} />
+      <Glyph name={glyph} size={24} />
       <ButtonLabel adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1 }}>{label}</ButtonLabel>
       <View>{busy ? <ActivityIndicator color={t.colors.ink} /> : null}</View>
     </AnimatedPressable>
