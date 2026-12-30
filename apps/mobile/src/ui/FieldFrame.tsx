@@ -49,7 +49,7 @@ export function FieldFrame({
   const place = usePlace();
   const column = useNameColumn();
   const beside = place === 'group' && column !== null;
-  const look: BoxLook = place === 'none' ? 'outlined' : place === 'group' ? 'plain' : 'filled';
+  const look: BoxLook = place === 'none' ? 'outlined' : place === 'group' ? 'plain' : 'sunk';
   const tone = error ? 'danger' : active || covered ? 'accent' : beside ? 'ink' : 'muted';
   const name = (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
@@ -98,10 +98,10 @@ export function FieldFrame({
 }
 
 /**
- * An input at rest: a soft outline on the page, nothing as a row of a group (the group is its frame), a soft fill
- * beside other things in one row.
+ * An input at rest: a soft outline on the page, nothing as a row of a group (the group is its frame), a well
+ * beside other things in one row of a card, a soft fill on the page (a search).
  */
-export type BoxLook = 'outlined' | 'plain' | 'filled';
+export type BoxLook = 'outlined' | 'plain' | 'filled' | 'sunk';
 interface BoxState {
   active?: boolean;
   error?: boolean;
@@ -130,7 +130,7 @@ export const fieldBoxStyle = (t: Theme, s: BoxState): ViewStyle => {
     borderCurve: 'continuous',
     borderWidth: width,
     borderColor: outline(t, s),
-    backgroundColor: s.look === 'filled' ? t.colors.raised : 'transparent',
+    backgroundColor: s.look === 'filled' ? t.colors.raised : s.look === 'sunk' ? t.colors.well : 'transparent',
   };
 };
 

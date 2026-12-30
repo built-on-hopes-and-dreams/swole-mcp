@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { CELL_H, EMPTY_NUMBER, FIXED_TEXT_MAX, WELL_H, WELL_SLOP, cellFontSize } from './cellSize';
+import { CELL_H, EMPTY, FIXED_TEXT_MAX, WELL_H, WELL_SLOP, cellFontSize } from './cellSize';
 import { Pressable, TextInput, View, processColor, useWindowDimensions } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
@@ -35,7 +35,7 @@ export function parseCell(text: string, unit: UnitId | null, fraction = false): 
 /**
  * One editable value in a set row. Durations (clock) open the duration wheels (DurationCell) and
  * commit when the wheels close; everything else is typed on the app's keypad (ui/keypad; never the
- * system keyboard). Empty, it shows a quiet 0, so it reads as a place for a number (ADR 0091). Locked = done set.
+ * system keyboard). Empty, it says Add, quietly, so it reads as a place for a number (ADR 0091). Locked = done set.
  */
 export function NumberCell({
   si,
@@ -73,7 +73,7 @@ export function NumberCell({
 }) {
   if (unit === 'clock') return <DurationCell well={well} sec={si} locked={locked} placeholder={placeholder} title={label} onCommit={onCommit} />;
   return (
-    <TypedCell si={si} unit={unit} fraction={!!fraction} locked={locked} placeholder={placeholder ?? EMPTY_NUMBER} onType={onType ?? onCommit} onCommit={onCommit} label={label} group={group} order={order} hidden={hidden} well={well} />
+    <TypedCell si={si} unit={unit} fraction={!!fraction} locked={locked} placeholder={placeholder ?? EMPTY} onType={onType ?? onCommit} onCommit={onCommit} label={label} group={group} order={order} hidden={hidden} well={well} />
   );
 }
 

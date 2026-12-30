@@ -14,8 +14,8 @@ export const env = {
 
 /**
  * Who answers privacy questions and grievances, and the privacy policy (DPDP Act 2023; Play's Health
- * apps declaration needs the policy). The owner sets both for a build; consent notices show them, and
- * say plainly when a build has none.
+ * apps declaration needs the policy). The owner sets both for a build; consent notices show
+ * them once they are set (ADR 0092).
  */
 export const legalContacts = () => ({
   grievance: process.env.EXPO_PUBLIC_GRIEVANCE_CONTACT || null,

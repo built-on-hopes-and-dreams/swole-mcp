@@ -86,6 +86,7 @@ button:disabled{opacity:.45;box-shadow:none;cursor:default}
 .scope input:checked::before{transform:translateX(20px);background:var(--on-accent)}
 .scope input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .scope input:disabled{cursor:default}
+@media (forced-colors:active){.scope input{appearance:auto}.scope input::before{content:none}}
 @media (prefers-reduced-motion:reduce){.scope input,.scope input::before{transition:none}}
 .scope b{display:block;font-weight:600}.scope small{display:block;color:var(--muted);font-size:13px}
 .scope.fixed{opacity:.8}

@@ -30,7 +30,7 @@ export function ToggleRow({ checked, onToggle, locked, ...named }: Named & { che
         {...named}
         end={
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View accessible accessibilityLabel={`${label}: ${checked ? 'on' : 'off'}`}>
+            <View accessible accessibilityRole="switch" accessibilityState={{ checked, disabled: true }} accessibilityLabel={label}>
               <Switch on={checked} still />
             </View>
             <Lock what={label} why={locked} />

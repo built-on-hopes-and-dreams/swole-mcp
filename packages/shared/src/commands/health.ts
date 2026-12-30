@@ -200,7 +200,7 @@ export const giveConsent = defineCommand({
   output: z.object({ consentId: z.string(), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    // An app from before a change of words still records the version it showed.
+    // What the user agreed to is the text they were shown: a consent given offline to the same notice in earlier words is as good (consentHolds).
     if (!consentHolds(input.purpose, input.noticeVersion)) throw new CommandError('invalid', `The ${input.purpose} notice is version ${CONSENT_NOTICES[input.purpose].version}`, { path: ['noticeVersion'] });
     const [open] = await tx.select('consents', { purpose: input.purpose, withdrawn_at: null }, [], 1);
     if (open?.notice_version === input.noticeVersion) return { consentId: open.id, notices: [] };

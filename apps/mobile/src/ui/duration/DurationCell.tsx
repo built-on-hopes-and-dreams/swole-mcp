@@ -1,5 +1,5 @@
 import { Pressable } from 'react-native';
-import { CELL_H, FIXED_TEXT_MAX, WELL_H, WELL_SLOP } from '../cellSize';
+import { CELL_H, EMPTY, FIXED_TEXT_MAX, WELL_H, WELL_SLOP } from '../cellSize';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body } from '../Text';
 import { useCellFill } from '../cellFill';
@@ -16,7 +16,7 @@ const MAX_SEC = 4 * 3600;
 export function DurationCell({
   sec,
   locked,
-  placeholder = '0:00',
+  placeholder = EMPTY,
   title,
   start = 60,
   maxSec = MAX_SEC,

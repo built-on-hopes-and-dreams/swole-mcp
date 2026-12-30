@@ -99,7 +99,7 @@ export const METRICS = [
   { id: 'timeInBed', label: 'Time in bed', definition: 'From getting into bed to getting out of it.' },
   { id: 'latency', label: 'Time to fall asleep', definition: 'From starting to try to sleep (else getting into bed) to the first sleep.' },
   { id: 'waso', label: 'Awake after falling asleep', definition: 'Time awake between first falling asleep and the last sleep of the night.' },
-  { id: 'awakenings', label: 'Awakenings', definition: `Times awake inside the night.` },
+  { id: 'awakenings', label: 'Awakenings', definition: 'Times awake inside the night.' },
   { id: 'efficiency', label: 'Efficiency', definition: 'Total sleep as a share of time in bed.' },
   { id: 'start', label: 'Fell asleep', definition: 'The start of the first sleep, on the clock where you slept.' },
   { id: 'end', label: 'Woke up', definition: 'The end of the last sleep, on the clock where you woke.' },

@@ -43,7 +43,7 @@ export function ConsentSettings() {
           ? `Agreed on ${dateText(consent.open.grantedAt)}`
           : 'Not agreed'}
       </Body></GroupRow>
-      <NavRow title={open ? 'Hide what you agreed to' : 'What this covers'} tone="accent" onPress={() => setOpen(!open)} />
+      <NavRow title={open ? 'Hide what this covers' : 'What this covers'} tone="accent" onPress={() => setOpen(!open)} />
       {consent.open ? <NavRow title="Withdraw consent" tone="danger" onPress={() => void withdraw()} /> : <NavRow title="Agree" tone="accent" onPress={agree} />}
       </Section>
       {open ? <ConsentNotice purpose="health_data" /> : null}

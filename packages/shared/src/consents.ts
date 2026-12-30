@@ -39,27 +39,27 @@ export const CONSENT_NOTICES: Record<ConsentPurpose, ConsentNotice> = {
     covers: ['2026-12-21'],
     title: 'What Lifestyle keeps',
     items: [
-      { data: 'Food, water and supplements', purpose: 'Your targets, nutrients and energy' },
+      { data: 'Food, water, supplements, recipes and targets', purpose: 'Your day against your targets, nutrients and energy' },
       { data: 'Weight, body fat, measurements and cycle days', purpose: 'Your trends, and body weight in workouts' },
-      { data: 'Sleep, heart rate, HRV, breathing, blood oxygen and skin temperature', purpose: 'Your sleep and recovery' },
+      { data: 'Sleep, morning check-ins, heart rate, HRV, breathing, blood oxygen and skin temperature', purpose: 'Your sleep, your recovery and how they go with training' },
       { data: 'Progress photos', purpose: 'Seeing change over time. Only you can open them' },
     ],
     note: 'Agents see this only if you allow it, and never photos or cycle days. Stop any time in Profile, Lifestyle.',
-    withdraw: 'Swole and your agents stop recording food, body fat, measurements, cycle days, photos and sleep. Weigh-ins go on, for your workouts. What you logged stays until you erase it.',
+    withdraw: 'Swole and your agents stop recording food, body fat, measurements, cycle days, photos and sleep, and nothing more is read from your phone’s health store. Weigh-ins you log go on, for your workouts. What you logged stays until you erase it.',
   },
   health_connect: {
     version: '2026-12-30',
     covers: ['2026-12-21'],
     title: 'What Swole reads',
     items: [
-      { data: 'Weight and body composition', purpose: 'Weigh-ins without typing' },
+      { data: 'Weight, body composition and BMR', purpose: 'Weigh-ins without typing' },
       { data: 'Sleep, heart rate, HRV, breathing, blood oxygen and skin temperature', purpose: 'Your nights and recovery' },
       { data: 'Steps', purpose: 'Your day and your energy' },
       { data: 'Period days, if cycle markers are on', purpose: 'Cycle days on your weight chart' },
       { data: 'Food, water, weigh-ins and sleep you log, if you turn on writing', purpose: 'Other apps on your phone' },
     ],
-    note: 'Also read in the background, and kept in your account for your other phones and the agents you allow. Stop any time here.',
-    withdraw: 'Unlink here, and take away Swole’s access in your phone’s health settings. What was read stays until you erase it.',
+    note: 'Also read in the background, and kept in your account for your other phones and the agents you allow. Stop any time in Profile, Health Connect (Apple Health on an iPhone).',
+    withdraw: 'Unlink in Profile, Health Connect (Apple Health on an iPhone), and take away Swole’s access in your phone’s health settings. What was read stays until you erase it.',
   },
 };
 

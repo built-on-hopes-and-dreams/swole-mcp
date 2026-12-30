@@ -120,7 +120,7 @@ test('Together: asks for lifts; a lift’s e1RM with relative strength; the comp
   s = text(await render(t, <TogetherProgress {...props} lifts={[lift]} hide={false} perf={perf} />));
   assert.match(s, /Bench: estimated 1-rep max over 2 sessions in this range, latest 104 kg/);
   assert.match(s, /Relative strength: 1\.3 × body weight \(2 sessions with a weigh-in\)/);
-  assert.match(s, /Not enough nights to compare yet/);
+  assert.match(s, /Needs more sessions after both/);
   assert.match(s, /Change lifts/);
   const cmp = { short: { mean: -0.01, n: 6 }, rested: { mean: 0.02, n: 7 } };
   s = text(await render(t, <TogetherProgress {...props} lifts={[lift]} hide perf={{ ...perf, comparison: cmp }} />));

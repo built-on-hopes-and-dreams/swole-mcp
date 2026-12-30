@@ -1,6 +1,7 @@
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { TextInput, type TextInputProps } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
+import { EMPTY } from './cellSize';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
 import { usePlace } from './FormGroup';
 
@@ -32,7 +33,7 @@ export function Field({ label, about, hint, error, right, leading, trailing, ref
         onFocus={(e) => { setFocused(true); p.onFocus?.(e); }}
         onBlur={(e) => { setFocused(false); p.onBlur?.(e); }}
         // In a row of a card it has no box of its own: the word says there is something to fill in.
-        placeholder={p.placeholder ?? (grouped ? 'Add' : undefined)}
+        placeholder={p.placeholder ?? (grouped ? EMPTY : undefined)}
         placeholderTextColor={t.colors.inkMuted}
         selectionColor={t.colors.accent}
         cursorColor={t.colors.accent}

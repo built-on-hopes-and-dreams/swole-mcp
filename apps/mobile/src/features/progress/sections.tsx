@@ -353,7 +353,6 @@ export const TogetherProgress = memo(function TogetherProgress({
   to: string;
   perf: SleepPerformance;
   needS: number | null;
-  /** Sessions each side before the comparison shows (SLEEP.compareMinEach). */
   onPick: () => void;
 }) {
   const t = useTheme();
@@ -432,7 +431,7 @@ export const TogetherProgress = memo(function TogetherProgress({
               ? `After nights short of your need, sessions averaged ${signedPct(c.short.mean)} (${c.short.n} sessions); after the rest, ${signedPct(c.rested.mean)} (${c.rested.n} sessions). A pattern, not proof.`
               : needS == null
                 ? 'Set your sleep need in Profile, Lifestyle to compare short nights with the rest.'
-                : 'Not enough nights to compare yet.'}
+                : 'Needs more sessions after both short and full nights to compare.'}
           </Body>
         </View>
       ) : null}
