@@ -87,7 +87,7 @@ export function dateKeyAt(epochMs: number, tz: string): DateKey {
 }
 
 /** Local time minus UTC at this instant, in ms (+5:30 → 19 800 000). */
-function offsetAt(epochMs: number, tz: string): number {
+export function offsetAt(epochMs: number, tz: string): number {
   const p = partsIn(epochMs, tz);
   return Date.UTC(p.y, p.m - 1, p.d, p.h, p.min, p.s) - Math.floor(epochMs / 1000) * 1000;
 }
