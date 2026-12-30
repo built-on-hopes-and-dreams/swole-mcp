@@ -147,6 +147,18 @@ export const carry = (x, y0, y1, hold = 0) => {
 };
 export const drag = (x0, y0, x1, y1, ms = 300) => sh('input', 'swipe', ...[x0, y0, x1, y1, ms].map((v) => String(Math.round(v))));
 export const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
+/**
+ * What an open sheet writes closer to the phone's side edges than any page does (theme `space.md`). The phone reports a word that
+ * runs past the edge, or past the box it lies in, as ending there: so one that reaches this far is, or is about to be, cut off.
+ * `title`: the sheet's first line, since the page behind it is on the screen too.
+ */
+export function pastEdges(title) {
+  const margin = (16 * Number(sh('wm', 'density').match(/(\d+)\s*$/)[1])) / 160 - 1;
+  const now = seen().filter((n) => n.text.trim() && n.y1 > n.y0);
+  const top = now.filter(like(title)).at(-1);
+  if (!top) throw new Error(`no sheet with ${title} at its top. On the screen: ${words()}`);
+  return now.filter((n) => n.y0 >= top.y0 && (n.x0 < margin || n.x1 > W - margin)).map((n) => `"${n.text}" from ${n.x0} to ${n.x1} of ${W}`);
+}
 export async function scrollTo(what, by = 0.45, foot = 0.86) {
   // Until the page no longer moves: how far a drag takes it depends on the page and on how slow the phone is, so a number of drags says nothing.
   let before = '';

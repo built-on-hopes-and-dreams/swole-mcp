@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, NEWCOMER } from './lifter.mjs';
-import { find, go, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
+import { find, go, pastEdges, picture, sh, tap, use, wait } from './phone.mjs';
 
 const HOUR = 3_600_000;
 const ago = (days, hours = 0) => new Date(Date.now() - days * 24 * HOUR + hours * HOUR).toISOString();
@@ -84,25 +84,61 @@ const orchid = async () => {
   await wait(1500);
 };
 
-// Every graph with a line, over weights that go up and down.
-log('uneven');
+// The workout's timer sheet, and the wheels that open on a field, on the user's own width and on a narrow phone with large text.
+const SIZES = [
+  { name: 'usual', density: '480', text: '1.0' }, // 1080 px across: 360 dp
+  { name: 'narrow', density: '540', text: '1.3' }, // 320 dp
+];
+const cut = [];
+const back = async () => {
+  sh('input', 'keyevent', '4');
+  await wait(1500);
+};
 // As tall as the user's phone, not the emulator's.
 sh('wm', 'size', '1080x2340');
 await use(async () => {
   await orchid();
-  const page = async (name, path, ready, at) => {
-    go(path);
-    await find(ready, { ms: 60_000 });
-    await wait(3000);
-    if (at) await scrollTo(at, 0.3);
-    await wait(1500);
-    picture(name);
-  };
-  await page('body-fat', '/body', /^3 months$/, /^Lean mass/);
-  await page('exercises', '/library/exercises', /Bench/);
-  go('/exercise/cat-bench');
-  tap(await find(/^Your stats$/, { ms: 60_000 }));
-  await find(/best of/, { ms: 60_000 });
+  go('/workout/start');
+  tap(await find(/^Empty workout$/));
+  await find(/^End$/i, { ms: 60_000 });
   await wait(2500);
-  picture('exercise-stats');
+  for (const { name, density, text } of SIZES) {
+    sh('wm', 'density', density);
+    sh('settings', 'put', 'system', 'font_scale', text);
+    await wait(4000);
+    go('/workout/active');
+    await wait(2500);
+    tap(await find(/^Start a timer$/));
+    for (const mode of ['Countdown', 'Stopwatch', 'My timers']) {
+      tap(await find(new RegExp(`^${mode}$`)));
+      await wait(1500);
+      picture(`${name}-${mode.toLowerCase().replace(' ', '-')}`);
+      cut.push(...pastEdges(/^Timer$/).map((w) => `${name}, ${mode}: ${w}`));
+    }
+    tap(await find(/^Countdown$/));
+    await wait(800);
+    tap(await find(/^3:00$/));
+    await wait(1500);
+    picture(`${name}-3-minutes`);
+    tap(await find(/^Start$/));
+    await wait(2500);
+    tap(await find(/^Open timer/));
+    await wait(1800);
+    picture(`${name}-running`);
+    cut.push(...pastEdges(/^Countdown$/).map((w) => `${name}, running: ${w}`));
+    tap(await find(/^Stop timer$/));
+    await wait(1500);
+    // The same wheels on a form's field.
+    go('/workout/timer-edit');
+    tap(await find(/^Goal: /));
+    await wait(1500);
+    picture(`${name}-field`);
+    await back();
+    go('/profile/meal-slots');
+    tap(await find(/^Usual time: /));
+    await wait(1500);
+    picture(`${name}-clock`);
+    await back();
+  }
 });
+console.log(cut.length ? `PAST THE EDGES:\n${cut.join('\n')}` : 'nothing past the edges');
