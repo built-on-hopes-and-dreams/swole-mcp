@@ -47,7 +47,8 @@ export const swoleGptRoutes =
       if (e instanceof CommandError) return reply.code(STATUS_OF_ERROR[e.code]).send(bodyOf(e));
       if (e instanceof SourceError) {
         req.log.warn({ err: e }, 'swolegpt');
-        return reply.code(503).send({ error: 'unavailable', code: 'swolegpt', message: e.message } satisfies ApiError);
+        // Not Swole's own fault: SwoleGPT didn't give what this needs, and the message says what to do.
+        return reply.code(424).send({ error: 'unavailable', code: 'swolegpt', message: e.message } satisfies ApiError);
       }
       throw e;
     });

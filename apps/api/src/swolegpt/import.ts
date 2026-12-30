@@ -43,6 +43,7 @@ import { convert, type Converted } from './convert.js';
 import type { OldAccount } from './input.js';
 import { SourceError, type Source } from './source.js';
 import { Words, ruleWords } from './words.js';
+import { timeZones } from './zones.js';
 
 /** How long a sign-in may take, and how many problems or changes go in one answer. */
 const SIGN_IN_MS = 30 * 60_000;
@@ -58,6 +59,7 @@ const underWayFor = async (sql: Sql, owner: string) =>
     select exists (select 1 from pg_locks l, (select ${lockOf(sql, owner)} as k) k where l.locktype = 'advisory' and l.objsubid = 1 and l.granted
       and l.database = (select oid from pg_database where datname = current_database())
       and l.classid::bigint = ((k.k >> 32) & 4294967295) and l.objid::bigint = (k.k & 4294967295)) as busy`)[0]!.busy;
+const CUT_SHORT = 'It stopped before it was done, and nothing was changed. Try again.';
 const BUSY = () => new CommandError('in_progress', 'Your SwoleGPT records are being saved. Wait until that is done.');
 
 interface Row {
@@ -302,20 +304,23 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
    */
   const underWay = async <P>(owner: string, command: string, importOf: (sql: Sql) => Promise<{ id: string }>, prepare: (tx: PgTx, sql: Sql) => Promise<P>, finish: (tx: PgTx, sql: Sql, p: P) => Promise<void>) => {
     await free(owner);
+    // Said beforehand and taken back at the end, so a server that stops on the way leaves its word too.
+    const note = (failure: string | null, id: string) => noting(owner, (sql) => sql`update app.swolegpt_imports set failure = ${failure} where owner_id = ${owner} and id = ${id}`);
+    const importId = (await noting(owner, importOf)).id;
+    await note(CUT_SHORT, importId);
     const change = randomUUID();
     const at = iso();
     let began!: () => void;
     const accepted = new Promise<void>((r) => (began = r));
     let failed: string | null = null;
-    let importId = '';
     const work = writeUnit(db(), importer(owner), change, async (sql) => {
       await sql`select pg_advisory_xact_lock(${lockOf(sql, owner)})`;
-      importId = (await importOf(sql)).id;
+      await importOf(sql);
       await sql`insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, read_class, issued_at)
         values (${owner}, ${change}, 'committed', 'system', 'swolegpt', 'SwoleGPT', ${command}, ${sql.json({ importId } as never)}, 'health', ${at})`;
       const tx = txOf(sql, importer(owner), change, at);
       const p = await prepare(tx, sql);
-      failed = 'Something went wrong, and nothing was changed. Try again.';
+      failed = CUT_SHORT;
       began();
       await finish(tx, sql, p);
       await flush(sql, tx);
@@ -327,22 +332,23 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
     const done = work.then(
       () => {},
       async (e: unknown) => {
-        if (!failed) return;
+        await note(failed, importId).catch(o.report);
+        // Refused before it began: the caller hears why.
+        if (!failed) throw e;
         o.report(e);
-        await noting(owner, (sql) => sql`update app.swolegpt_imports set failure = ${failed} where owner_id = ${owner} and id = ${importId}`).catch(o.report);
       },
     );
-    // Refused before it began: the caller hears why.
-    await Promise.race([accepted, work]);
+    await Promise.race([accepted, done]);
     return { done };
   };
 
   return {
     async view(owner) {
+      // Asked before the read below begins: what was saved shows there by the time its lock is free.
+      if (await reading(owner, (_tx, sql) => underWayFor(sql, owner))) return { state: 'saving' };
       return reading(owner, async (tx, sql): Promise<SwoleGptView> => {
         const row = await current(sql, owner);
-        if (await underWayFor(sql, owner)) return { state: 'saving' };
-        if (row?.state === 'saved') return { state: 'saved', savedAt: row.saved_at!.toISOString(), adds: row.adds! };
+        if (row?.state === 'saved') return { state: 'saved', savedAt: row.saved_at!.toISOString(), adds: row.adds!, timeZone: row.time_zone, zones: timeZones(), failure: row.failure };
         if (row?.state === 'review') {
           const l = await look(tx, await underReview(sql, owner));
           if (l.kind === 'meals') return l.view;
@@ -350,7 +356,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
           return { state: 'review', review: l.review, failure: row.failure };
         }
         const [link] = await sql<{ time_zone: string }[]>`select time_zone from app.swolegpt_links where owner_id = ${owner}`;
-        return { state: 'start', needs: await needs(tx), timeZone: link?.time_zone ?? null };
+        return { state: 'start', needs: await needs(tx), timeZone: link?.time_zone ?? null, zones: timeZones() };
       });
     },
 
@@ -476,7 +482,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
           return row;
         },
         async (tx, sql, row) => {
-          await sql`update app.swolegpt_imports set state = 'undone', undone_at = ${tx.now} where owner_id = ${owner} and id = ${row.id}`;
+          await sql`update app.swolegpt_imports set state = 'undone', undone_at = ${tx.now}, failure = null where owner_id = ${owner} and id = ${row.id}`;
         },
       );
     },

@@ -82,14 +82,15 @@ export type SwoleGptReview = z.infer<typeof reviewSchema>;
 /** GET /v1/swolegpt: where the person's import is. */
 export const swoleGptViewSchema = z.discriminatedUnion('state', [
   /** Nothing open. `needs`: what has to be done in Swole first. */
-  z.object({ state: z.literal('start'), needs: z.enum(['setup', 'consent']).nullable(), timeZone: z.string().nullable() }),
+  z.object({ state: z.literal('start'), needs: z.enum(['setup', 'consent']).nullable(), timeZone: z.string().nullable(), zones: z.array(z.string()) }),
   /** Meals of theirs that Swole no longer has: they pick where the food goes, then the review. */
   z.object({ state: z.literal('meals'), missing: z.array(z.enum(SWOLEGPT_MEALS)), slots: z.array(z.object({ id: z.string(), name: z.string() })) }),
   z.object({ state: z.literal('review'), review: reviewSchema, failure: z.string().nullable() }),
   /** A record no SwoleGPT could have saved: nothing can be imported until it is put right there. */
   z.object({ state: z.literal('refused'), problems: z.array(z.object({ path: z.string(), message: z.string() })), more: z.number() }),
   z.object({ state: z.literal('saving') }),
-  z.object({ state: z.literal('saved'), adds: amounts, savedAt: z.string() }),
+  /** `failure`: an undo that didn't go through. The zone and the zones are for bringing over what came since. */
+  z.object({ state: z.literal('saved'), adds: amounts, savedAt: z.string(), failure: z.string().nullable(), timeZone: z.string(), zones: z.array(z.string()) }),
 ]);
 export type SwoleGptView = z.infer<typeof swoleGptViewSchema>;
 

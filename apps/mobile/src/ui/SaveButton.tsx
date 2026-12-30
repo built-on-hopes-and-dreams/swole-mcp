@@ -47,7 +47,7 @@ export function useSave(problem: string | null, run: () => Promise<unknown>): Sa
 }
 
 /** The button of `useSave`, with why it can't save right above it, wherever the page is scrolled to. */
-export function SaveButton({ save, label = 'Save', disabled }: { save: Save; label?: string; disabled?: boolean }) {
+export function SaveButton({ save, label = 'Save', disabled, busy }: { save: Save; label?: string; disabled?: boolean; /** It takes a while: a spinner stands on it. */ busy?: boolean }) {
   const t = useTheme();
   return (
     <View style={{ gap: t.space.sm }}>
@@ -58,7 +58,7 @@ export function SaveButton({ save, label = 'Save', disabled }: { save: Save; lab
           </Body>
         </View>
       ) : null}
-      <PrimaryButton label={label} glyph="check" disabled={disabled} onPress={save.press} />
+      <PrimaryButton label={label} glyph="check" disabled={disabled} busy={busy} onPress={save.press} />
     </View>
   );
 }

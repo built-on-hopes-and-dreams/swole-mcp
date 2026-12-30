@@ -40,6 +40,12 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     return { status: res.statusCode, body: res.json() as Record<string, unknown> & { message?: string } };
   };
   const view = async (user: string): Promise<SwoleGptView> => swoleGptViewSchema.parse((await call(user, 'GET', '')).body);
+  const begun = async (user: string) => {
+    const v = await view(user);
+    assert.ok(v.state === 'start');
+    assert.ok(v.zones.includes('Asia/Kolkata') && !v.zones.includes('Asia/Calcutta') && v.zones.includes('Europe/Kyiv'));
+    return { needs: v.needs, timeZone: v.timeZone };
+  };
   const over = async (user: string) => {
     for (;;) {
       const v = await view(user);
@@ -101,10 +107,10 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
   });
 
   test('Swole’s setup and the health notice come first', async () => {
-    assert.deepEqual(await view(NEW), { state: 'start', needs: 'setup', timeZone: null });
+    assert.deepEqual(await begun(NEW), { needs: 'setup', timeZone: null });
     assert.equal((await call(NEW, 'POST', '/start', { timeZone: 'Asia/Kolkata' })).status, 409);
     kit.pg.sql(`set swole.purging = 'on'; update app.profiles set username = 'p' || right(replace(owner_id::text, '-', ''), 6), display_name = 'P', birth_date = '1995-01-01', sex = 'male', onboarded_at = now() where owner_id = '${NEW}'; reset swole.purging;`);
-    assert.deepEqual(await view(NEW), { state: 'start', needs: 'consent', timeZone: null });
+    assert.deepEqual(await begun(NEW), { needs: 'consent', timeZone: null });
     assert.equal((await call(NEW, 'POST', '/start', { timeZone: 'Asia/Kolkata' })).status, 403);
   });
 
@@ -112,14 +118,14 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     const mine = await begin(ME);
     assert.equal((await call(OTHER, 'POST', '/finish', mine)).status, 409);
     assert.equal((await call(ME, 'POST', '/finish', { ...mine, state: 'made-up' })).status, 409);
-    assert.equal((await call(ME, 'POST', '/finish', { ...mine, code: 'made-up' })).status, 503);
+    assert.equal((await call(ME, 'POST', '/finish', { ...mine, code: 'made-up' })).status, 424);
     assert.equal((await call(ME, 'POST', '/finish', mine)).status, 200);
     assert.equal((await call(ME, 'POST', '/finish', mine)).status, 409);
     assert.deepEqual([...new Set(asked)], ['/api/auth/oauth2/token', '/v1/export']);
     assert.equal(kit.pg.sql(`select count(*) from app.swolegpt_imports where oauth_state is not null or code_verifier is not null;`), '0');
     // Given up, it is gone.
     assert.equal((await call(ME, 'DELETE', '')).status, 200);
-    assert.deepEqual(await view(ME), { state: 'start', needs: null, timeZone: 'Asia/Kolkata' });
+    assert.deepEqual(await begun(ME), { needs: null, timeZone: 'Asia/Kolkata' });
     assert.equal(rows('swolegpt_imports'), 0);
   });
 
@@ -131,6 +137,29 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
   });
 
   let first: string;
+  test('a save or an undo that fails on the way changes nothing, and says so', async () => {
+    const review = await lookAt(ME);
+    const before = everything();
+    kit.pg.sql(`create function app.no_more() returns trigger language plpgsql as $$ begin raise exception 'no more'; end $$; create trigger no_more before insert or delete on app.food_entries for each statement execute function app.no_more();`);
+    assert.equal((await call(ME, 'POST', '/save', settled(review))).status, 202);
+    const stopped = await over(ME);
+    assert.ok(stopped.state === 'review' && /nothing was changed/.test(stopped.failure!));
+    assert.equal(everything(), before);
+    kit.pg.sql(`alter table app.food_entries disable trigger no_more;`);
+    assert.equal((await call(ME, 'POST', '/save', settled(stopped.review))).status, 202);
+    const saved = await over(ME);
+    assert.ok(saved.state === 'saved' && saved.failure === null);
+    const whole = everything();
+    kit.pg.sql(`alter table app.food_entries enable trigger no_more;`);
+    assert.equal((await call(ME, 'POST', '/undo')).status, 202);
+    const kept = await over(ME);
+    assert.ok(kept.state === 'saved' && /nothing was changed/.test(kept.failure!));
+    assert.equal(everything(), whole);
+    kit.pg.sql(`drop trigger no_more on app.food_entries; drop function app.no_more();`);
+    assert.equal((await call(ME, 'POST', '/undo')).status, 202);
+    assert.equal((await over(ME)).state, 'start');
+  });
+
   test('what is looked at is what is saved, whole', async () => {
     const review = await lookAt(ME);
     assert.deepEqual(review.adds, { workouts: 48, templates: 3, routines: 1, exercises: 1, foods: 2, entries: 420, weights: 12 });

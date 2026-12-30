@@ -44,6 +44,6 @@ export function ChipSelect<V extends string>({ value, onChange, ...field }: Fiel
 }
 
 /** Pick exactly one from a short list, as wrapped chips under a label (sides, body weight). */
-export function ChipChoice<V extends string>({ value, onChange, ...field }: Omit<FieldProps<V>, 'error'> & { value: V; onChange: (value: V) => void }) {
+export function ChipChoice<V extends string>({ value, onChange, ...field }: Omit<FieldProps<V>, 'error'> & { /** Null: nothing chosen yet. */ value: V | null; onChange: (value: V) => void }) {
   return <ChipField {...field} role="radio" isOn={(v) => v === value} onPress={onChange} />;
 }
