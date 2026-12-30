@@ -327,6 +327,9 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
     // Said beforehand and taken back at the end, so a server that stops on the way leaves its word too.
     const note = (failure: string | null, id: string) => noting(owner, (sql) => sql`update app.swolegpt_imports set failure = ${failure} where owner_id = ${owner} and id = ${id}`);
     const importId = (await noting(owner, importOf)).id;
+    const stillThat = (now: { id: string }) => {
+      if (now.id !== importId) throw new CommandError('conflict', 'That was done already.');
+    };
     const change = randomUUID();
     const at = iso();
     let began!: () => void;
@@ -334,7 +337,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
     let failed: string | null = null;
     const write = () => writeUnit(db(), importer(owner), change, async (sql) => {
       await sql`select pg_advisory_xact_lock(${lockOf(sql, owner)})`;
-      await importOf(sql);
+      stillThat(await importOf(sql));
       await sql`insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, read_class, issued_at)
         values (${owner}, ${change}, 'committed', 'system', 'swolegpt', 'SwoleGPT', ${command}, ${sql.json({ importId } as never)}, 'health', ${at})`;
       const tx = txOf(sql, importer(owner), change, at);
@@ -349,6 +352,8 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
       }
     });
     const work = inTurn(async () => {
+      // Asked twice, the second waits for the first and would find the import before it: that one wasn't meant.
+      stillThat(await noting(owner, importOf));
       await note(CUT_SHORT, importId);
       await write();
     });

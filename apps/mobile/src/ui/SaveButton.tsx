@@ -9,6 +9,8 @@ import { whyNotSaved } from './notice/notSaved';
 export interface Save {
   /** Save was pressed: fields may show what is wrong with them. */
   tried: boolean;
+  /** How often it was pressed. */
+  presses: number;
   /** What keeps it from saving, for beside the button. */
   why: string | null;
   press: () => void;
@@ -21,14 +23,15 @@ export interface Save {
  * A `run` that has said by itself why it stopped (features/diet/actions `guarded`) just returns.
  */
 export function useSave(problem: string | null, run: () => Promise<unknown>): Save {
-  const [tried, setTried] = useState(false);
+  const [presses, setPresses] = useState(0);
+  const tried = presses > 0;
   const [failed, setFailed] = useState<string | null>(null);
   const busy = useRef(false);
   const latest = useRef({ problem, run });
   latest.current = { problem, run };
   const press = useCallback(() => {
     if (busy.current) return;
-    setTried(true);
+    setPresses((n) => n + 1);
     setFailed(null);
     if (latest.current.problem) return showProblems();
     busy.current = true;
@@ -43,7 +46,7 @@ export function useSave(problem: string | null, run: () => Promise<unknown>): Sa
       }
     })();
   }, []);
-  return { tried, why: tried ? (problem ?? failed) : null, press };
+  return { tried, presses, why: tried ? (problem ?? failed) : null, press };
 }
 
 /** The button of `useSave`, with why it can't save right above it, wherever the page is scrolled to. */

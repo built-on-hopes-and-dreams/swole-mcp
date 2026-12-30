@@ -118,6 +118,9 @@ test('review: everything is shown, nothing is chosen for them, and what they cho
   assert.doesNotMatch(all, /Your own foods/);
   // Asked to save, it opens the first choice that is open, then the next one.
   await press(r, 'Bring it over');
+  // Closed and asked once more, it opens again.
+  await press(r, 'Workouts in both apps, 1 to choose');
+  await press(r, 'Bring it over');
   for (const [why, choose] of [['Choose for each workout in both apps', 0], ['Choose for each day with food in both apps', 1]] as const) {
     assert.ok(text(r).includes(why));
     const chips = r.root.findAll((n) => n.props.label === 'Only Swole’s' && typeof n.props.onPress === 'function' && 'active' in n.props);
@@ -150,6 +153,13 @@ test('an account with nothing new offers no save', async (t) => {
   assert.equal(find(r, 'Bring it over'), undefined);
   await press(r, 'Done');
   assert.deepEqual(s.sent.map((x) => x.what), ['DELETE /v1/swolegpt']);
+});
+
+test('an account of which nothing can come over says what stays behind', async (t) => {
+  const { r } = await page(t, { state: 'review', review: { ...review, adds: NONE, overlaps: [], foodDays: [], offers: [], changed: [] }, failure: null });
+  assert.match(text(r), /Nothing more can come over/);
+  await press(r, 'What stays behind, 7');
+  assert.match(text(r), /Chats/);
 });
 
 test('meals that are gone are picked by them', async (t) => {

@@ -220,8 +220,13 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     await call(ME, 'DELETE', '');
   });
 
-  test('undo takes back the newest whole, and refuses once something in it was changed', async () => {
-    assert.equal((await call(ME, 'POST', '/undo')).status, 202);
+  test('undo takes back the newest whole, once however often it is asked, and refuses once something in it was changed', async () => {
+    // Behind others in the queue the first isn't seen to be under way, so the second waits its turn too.
+    const looks = Array.from({ length: 80 }, () => call(NEW, 'GET', '/changes?rule=draft'));
+    const both = await Promise.all([call(ME, 'POST', '/undo'), call(ME, 'POST', '/undo')]);
+    await Promise.all(looks);
+    assert.deepEqual(both.map((b) => b.status).sort(), [202, 409]);
+    assert.match(both.find((b) => b.status === 409)!.body.message!, /done already|being saved/);
     const v = await over(ME);
     assert.equal(v.state, 'saved');
     assert.equal(rows('workouts'), 47);
