@@ -58,14 +58,15 @@ export function copies(files, longest = LONGEST) {
 }
 
 /** The app's own source: no tests, nothing generated. */
-export function appFiles(root) {
+export function appFiles() {
+  const root = fileURLToPath(new URL('../../apps/mobile/src', import.meta.url));
   return readdirSync(root, { recursive: true, encoding: 'utf8' })
     .filter((f) => /\.tsx?$/.test(f) && !/\.test\.|\.gen\./.test(f))
     .map((f) => ({ name: f.replaceAll('\\', '/'), text: readFileSync(join(root, f), 'utf8') }));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const found = copies(appFiles('apps/mobile/src'), Number(process.argv[2] ?? LONGEST));
+  const found = copies(appFiles(), Number(process.argv[2] ?? LONGEST));
   for (const c of found) console.error(`${c.length} tokens: ${c.at.join(' and ')}`);
   if (found.length) {
     console.error(`\n${found.length} ${found.length === 1 ? 'stretch' : 'stretches'} of code in two places. Write it once in a part both use (ADR 0095).`);

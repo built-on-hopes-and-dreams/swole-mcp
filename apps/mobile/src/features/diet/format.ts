@@ -129,6 +129,9 @@ export function guardReasons(
 
 export const pinnedText = (pinned: readonly string[]) => `Pinned: ${orderNutrients(pinned).map((n) => n.label).join(', ')}`;
 
+/** What leads a day's targets, where there is room for two. */
+export const targetsBrief = (d: { energyJ: number; proteinG: number }, units: DietUnits, hide: boolean) => [hide ? null : energyText(d.energyJ, units.energy, false), `Protein ${grams(d.proteinG)}`].filter(Boolean).join(' · ');
+
 /** A day's targets in one line. */
 export const targetsText = (d: { energyJ: number; proteinG: number; carbohydrateG: number; fatG: number; fibreG: number; waterM3?: number | null }, units: DietUnits, hide: boolean) =>
   [hide ? null : energyText(d.energyJ, units.energy, false), `protein ${grams(d.proteinG)}`, `carbohydrate ${grams(d.carbohydrateG)}`, `fat ${grams(d.fatG)}`, `fibre ${grams(d.fibreG)}`, d.waterM3 ? `water ${waterText(d.waterM3, units)}` : null].filter(Boolean).join(' · ');

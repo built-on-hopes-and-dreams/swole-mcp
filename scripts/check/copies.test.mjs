@@ -34,5 +34,5 @@ test('screens that use the same parts are no copies', () => {
 });
 
 test('the app writes everything once', () => {
-  assert.deepEqual(copies(appFiles('apps/mobile/src')).map((c) => c.at.join(' and ')), []);
+  assert.deepEqual(copies(appFiles()).map((c) => c.at.join(' and ')), []);
 });
