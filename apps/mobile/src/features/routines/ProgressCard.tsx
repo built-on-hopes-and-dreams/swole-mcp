@@ -33,7 +33,7 @@ export function ProgressCard({ routine, overview, today }: { routine: Routine; o
           <Label>{title}</Label>
           <RollingFigure text={count} size={t.type.hero * Math.min(fontScale, FIXED_TEXT_MAX)} />
         </View>
-        <Rail parts={p.span === 'week' ? p.marks.map((m, i) => ({ key: String(i), fill: m === 'done' ? 1 : 0, live: i === live })) : [{ key: 'all', fill: p.of ? p.done / p.of : 0 }]} />
+        <Rail parts={p.span === 'week' ? p.marks.map((m, i) => ({ key: String(i), fill: m === 'done' ? 1 : 0, live: i === live })) : [{ key: 'all', fill: p.done / p.of, live: p.done < p.of }]} />
       </View>
       <View style={{ flexDirection: 'row', gap: t.space.sm }}>
         <Label style={{ flex: 1 }}>{began}</Label>
