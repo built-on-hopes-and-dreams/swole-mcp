@@ -30,7 +30,7 @@ export function DayGrid({
 }) {
   const t = useTheme();
   const [month, setMonth] = useState<MonthKey>(monthOf(day));
-  const grid = monthGrid(month);
+  const grid = monthGrid(month, true);
   const marked = (useMarked ?? noMarks)(grid[0]!.day, grid[grid.length - 1]!.day);
   return (
     <View style={{ gap: t.space.md }}>
@@ -40,6 +40,7 @@ export function DayGrid({
         next={{ label: 'Month after', disabled: !!max && month >= monthOf(max), onPress: () => setMonth(addMonths(month, 1)) }}
       />
       <MonthDays
+        six
         month={month}
         today={today}
         selected={day}

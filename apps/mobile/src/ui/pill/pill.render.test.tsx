@@ -72,6 +72,19 @@ test('taps that come faster than the pages change end on the tab tapped last', a
   assert.deepEqual([tops, asked.length], [1, 3]);
 });
 
+test('taps that cancel out leave no button dead', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const { buttons, asked, open } = await pill(t, 4);
+  const press = (i: number) => act(async () => (buttons()[i]!.props.onPress as () => void)());
+  await press(3);
+  await press(4);
+  t.mock.timers.setTime(1_002_000);
+  // Back, later: another tab, which nobody tapped.
+  await open(2);
+  await press(4);
+  assert.deepEqual(asked, ['progress-1', 'library-1', 'library-1']);
+});
+
 const soon = () => new Promise((r) => setTimeout(r));
 const pageAt = (y: number, end: number) => page('library', y, end);
 test('only the open tab’s page moves it, however long another one goes on scrolling', async () => {

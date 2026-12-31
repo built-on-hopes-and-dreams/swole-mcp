@@ -24,7 +24,7 @@ export interface DayLook {
  * stands on the accent, the day chosen on a soft field, and at most one mark above each number, in a place every day keeps free, so
  * the numbers of a week stand on one line.
  */
-export function MonthDays({ month, today, selected, onSelect, lookOf }: { month: MonthKey; today: DateKey; selected: DateKey | null; onSelect: (d: DateKey) => void; lookOf: (d: DateKey) => DayLook | undefined }) {
+export function MonthDays({ month, six, today, selected, onSelect, lookOf }: { month: MonthKey; /** Always as tall as the longest month (a picker). */ six?: boolean; today: DateKey; selected: DateKey | null; onSelect: (d: DateKey) => void; lookOf: (d: DateKey) => DayLook | undefined }) {
   const t = useTheme();
   const { width: screen, fontScale } = useWindowDimensions();
   // From the width the month is given; until it is laid out, from a card's on this phone.
@@ -41,7 +41,7 @@ export function MonthDays({ month, today, selected, onSelect, lookOf }: { month:
         </Columns>
       </View>
       <Columns of={7}>
-        {monthGrid(month).map(({ day, inMonth }) => (
+        {monthGrid(month, six).map(({ day, inMonth }) => (
           <DayCell key={day} day={day} inMonth={inMonth} today={day === today} selected={day === selected} look={lookOf(day) ?? PLAIN} place={place} onPress={() => onSelect(day)} />
         ))}
       </Columns>

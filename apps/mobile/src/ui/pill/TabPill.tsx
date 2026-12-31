@@ -56,6 +56,8 @@ const LONGEST_NAME = 5;
 const APART = 6;
 /** One size for all five names: grown with the phone's text, and never past the one at which the longest still stands clear of the next. */
 export const nameSize = (fontScale: number, cell: number) => Math.min(NAME * Math.min(fontScale, NAME_GROWS), cell ? (cell - APART) / LONGEST_NAME : Infinity);
+/** How long the pages may take to follow a tap, ms. Taps that cancel out change no page, so nothing else ends the wait. */
+const CATCHING_UP = 1000;
 /** The light behind the open tab's icon: a lying capsule, narrower where the buttons are. */
 const LIGHT_H = 30;
 export const lightWidth = (cell: number) => Math.min(LIGHT_H * 1.8, cell - APART);
@@ -69,11 +71,11 @@ export function Pill({ over, badges, state, emitter, open }: Bar & { over: BlurT
   const cell = width / state.routes.length;
   const { fontScale } = useWindowDimensions();
   const name = nameSize(fontScale, cell);
-  // The tab asked for last, until it is the open one: a tap that comes before the pages have caught up is not one on the open tab.
-  const heading = useRef<string | null>(null);
+  // The tab asked for a moment ago, until it is the open one: a tap that comes before the pages have caught up is not one on the open tab.
+  const heading = useRef<{ key: string; at: number } | null>(null);
   const here = state.routes[state.index]!.key;
   useLayoutEffect(() => {
-    if (heading.current === here) heading.current = null;
+    if (heading.current?.key === here) heading.current = null;
   }, [here]);
   // Far enough that its shadow is gone too.
   const gone = PILL_H + bottom + t.space.xl;
@@ -104,8 +106,9 @@ export function Pill({ over, badges, state, emitter, open }: Bar & { over: BlurT
                     const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                     if (event.defaultPrevented) return;
                     // On the open tab it is the way back to the top, and nothing else.
-                    if ((heading.current ?? here) === route.key) return toTop(tab.name);
-                    heading.current = route.key;
+                    const asked = heading.current && Date.now() - heading.current.at < CATCHING_UP ? heading.current.key : here;
+                    if (asked === route.key) return toTop(tab.name);
+                    heading.current = { key: route.key, at: Date.now() };
                     open(route.key);
                   }}
                 />

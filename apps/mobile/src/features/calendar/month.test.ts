@@ -13,6 +13,7 @@ test('months: step across years', () => {
 test('grid: whole weeks from the Monday on or before the 1st, none without a day of the month', () => {
   const g = monthGrid('2026-12'); // 1 Dec 2026 is a Tuesday
   assert.equal(g.length, 35);
+  assert.equal(monthGrid('2027-02', true).length, 42, 'a picker keeps its height');
   assert.equal(monthGrid('2027-02').length, 28, 'a February that starts on a Monday');
   assert.equal(monthGrid('2027-05').length, 42, 'a May that starts on a Saturday');
   assert.deepEqual(g[0], { day: '2026-11-30', inMonth: false });
