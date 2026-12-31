@@ -6,7 +6,7 @@
  *   node scripts/device/advance.mjs <folder for the pictures>
  */
 import { execFileSync } from 'node:child_process';
-import { H, W, carry, dp, find, go, like, open, picture, restarted, seen, sh, tap, use, wait } from './phone.mjs';
+import { H, W, carry, discardWorkout, dp, find, go, like, open, picture, restarted, seen, sh, tap, use, wait } from './phone.mjs';
 
 const PLAN = 'One set each';
 const at = (n) => `${Math.round(n.x)} ${Math.round(n.y)}`;
@@ -140,16 +140,7 @@ await use(async () => {
     if (!ok) faults.push('dragging an exercise one place down');
   }
 
-  // The rounds after this one start their own.
-  go('/workout/active');
-  for (let i = 0; i < 4 && !seen().some(like(/^Workout options$/)); i++) {
-    sh('input', 'swipe', ...[W * 0.04, H * 0.8, W * 0.04, H * 0.2, 250].map((v) => String(Math.round(v))));
-    await wait(1200);
-  }
-  tap(await find(/^Workout options$/));
-  tap(await find(/^Cancel workout$/));
-  tap(await find(/^Discard$/));
-  await wait(2000);
+  await discardWorkout();
 });
 if (faults.length) {
   console.log(`FAULTS:\n${faults.join('\n')}`);

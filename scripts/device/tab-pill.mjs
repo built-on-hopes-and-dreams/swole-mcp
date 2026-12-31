@@ -4,7 +4,7 @@
  * top; a running workout stays in view and goes down into the pill's place. With the phone's swipe bar and with its three buttons.
  *   node scripts/device/tab-pill.mjs <folder for the pictures>
  */
-import { carry, drag, find, go, H, like, open, picture, scrollTo, seen, sh, tap, use, W, wait, words } from './phone.mjs';
+import { carry, discardWorkout, drag, find, go, H, like, open, picture, scrollTo, seen, sh, tap, use, W, wait, words } from './phone.mjs';
 
 const NAMES = ['Network', 'Lifestyle', 'Dashboard', 'Progress', 'Library'];
 const named = (name) => (n) => new RegExp(`^${name}(, \\d+ new)?$`).test(n.says) && n.y0 > H * 0.7 && n.y1 <= H;
@@ -192,12 +192,7 @@ await use(async () => {
   const low = running();
   picture('workout-2-down');
   check(!!stood && !!low && low.y0 > stood.y0 + H * 0.04 && low.y1 < H, `a running workout goes down into the pill's place (${stood?.y0} to ${low?.y0} of ${H})`);
-  go('/workout/active');
-  await wait(1500);
-  tap(await scrollTo(/^Workout options$/));
-  tap(await find(/^Cancel workout$/));
-  tap(await find(/^Discard$/));
-  await wait(2000);
+  await discardWorkout();
 
   for (const name of ['Atlas', 'Ronin', 'Obsidian']) {
     go('/profile/themes');

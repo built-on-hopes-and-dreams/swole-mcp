@@ -4,7 +4,7 @@
  *   node scripts/device/prs.mjs <folder for the pictures>
  */
 import { execFileSync } from 'node:child_process';
-import { find, go, like, picture, scrollTo, seen, tap, use, wait, words } from './phone.mjs';
+import { discardWorkout, find, go, like, picture, scrollTo, seen, tap, use, wait, words } from './phone.mjs';
 
 const PLAN = 'Medals';
 execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', '--input-type=module', '-e', `
@@ -71,6 +71,7 @@ await use(async () => {
   await wait(1000);
   const counts = () => seen().filter(like(/: \d+ PRs?, best /)).reduce((n, x) => n + Number(/(\d+) PR/.exec(x.says)[1]), 0);
   console.log(`beside the names: ${counts()}`);
+  await discardWorkout();
 });
 if (faults.length) {
   console.log(`FAULTS:\n${faults.join('\n')}`);

@@ -352,3 +352,12 @@ export const network = (on) => {
   const left = stillOpen();
   if (left.length) throw new Error(`the phone is not offline: ${left.length} connections are still open`);
 };
+
+/** Ends the running workout with nothing kept: the rounds after this one start their own. */
+export async function discardWorkout() {
+  go('/workout/active');
+  tap(await scrollTo(/^Workout options$/));
+  tap(await find(/^Cancel workout$/));
+  tap(await find(/^Discard$/));
+  await wait(2000);
+}
