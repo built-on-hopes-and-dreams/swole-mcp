@@ -40,7 +40,7 @@ test('a session opens its workout at the first card of this exercise, and only a
     await act(async () => r.unmount());
   });
   const card = r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button')[0]!;
-  assert.equal(card.props.accessibilityLabel, 'Push, Wed, 30 Dec, Warm-up set 20 kg × 8 reps, Set 1 50 kg × 8 reps, Set 2 52.5 kg × 8 reps, Gold medal, Set 1 40 kg × 8 reps');
+  assert.equal(card.props.accessibilityLabel, 'Push, Wed, 30 Dec, 1 PR, best gold, Warm-up set 20 kg × 8 reps, Set 1 50 kg × 8 reps, Set 2 52.5 kg × 8 reps, Gold medal, Set 1 40 kg × 8 reps');
   await act(async () => card.props.onPress());
   assert.deepEqual(went, [{ pathname: '/workout/history/[id]', params: { id: 'w1', at: 'e2' } }]);
   // The card's own, with its count (one set, two records), and the set's.

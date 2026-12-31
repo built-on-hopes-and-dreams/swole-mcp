@@ -19,7 +19,7 @@ import { notices } from '../../../../ui/notice/notices';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 import { pageEdge } from '../../../../ui/page';
-import { whyFailed } from '../../../../ui/notice/notSaved';
+import { failed } from '../../../../ui/notice/notSaved';
 import { Said } from '../../../../lib/said';
 
 type Pose = (typeof PHOTO_POSES)[number];
@@ -109,7 +109,7 @@ function Camera() {
       const next = PHOTO_POSES.find((p) => !done.includes(p));
       if (next) setPose(next);
     } catch (e) {
-      notices.show({ key: 'photo:take', group: 'photos', title: "That photo didn't save", body: whyFailed(e) });
+      notices.show({ key: 'photo:take', group: 'photos', title: "That photo didn't save", body: failed('taking a photo', e) });
     } finally {
       setBusy(false);
     }

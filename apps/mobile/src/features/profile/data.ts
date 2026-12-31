@@ -225,6 +225,7 @@ export async function uploadAvatar(userId: string, localUri: string): Promise<st
     contentType: 'image/jpeg',
     cacheControl: '31536000', // immutable: a new picture always gets a new path
   });
-  if (error) throw new Error(error.message);
+  // Storage's own error for a call that never got through has no status.
+  if (error) throw Object.assign(new Error(error.message), { status: Number((error as { statusCode?: string }).statusCode) || 0 });
   return path;
 }

@@ -4,11 +4,10 @@ import { commandByName } from '@swole/shared';
 import { useRejected } from '../../data/hooks';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useUserScope } from '../../user/UserScope';
-import { refusalText } from './refusals';
 import { cardLook } from '../../ui/energy';
 import { Body, Label } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
-import { whyFailed } from '../../ui/notice/notSaved';
+import { failed, refusalWords } from '../../ui/notice/notSaved';
 
 /**
  * "Didn't save" (ADR 0047): each change the server refused, with what it said. Try again runs it
@@ -27,7 +26,7 @@ export function DidntSave({ style }: { style?: object }) {
     try {
       await engine.retry(changeId);
     } catch (e) {
-      setLocal((m) => new Map(m).set(changeId, whyFailed(e)));
+      setLocal((m) => new Map(m).set(changeId, failed('trying a change again', e)));
     } finally {
       setBusy((b) => {
         const n = new Set(b);
@@ -45,7 +44,7 @@ export function DidntSave({ style }: { style?: object }) {
           style={{ gap: t.space.xs, padding: t.space.md, ...cardLook(t) }}
         >
           <Body>{commandByName(r.command)?.title ?? r.command}</Body>
-          <Body tone="muted">{local.get(r.changeId) ?? refusalText(r.error)}</Body>
+          <Body tone="muted">{local.get(r.changeId) ?? refusalWords(r.error)}</Body>
           <View style={{ flexDirection: 'row', gap: t.space.lg }}>
             <TextButton label="Try again" disabled={busy.has(r.changeId)} onPress={() => void retry(r.changeId)} />
             <TextButton label="Discard" tone="muted" onPress={() => engine.discard(r.changeId)} />

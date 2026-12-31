@@ -25,7 +25,7 @@ import { PageNote } from '../../../../../ui/PageNote';
 import { SocialScreen } from '../../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Label } from '../../../../../ui/Text';
-import { whyFailed } from '../../../../../ui/notice/notSaved';
+import { failed, whyFailed } from '../../../../../ui/notice/notSaved';
 
 /** One post or workout (S2): cheers, comments, copy it as your template (S9), report it (S4). */
 export default function Post() {
@@ -91,7 +91,7 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
       setCopy({ busy: false, error: null });
       router.push({ pathname: '/workout/template/[id]', params: { id: tplId } });
     } catch (e) {
-      setCopy({ busy: false, error: whyFailed(e) });
+      setCopy({ busy: false, error: failed('copying a workout', e) });
     }
   };
 

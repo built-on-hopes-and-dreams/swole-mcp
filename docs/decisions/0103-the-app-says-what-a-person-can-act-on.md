@@ -6,7 +6,7 @@
 Over the calendar the user read "Swole's server is slow to answer", which squeezed the month to tiny print: "WHAT WILL USER DO WITH THIS INFO". Elsewhere a failed load ended in the raw error. The list of workouts had no icon where the calendar's had one, because a row could leave it out. One workout's day read "Thu, 31 Dec, 2026" in one place and "Thu, Dec 31" in another.
 
 ## Decision
-- **Sync is not on Home.** It retries by itself, everything is on the phone. Whether all is backed up, since when something waits, and a way to send it now are in Profile, Your data (`features/sync/Backup`). `PeriodHeader` takes nothing but its name and its arrows.
+- **Sync is not on Home.** It retries by itself, everything is on the phone. Whether all is backed up (photos and videos too), when that last was so, and a way to send it now are in Profile, Your data (`features/sync/Backup`). `PeriodHeader` takes nothing but its name and its arrows.
 - **An interruption has something to do in it:** a change that was refused (Try again, Discard), an app too old to go on (Update).
 - **One function says why something failed: `whyFailed` (ui/notice/notSaved).** The rule that refused it, or what to do now (connect, free up space, try again). What broke goes to the log. An error with words for the person is a `Said`. `ui/look.test.ts` fails on a screen that shows an error's own message.
 - **A row says what it is.** `NavRow` takes a `badge` (a thing of theirs), a `glyph` (a place or an action), a tone, or `plain`; none of them doesn't compile.

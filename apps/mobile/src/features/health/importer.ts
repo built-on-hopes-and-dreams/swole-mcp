@@ -102,6 +102,7 @@ async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind,
   for (const r of batch.records) {
     if (r.origin === store.ownOrigin) continue;
     const problem = importProblem(r, seenAt);
+    if (problem) console.log(`[health] ${kind} not imported: ${problem.replace(/[\d.]+/g, '#')}`);
     if (problem) rejected.push({ seenAt, kind, origin: r.origin, externalId: 'externalId' in r ? r.externalId : null, when: whenOf(r), reason: problem });
     else good.push(r);
   }

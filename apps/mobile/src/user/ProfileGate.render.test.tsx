@@ -175,6 +175,6 @@ test('a first load that can’t: offline says so at once; a server that stays si
     const gate = await firstLoad(t, Object.assign(new Error('Internal'), { status: 500 }));
     await gate.wait(SERVER_CALL_TIMEOUT_MS);
     assert.match(gate.text(), /Couldn't load your data yet\./);
-    assert.match(gate.text(), /500/);
+    assert.doesNotMatch(gate.text(), /Internal|[Ss]erver/);
   });
 });

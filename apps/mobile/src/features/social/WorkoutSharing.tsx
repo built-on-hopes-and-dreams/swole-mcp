@@ -18,7 +18,7 @@ import { usePostCatalog } from './FeedCard';
 import { sharedMediaOf } from '../media/hooks';
 import { ShareComposer, type ShareScope } from './ShareComposer';
 import { useSharesOf } from './shares';
-import { whyFailed } from '../../ui/notice/notSaved';
+import { failed } from '../../ui/notice/notSaved';
 
 /**
  * Opens the composer for a part of the user's own finished workout. Until the user's privacy
@@ -80,7 +80,7 @@ export function WorkoutSharing({ workout: w, onShare, waitFor }: { workout: Work
       actions.setSharing(w.id, patch);
       setError(null);
     } catch (e) {
-      setError(whyFailed(e));
+      setError(failed('who sees a workout', e));
     }
   };
 

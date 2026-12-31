@@ -7,8 +7,9 @@
  * the upload and removes whatever reached the bucket. RN-free: the phone passes its files, HTTP and
  * session (service.ts); tests pass fakes.
  */
-import { CommandError, bodyPhotoPath, type CommandInput, type CommandName } from '@swole/shared';
+import { CommandError, bodyPhotoPath, type CommandErrorBody, type CommandInput, type CommandName } from '@swole/shared';
 import { removeUploaded, tusUpload, type Http } from '../../lib/storage/tus';
+import { refusalWords, whyFailed } from '../../ui/notice/notSaved';
 
 export const PHOTO_BUCKET = 'body-photos';
 /** The queue lives in one phone-only draft (engine.drafts): kind and id. */
@@ -107,7 +108,7 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
       save(list().filter((i) => i.photoId !== item.photoId));
       await removePhoto(item.photoId, url, headers);
       await d.files.remove(item.photoId);
-      d.refused(item, e.message);
+      d.refused(item, whyFailed(e));
       return true;
     }
     save(list().filter((i) => i.photoId !== item.photoId));
@@ -172,7 +173,7 @@ export interface Refusal {
   changeId: string;
   command: string;
   input: unknown;
-  error: { error: string; message: string };
+  error: CommandErrorBody;
 }
 
 /** The photos whose `record_body_photo` the server refused and the phone still lists: their sealed copies are kept (the sweep must not take them). */
@@ -213,7 +214,7 @@ export async function settleRefusedRecords(d: RefusalDeps, queue: Pick<PhotoQueu
       continue;
     }
     d.discard(r.changeId);
-    d.refused(input, r.error.message);
+    d.refused(input, refusalWords(r.error));
   }
   for (const id of d.drafts.get<string[]>(WATCHED_DRAFT.kind, WATCHED_DRAFT.id) ?? [])
     if (!watching.has(id) && !d.recorded(id) && !(await queue.forget(id))) watching.add(id);

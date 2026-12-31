@@ -26,7 +26,7 @@ import { PostMedia } from '../media/MediaStrip';
 import type { MediaItem } from '../media/hooks';
 import { COVER_IN_FEED, PostCover, type PostCatalog } from './FeedCard';
 import type { ShareStore } from './shares';
-import { whyFailed } from '../../ui/notice/notSaved';
+import { failed } from '../../ui/notice/notSaved';
 import { dayDate } from '../../lib/dates';
 
 export interface ShareScope {
@@ -105,7 +105,7 @@ export function ShareComposer({
       await shares.create({ ...scope, workoutId: w.id, caption: caption.trim(), audience, includeNote: scope.kind === 'workout' && includeNote, hideWeights });
       close();
     } catch (e) {
-      setError(whyFailed(e));
+      setError(failed('sharing', e));
     }
   };
 

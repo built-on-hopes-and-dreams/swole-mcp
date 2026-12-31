@@ -202,15 +202,15 @@ function refusals(list: Refusal[], recorded = new Set<string>()) {
   const queue = { forget: async (id: string) => (signedIn ? (forgot.push(id), true) : false) };
   return { deps, queue, discarded, told, forgot, drafts, signOut: () => void (signedIn = false), signIn: () => void (signedIn = true) };
 }
-const rec = (changeId: string, photoId: string, code: string): Refusal => ({
+const rec = (changeId: string, photoId: string, code: Refusal['error']['error']): Refusal => ({
   changeId,
   command: 'record_body_photo',
   input: { photoId, at: '2026-12-20T08:30:00.000+05:30', pose: 'front', width: 1, height: 1, keyId: 'k1' },
-  error: { error: code, message: `refused: ${code}` },
+  error: { error: code, message: `refused: ${code}`, detail: {} },
 });
 
 test('a record_body_photo the server refused for good after the phone ran it: object and copy go, the user is told, it leaves the list', async () => {
-  const r = refusals([rec('c1', 'p1', 'forbidden'), { changeId: 'c2', command: 'log_weight', input: {}, error: { error: 'invalid', message: 'x' } }]);
+  const r = refusals([rec('c1', 'p1', 'forbidden'), { changeId: 'c2', command: 'log_weight', input: {}, error: { error: 'invalid', message: 'x', detail: {} } }]);
   r.signOut();
   await settleRefusedRecords(r.deps, r.queue);
   assert.deepEqual(r.discarded, [], 'signed out: kept for later, copy included');

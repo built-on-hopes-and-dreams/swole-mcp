@@ -10,7 +10,7 @@ import { Screen } from '../../../ui/Screen';
 import { StepHeader } from '../../../ui/StepHeader';
 import { Body } from '../../../ui/Text';
 import { TextButton } from '../../../ui/TextButton';
-import { whyFailed } from '../../../ui/notice/notSaved';
+import { failed } from '../../../ui/notice/notSaved';
 
 /**
  * Step 3. Finishing waits for the server (useFinishOnboarding), then the profile gate (not this
@@ -32,7 +32,7 @@ export default function BodyStep() {
     try {
       await finishing.mutateAsync({ ...body.values, ...you.values });
     } catch (e) {
-      setError(whyFailed(e));
+      setError(failed('finishing onboarding', e));
     }
   };
 

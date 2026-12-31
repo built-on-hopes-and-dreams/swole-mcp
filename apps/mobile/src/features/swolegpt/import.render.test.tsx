@@ -142,7 +142,7 @@ test('review: everything is shown, nothing is chosen for them, and what they cho
 
 test('a refused save says why', async (t) => {
   const { r, s } = await page(t, { state: 'review', review: { ...review, overlaps: [], foodDays: [], countsAll: true }, failure: null });
-  s.refuse = new ApiError(409, 'Something in Swole changed since you looked. Look once more, then save.', 'stale');
+  s.refuse = new ApiError(409, 'Something in Swole changed since you looked. Look once more, then save.', 'conflict');
   await press(r, 'Bring it over');
   assert.match(text(r), /Look once more, then save/);
 });

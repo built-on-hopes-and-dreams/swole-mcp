@@ -44,7 +44,7 @@ import { Glyph } from '../../theme/ThemeProvider';
 import { Body, Label } from '../../ui/Text';
 import { uploadAvatar, useProfile, useSavedUsername, useUpdateProfile, useUsernameStatus, type ProfileUpdate, type UsernameStatus } from './data';
 import { usePageWidth } from '../../ui/page';
-import { whyFailed } from '../../ui/notice/notSaved';
+import { failed } from '../../ui/notice/notSaved';
 
 const firstError = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
   r.success ? null : (r.error?.issues[0]?.message ?? 'Invalid');
@@ -156,7 +156,7 @@ export function AvatarEditor() {
       await update.mutateAsync({ patch: { avatarPath: path } });
     } catch (e) {
       setPreview(null);
-      setError(whyFailed(e));
+      setError(failed('the profile picture', e));
     } finally {
       setBusy(false);
     }

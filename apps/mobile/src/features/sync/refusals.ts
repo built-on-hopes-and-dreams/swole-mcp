@@ -3,20 +3,15 @@
  * (engine.onRefused), as its rows go back to the server's, and this says so at the top of whatever
  * screen is open; "Didn't save" on Today keeps it, with Try again. RN-free.
  */
-import { commandByName, type CommandErrorBody } from '@swole/shared';
+import { commandByName } from '@swole/shared';
 import type { Engine, RejectedChange } from '../../data/engine';
 import type { createNotices } from '../../ui/notice/notices';
+import { refusalWords } from '../../ui/notice/notSaved';
 
 type Notices = Pick<ReturnType<typeof createNotices>, 'show'>;
 
 /** Refusals whose own service tells the user (features/photos: it also removes the photo's files). */
 const TOLD_ELSEWHERE = new Set(['record_body_photo']);
-
-/** Why a save was refused, in the user's words. `internal` is written for agents. */
-export function refusalText(e: Pick<CommandErrorBody, 'error' | 'message'>): string {
-  if (e.error === 'internal') return 'Try again in a moment.';
-  return e.message;
-}
 
 /** Posts a notice for every refusal the user hasn't been told; a tap opens the list. Returns stop. */
 export function postRefusals(engine: Pick<Engine, 'onRefused'>, notices: Notices, announce: (text: string) => void, open: () => void): () => void {
@@ -25,7 +20,7 @@ export function postRefusals(engine: Pick<Engine, 'onRefused'>, notices: Notices
     const first = refused[0];
     if (!first) return;
     const title = refused.length === 1 ? "A change didn't save" : `${refused.length} changes didn't save`;
-    const body = `${commandByName(first.command)?.title ?? first.command}: ${refusalText(first.error)} Tap to see it.`;
+    const body = `${commandByName(first.command)?.title ?? first.command}: ${refusalWords(first.error)} Tap to see it.`;
     notices.show({ key: `refused:${first.changeId}`, title, body, ttlMs: 8000, onPress: open });
     announce(`${title}. ${body}`);
   });

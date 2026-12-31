@@ -459,7 +459,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
           await requireReady(tx);
           const row = await underReview(sql, owner);
           const l = await ready(tx, row);
-          if (l.review.id !== choices.review) throw new CommandError('stale', 'Something in Swole changed since you looked. Look once more, then save.');
+          if (l.review.id !== choices.review) throw new CommandError('conflict', 'Something in Swole changed since you looked. Look once more, then save.');
           const picked = chosen(l, choices);
           await link(sql, owner, l.account.account, row.time_zone).catch(taken);
           return { row, ...picked, setting: l.setting, all: l.made };

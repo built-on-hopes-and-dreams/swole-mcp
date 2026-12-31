@@ -13,6 +13,11 @@ test('a refusal says its rule; anything else says what to do now, never what bro
   assert.equal(whyFailed(new ApiError(409, 'You are friends already')), 'You are friends already');
   assert.equal(whyFailed(new Said('The camera isn’t open.')), 'The camera isn’t open.');
   assert.match(whyFailed(new Error('database or disk is full')), /out of space/);
+  assert.match(whyFailed(new Error('write failed: ENOSPC (No space left on device)')), /out of space/);
+  // The API's own words name the server, versions and rows.
+  assert.equal(whyFailed(new ApiError(426, 'This version of Swole is too old for the server.', 'upgrade_required')), 'Update Swole, then try again.');
+  assert.match(whyFailed(new ApiError(404, 'No template with id 3f', 'not_found')), /deleted in the meantime/);
+  assert.equal(whyFailed(new ApiError(418, '')), 'Try again in a moment.');
   for (const e of [new ApiError(0, 'Offline'), new ApiError(502, 'Bad Gateway'), new TypeError('x is undefined'), new CommandError('internal', 'retry with the same idempotencyKey'), 'text', null])
     assert.equal(whyFailed(e), 'Try again in a moment.');
   onlineManager.setOnline(false);

@@ -184,8 +184,8 @@ const faultOf = (e: unknown): SyncFault | null => {
 export interface SyncStatus {
   /** Commands not yet acknowledged. */
   pending: number;
-  /** When the oldest of them was made; null with none. */
-  waitingSince: string | null;
+  /** When this phone and the account last held the same; null before the first time. */
+  syncedAt: string | null;
   /** Of those, the ones whose preview points at something gone ("Waiting on sync"). */
   conflicted: number;
   rejected: number;
@@ -1158,6 +1158,7 @@ export function createEngine(deps: EngineDeps): Engine {
           }
           await pull();
           if (pushFailed) throw pushFailed;
+          await locked(() => writeMeta(sql, 'synced_at', now().toISOString()));
           lastError = null;
           lastFailure = null;
         } catch (e) {
@@ -1247,9 +1248,9 @@ export function createEngine(deps: EngineDeps): Engine {
       void sync();
     },
     status() {
-      const c = sql.getFirstSync<{ n: number; k: number; since: string | null }>(`SELECT count(*) AS n, coalesce(sum(state = 'conflicted'), 0) AS k, min(issued_at) AS since FROM _pending`)!;
+      const c = sql.getFirstSync<{ n: number; k: number }>(`SELECT count(*) AS n, coalesce(sum(state = 'conflicted'), 0) AS k FROM _pending`)!;
       const r = sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _rejected WHERE undone_by_id IS NULL')!;
-      return { pending: c.n, waitingSince: c.since, conflicted: c.k, rejected: r.n, upgradeRequired, lastError, fault: faultOf(lastFailure), snapshotting };
+      return { pending: c.n, syncedAt: readMeta(sql, 'synced_at'), conflicted: c.k, rejected: r.n, upgradeRequired, lastError, fault: faultOf(lastFailure), snapshotting };
     },
     rejected: readRejected,
     async retry(changeId) {

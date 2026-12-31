@@ -102,7 +102,7 @@ export function createApi(deps: ApiDeps) {
       if (res.status === 426 && err?.code === UPGRADE_REQUIRED) deps.outdated();
       if (err) throw new ApiError(res.status, err.message, err.code);
       const cmd = commandErrorSchema.safeParse(body).data;
-      throw new ApiError(res.status, cmd?.message ?? res.statusText, cmd?.error, cmd?.detail);
+      throw new ApiError(res.status, cmd?.message ?? '', cmd?.error, cmd?.detail);
     }
     return schema.parse(body);
   };

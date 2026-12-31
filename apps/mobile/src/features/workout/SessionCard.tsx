@@ -31,6 +31,7 @@ export function SessionCard({ workout: w, exerciseId, units }: { workout: Workou
   const says = [
     w.name,
     dayDate(w.startedAt),
+    ...(best ? [`${prs} ${prs === 1 ? 'PR' : 'PRs'}, best ${MEDAL_NAMES[best].toLowerCase()}`] : []),
     ...lines.flat().map((l) => `${setName(l.set.type, l.label)} ${l.says}${l.medal ? `, ${MEDAL_NAMES[l.medal]} medal` : ''}`),
   ].join(', ');
   return (

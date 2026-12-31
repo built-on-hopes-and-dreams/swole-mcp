@@ -45,8 +45,8 @@ export const FoodCard = memo(function FoodCard({
   const target = day.target;
   return (
     <Card gap="md">
+      <CardTitle title="Food" note={day.kind === 'training' ? 'Training day' : day.kind === 'rest' ? 'Rest day' : 'Fasting day'} aside={<Chip active glyph="plus" label="Log food" onPress={onLog} />} />
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityHint="Opens food for this day" style={{ gap: t.space.md }}>
-        <CardTitle title="Food" note={day.kind === 'training' ? 'Training day' : day.kind === 'rest' ? 'Rest day' : 'Fasting day'} aside={<Chip active glyph="plus" label="Log food" onPress={onLog} />} />
         <IntakeChart day={day} units={units} hide={hide} />
         {!target ? <Label>No targets yet. Set them on the food day.</Label> : null}
       </Pressable>

@@ -1,10 +1,17 @@
 import { onlineManager } from '@tanstack/react-query';
-import { CommandError } from '@swole/shared';
+import { COMMAND_ERROR_CODES, CommandError, type CommandErrorBody } from '@swole/shared';
 import { ApiError } from '../../api/request';
 import { Said } from '../../lib/said';
 import { notices } from './notices';
 
 export const LATER = 'Try again in a moment.';
+
+/** Why a change was refused, in the user's words. The rule itself, but for the codes whose message names rows and versions for an agent to act on. */
+export function refusalWords(e: Pick<CommandErrorBody, 'error' | 'message'> & { detail?: CommandErrorBody['detail'] }): string {
+  if (e.error === 'not_found') return 'It was deleted in the meantime.';
+  if (e.error === 'stale' || (e.error === 'conflict' && e.detail?.table)) return 'It was changed somewhere else in the meantime. Open it again to see how it is now.';
+  return e.error === 'internal' ? LATER : e.message;
+}
 
 /**
  * Why something the user did or opened failed, as far as they can act on it (ADR 0103): the rule that refused it,
@@ -12,18 +19,23 @@ export const LATER = 'Try again in a moment.';
  */
 export function whyFailed(e: unknown): string {
   if (e instanceof Said) return e.message;
-  if (e instanceof CommandError) {
-    // These say which row by its id, for an agent to act on.
-    if (e.code === 'not_found') return 'It was deleted in the meantime.';
-    if (e.code === 'stale' || (e.code === 'conflict' && e.detail.table)) return 'It was changed somewhere else in the meantime. Open it again to see how it is now.';
-    return e.code === 'internal' ? LATER : e.message;
-  }
+  if (e instanceof CommandError) return refusalWords({ error: e.code, message: e.message, detail: e.detail });
   const status = (e as { status?: unknown } | null)?.status;
   // No answer came: the API client's error, or the engine's.
   if (status === 0) return onlineManager.isOnline() ? LATER : "You're offline. Connect, then try again.";
-  if (e instanceof ApiError && e.status < 500) return e.message;
-  if (/disk is full/i.test(String((e as { message?: unknown } | null)?.message))) return 'Your phone is out of space. Free some up, then try again.';
+  if (status === 426) return 'Update Swole, then try again.';
+  if (e instanceof ApiError && e.status < 500) {
+    const code = COMMAND_ERROR_CODES.find((c) => c === e.code);
+    return code ? refusalWords({ error: code, message: e.message, detail: e.detail }) : e.message || LATER;
+  }
+  if (/disk is full|ENOSPC|no space left/i.test(String((e as { message?: unknown } | null)?.message))) return 'Your phone is out of space. Free some up, then try again.';
   return LATER;
+}
+
+/** The same for a catch, which also keeps what broke in the log. */
+export function failed(what: string, e: unknown): string {
+  console.warn(`[failed] ${what}:`, e);
+  return whyFailed(e);
 }
 
 /**

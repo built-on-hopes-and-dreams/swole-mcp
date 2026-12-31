@@ -13,7 +13,7 @@ import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
 import { stackLine, useStacks } from '../../../../features/diet/StackPicker';
 import { TrayBar } from '../../../../features/diet/TrayBar';
 import { tray } from '../../../../features/diet/tray';
-import { useTheme } from '../../../../theme/ThemeProvider';
+import { Glyph, useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
 import { PageList } from '../../../../ui/PageList';
 import { Screen } from '../../../../ui/Screen';
@@ -135,7 +135,8 @@ export default function LogFood() {
             key={m.id}
             title={m.name}
             detail={`${m.items.length} ${m.items.length === 1 ? 'food' : 'foods'}`}
-            glyph="plus"
+            badge="food"
+            accessory={<Glyph name="plus" size={t.type.mark} color={t.colors.accent} />}
             end={null}
             hint="Logs it now. Hold to change it"
             onPress={() => slotId && void undoable(engine, 'log_saved_meal', { savedMealId: m.id, at: at(), mealSlotId: slotId }, `Logged ${m.name}`).then((logged) => logged && router.back())}
@@ -152,7 +153,8 @@ export default function LogFood() {
             key={s.id}
             title={s.name}
             detail={stackLine(s, logged)}
-            glyph={logged.has(s.id) ? 'check' : 'plus'}
+            badge="layers"
+            accessory={<Glyph name={logged.has(s.id) ? 'check' : 'plus'} size={t.type.mark} color={t.colors.accent} />}
             end={null}
             hint="Logs it now. Hold to change it"
             onPress={() => void logStack(engine, s, day)}

@@ -123,14 +123,17 @@ export function PlanCard({ ids, name, asks, sets, mark, lead, title, bodyH, open
   const live = ed.mode === 'live';
   const done = sets.filter((s) => s.doneAt).length;
   const card = useRef<ComponentRef<typeof View>>(null);
-  const page = useRevealAbovePad();
+  // Read when the time comes: a page laid out anew (the window's size, its header) is no reason to go there again.
+  const now = useRevealAbovePad();
+  const page = useRef(now);
+  page.current = now;
   const settleMs = t.motion.base + 130;
   useEffect(() => {
     if (!shown) return;
     // After the open (and the collapse above it) settles, so the measured position is final.
-    const id = setTimeout(() => shown.first ? page?.goTo(card.current) : page?.showBlock(card.current), settleMs);
+    const id = setTimeout(() => shown.first ? page.current?.goTo(card.current) : page.current?.showBlock(card.current), settleMs);
     return () => clearTimeout(id);
-  }, [shown, page, settleMs]);
+  }, [shown, settleMs]);
   const header = (
     <Pressable
       onPress={() => {

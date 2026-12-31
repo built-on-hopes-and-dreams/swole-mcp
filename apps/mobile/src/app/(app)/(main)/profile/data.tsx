@@ -16,7 +16,7 @@ import { Section } from '../../../../ui/Section';
 import { NavRow } from '../../../../ui/NavRow';
 import { Body } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
-import { whyFailed } from '../../../../ui/notice/notSaved';
+import { failed } from '../../../../ui/notice/notSaved';
 import { Backup } from '../../../../features/sync/Backup';
 
 type Status = { tone: 'muted' | 'success' | 'danger'; text: string } | null;
@@ -50,8 +50,7 @@ export default function YourData() {
           : { tone: 'success', text: 'Your data is ready in the share sheet.' },
       );
     } catch (e) {
-      console.warn('[export] failed:', e);
-      setExported({ tone: 'danger', text: e instanceof ExportNotReady ? e.message : `The export failed. ${whyFailed(e)}` });
+      setExported({ tone: 'danger', text: e instanceof ExportNotReady ? failed('the export', e) : `The export failed. ${failed('the export', e)}` });
     } finally {
       setExporting(false);
     }
@@ -72,7 +71,7 @@ export default function YourData() {
     try {
       await deleteAccount(userId, confirm.trim());
     } catch (e) {
-      setDeleteError(whyFailed(e));
+      setDeleteError(failed('deleting the account', e));
       setDeleting(false);
     }
   };

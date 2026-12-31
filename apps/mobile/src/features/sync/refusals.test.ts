@@ -33,6 +33,9 @@ test('one notice says what did not save and why, and a tap opens the list; a pho
   tell([refused('record_body_photo')]);
   assert.equal(queue.getState().queue.length, 2);
   assert.equal(said.length, 2, 'read out for screen readers');
+  // Its own message names a version, for an agent.
+  tell([refused('update_routine', 'stale')]);
+  assert.match(String(queue.getState().queue.at(-1)!.body), /changed somewhere else in the meantime/);
   stop();
   assert.ok(stopped);
 });

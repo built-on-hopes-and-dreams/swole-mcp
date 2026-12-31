@@ -26,7 +26,8 @@ import { createPhotoQueue, PHOTO_BUCKET, refusedPhotoIds, settleRefusedRecords, 
 import { createPhotoDeletes, heldPhotoIds, type PhotoDeletes } from './deletes';
 import { createPhotoLock } from './lock';
 import { readPhoto, sweepPhotoFiles, type PhotoKey, type PhotoRead } from './store';
-import { whyFailed } from '../../ui/notice/notSaved';
+import { failed } from '../../ui/notice/notSaved';
+import { shortDate } from '../../lib/dates';
 
 /** Opened photos kept in memory as data URIs (a compare screen shows two, the timeline's tiles a screenful). */
 const OPENED_PHOTOS = 24;
@@ -107,7 +108,7 @@ async function download(owner: string, id: string): Promise<Uint8Array | null> {
 const queues = new WeakMap<Engine, PhotoQueue>();
 
 const refusedNotice = (item: Pick<UploadItem, 'photoId' | 'at' | 'pose'>, reason: string) =>
-  notices.show({ key: `photo:refused:${item.photoId}`, group: 'photos', title: 'A progress photo wasn’t kept', body: `Your ${item.pose} photo from ${item.at.slice(0, 10)} was removed: ${reason}` });
+  notices.show({ key: `photo:refused:${item.photoId}`, group: 'photos', title: 'A progress photo wasn’t kept', body: `Your ${item.pose} photo from ${shortDate(item.at.slice(0, 10))} was removed: ${reason}` });
 
 export function photoQueue(engine: Engine): PhotoQueue {
   let q = queues.get(engine);
@@ -176,8 +177,7 @@ async function settle(engine: Engine): Promise<void> {
       refusedPhotoIds(engine.rejected()).includes(id);
     await sweepPhotoFiles(photoFiles(engine.owner), kept);
   } catch (e) {
-    console.warn('[photos] deleting failed:', e);
-    notices.show({ key: 'photo:delete', group: 'photos', title: "A photo didn't delete", body: whyFailed(e) });
+    notices.show({ key: 'photo:delete', group: 'photos', title: "A photo didn't delete", body: failed('deleting a photo', e) });
   }
 }
 

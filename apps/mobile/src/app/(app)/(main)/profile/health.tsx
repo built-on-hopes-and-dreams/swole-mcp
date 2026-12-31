@@ -23,6 +23,7 @@ import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { Section } from '../../../../ui/Section';
 import { useMoment } from '../../../../lib/clock';
+import { shortDate } from '../../../../lib/dates';
 
 const READ_LABEL: Record<ImportKind, string> = { weight: 'Weight', body_fat: 'Body fat', composition: 'Lean, bone and water mass, BMR', sleep: 'Sleep, with heart rate, HRV, breathing, blood oxygen and skin temperature', steps: 'Steps', cycle: 'Period days' };
 const WRITE_LABEL: Record<WriteKind, string> = { food: 'Food you log', water: 'Water', weight: 'Weigh-ins you enter', sleep: 'Sleep you enter' };
@@ -164,7 +165,7 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
       {notImported.length ? (
         <Section title="Not imported">
           {notImported.map((n) => (
-            <NavRow plain key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} title={`${READ_LABEL[n.kind].split(',')[0]} · ${n.when.slice(0, 10)}`} detail={`${n.reason} · from ${n.origin}`} end={null} />
+            <NavRow plain key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} title={`${READ_LABEL[n.kind].split(',')[0]} · ${shortDate(n.when.slice(0, 10))}`} detail={`Its values don't add up · from ${n.origin}`} end={null} />
           ))}
         </Section>
       ) : null}
