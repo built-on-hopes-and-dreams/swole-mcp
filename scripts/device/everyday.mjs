@@ -54,7 +54,8 @@ const press = async (what) => tap(await find(what));
 /** The form's button. The app's keypad lies over the foot of a page: put away first, with its Done. A panel's button comes after the page's behind it. */
 const submit = async (what = /^Save$/) => {
   if (seen().some(like(/^Next$/))) {
-    await press(/^Done$/);
+    // The keypad's own, not a word of the page behind it (a calendar's key says Done too): the last one drawn.
+    tap(seen().filter(like(/^Done$/)).filter((n) => n.y1 > n.y0).at(-1));
     await wait(900);
   }
   await find(what);
