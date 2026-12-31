@@ -30,7 +30,7 @@ Anything else, an email address too, and the server doesn't start: its log says 
 To see it before that: `node --conditions=@swole/source --import tsx apps/api/src/swolegpt/stand-in.ts <port>` answers as SwoleGPT with a made-up account; start the API with `SWOLEGPT_URL` set to it and `SWOLEGPT_ALLOWED=*`.
 
 ## Gotchas
-- An undo of about 1,000 workouts asked for right after the save can run into the database's 15 s for one statement, because Postgres has no statistics of the new rows yet: nothing is changed, the page says to try again, and it works once autovacuum has been by.
+- Each child row written or deleted has `sync.bump_root` look its root up. While the statistics don't know the new workouts, Postgres reads all of the person's workouts for each (`workouts_day` instead of the primary key), so a save and an undo take about twice as long. `flush` sends at most 1,000 rows a statement (`db/writer.ts`), which keeps each far from the database's 15 s.
 - Off the list with something brought over: the page shows it and its undo, nothing else. An undo refuses once something in it was changed, as for anyone.
 - The lock is read in its own transaction before the view: read inside it, a save that ends meanwhile would show as unsaved.
 - A template exercise carries no columns, so its numbers go by the name of the column (`LISTED_COLUMNS`); on the person's own exercise by that exercise's columns.

@@ -39,6 +39,12 @@ const logKey = (table: string, row: Rec): Rec => Object.fromEntries(registered(t
 
 /** Values bound in one statement: Postgres takes 65,535. */
 const MOST_VALUES = 30_000;
+/**
+ * Rows in one statement. Each child row's trigger finds its root by a query planned from the table's statistics; while
+ * those don't know the owner's new rows yet, it can read all of the owner's roots for every row. So a statement's time
+ * grows with both, and the database allows it 15 s: a large import undone in a few statements could run out of them.
+ */
+const MOST_ROWS = 1000;
 /** Runs of inserts, or of deletes, into one table with the same columns, to go in one statement. An update goes by itself. */
 function* batches(ops: readonly RowOp[]): Generator<RowOp[]> {
   let run: RowOp[] = [];
@@ -47,7 +53,7 @@ function* batches(ops: readonly RowOp[]): Generator<RowOp[]> {
   for (const op of ops) {
     const columns = op.op === 'insert' ? Object.keys(op.row) : op.op === 'delete' ? Object.keys(op.key) : [];
     const own = `${op.op} ${op.table} ${columns.join()}`;
-    if (run.length && (op.op === 'update' || own !== shape || values + columns.length > MOST_VALUES)) {
+    if (run.length && (op.op === 'update' || own !== shape || run.length === MOST_ROWS || values + columns.length > MOST_VALUES)) {
       yield run;
       run = [];
       values = 0;
