@@ -51,16 +51,18 @@ async function write(label, text) {
   await type(seen().filter((n) => n.kind.includes('EditText')).findIndex(like(label)), text);
 }
 /** Taps it once it stands still: read while its sheet was still on its way up, it would be tapped where something else stands by then. */
-const press = async (what) => {
-  let at = await find(what);
+const press = async (what, front = async () => find(what)) => {
+  let at = await front();
   for (;;) {
     await wait(300);
-    const now = await find(what);
+    const now = await front();
     if (now.x === at.x && now.y === at.y) return tap(now);
     at = now;
   }
 };
 /** The form's button. The app's keypad lies over the foot of a page: put away first, with its Done. A panel's button comes after the page's behind it. */
+/** The same for a word that the page behind a sheet has too, in sight above it: the one drawn last is the sheet's. */
+const pressInFront = (what) => press(what, async () => (await find(what), seen().filter(like(what)).filter((n) => n.y1 > n.y0).at(-1)));
 const submit = async (what = /^Save$/) => {
   if (seen().some(like(/^Next$/))) {
     // The keypad's own, not a word of the page behind it (a calendar's key says Done too): the last one drawn.
@@ -256,7 +258,7 @@ await use(async () => {
   await part('a night', async () => {
     const id = server(`select id from app.sleep_sessions where owner_id = '${me}' order by end_at desc limit 1`);
     go(`/sleep/log?id=${id}`);
-    await press(/^More$/);
+    await pressInFront(/^More$/);
     tap(await scrollTo(/^Awakenings$/, 0.3));
     await write(/^Awakenings$/, '4');
     await submit(/^Save$/);
@@ -270,7 +272,7 @@ await use(async () => {
     await press(/^Delete$/);
     await saved('the deleted night', `select count(*) from app.sleep_sessions where owner_id = '${me}' and id = '${old}'`, (v) => v === '0');
     go('/sleep/log');
-    await press(/^More$/);
+    await pressInFront(/^More$/);
     // Open and left alone, a sheet over a running workout draws its clock and no more.
     await wait(2500);
     sh('dumpsys', 'gfxinfo', APP, 'reset');
