@@ -125,7 +125,7 @@ await use(async () => {
         await type(0, 'chicken soup');
         await wait(4000);
         picture(picked);
-        const { button, top } = await bar(/^14 foods, /);
+        const { button, top } = await bar(/^\d+ foods, /);
         expect(button.y1 < H * 0.8, `${picked}: the bar did not rise with the keyboard`);
         expect(reach(top).length, `${picked}: no result can be reached between the search and the bar`);
       } finally {
@@ -134,19 +134,28 @@ await use(async () => {
     };
     await typed('typing');
     await sized(densityFor(320), '1.3');
-    // The phone draws the app anew, at times from its start; what was picked waits.
-    if (!seen().some(like(/^14 foods, /))) go('/diet/log');
-    await find(/^14 foods, /);
+    // The phone draws the app anew, at times from its start: Log food is opened again then, and some foods are picked again.
+    if (!seen().some(like(LOG))) {
+      go('/diet/log');
+      await find(ADD, { ms: 30_000 });
+      await wait(1500);
+      for (const r of seen().filter((n) => like(ADD)(n) && n.y1 < H * 0.8 && n.y0 > H * 0.2).slice(0, 2)) {
+        tap(r);
+        await wait(1200);
+      }
+    }
+    await find(/^\d+ foods, /);
     await wait(1000);
     await typed('typing-narrow-large-text');
-    await back();
-    if (!seen().some(like(LOG))) go('/diet/log');
+    // The keyboard goes with its setting: a Back would leave the page, and what was picked with it.
+    await wait(2000);
 
     // All taken out again, and then one with a long name alone.
-    tap(await find(/^14 foods, /));
+    const left = await find(/^\d+ foods, /);
+    tap(left);
     await find(/^Remove .+, .+/);
     await wait(1200);
-    for (let n = 14; n > 0; n--) {
+    for (let n = parseInt(left.says, 10); n > 0; n--) {
       tap(await find(/^Remove .+, .+/, { once: true }));
       await wait(500);
     }
