@@ -15,7 +15,7 @@ import { createLiveMarks } from '../../data/marks';
 import { BodyFatPanel, MeasurementsPanel, TrendPanel, WeighInList } from '../body/BodyParts';
 import { seriesKey } from '../body/format';
 import { latestReadings, roundSeries } from '../body/rounds';
-import { MetricGrid, OverTime, TagChips } from '../sleep/SleepParts';
+import { NightFigures, Nights, NightTags, OverTime } from '../sleep/SleepParts';
 import { nightsOf } from '../sleep/types';
 import { BodyCard, SleepCard, StepsLine } from './cards';
 
@@ -154,17 +154,19 @@ test('a manual night shows the figures it has and no stage tiles; a tap asks for
   const { sleep } = await aNight();
   const main = nightsOf(sleep)[0]!;
   const picked: string[] = [];
-  const r = await render(t, <MetricGrid metrics={main.metrics} onPick={(id) => picked.push(id)} />);
+  const r = await render(t, <NightFigures metrics={main.metrics} day={sleep.days[0]!} needS={sleep.needS} onPick={(id) => picked.push(id)} />);
   const s = text(r);
   for (const label of ['Total sleep', 'Time in bed', 'Time to fall asleep', 'Efficiency', 'Fell asleep', 'Woke up', 'Midpoint']) assert.match(s, new RegExp(label));
   for (const label of ['"Deep"', '"REM"', '"Light"', 'Awakenings']) assert.doesNotMatch(s, new RegExp(label), `${label} is absent, not zero`);
   await act(async () => r.root.findAll((n) => n.props.accessibilityHint && typeof n.props.onPress === 'function')[0]!.props.onPress());
   assert.deepEqual(picked, ['totalSleep']);
+  assert.equal(s.match(/7 h 30 min/g)?.length, 1, 'the total is said once');
+  assert.match(s, /of 8 h 00 min/);
 });
 
 test('over time: averages, need and debt; a figure with nothing yet is a dash or left out', async (t) => {
   const { sleep } = await aNight();
-  const s = text(await render(t, <OverTime sleep={sleep} onTrends={() => undefined} />));
+  const s = text(await render(t, <OverTime sleep={sleep} />));
   assert.match(s, /7-day average/);
   assert.match(s, /Need.*8 h 00 min/s);
   assert.match(s, /Debt.*30 min/s);
@@ -177,19 +179,32 @@ test('over time words its windows from SLEEP: another window names its average',
   const was = { averageWindows: k.averageWindows, sriDays: k.sriDays, baselineMinNights: k.baselineMinNights, socialJetLagWindowDays: k.socialJetLagWindowDays };
   Object.assign(k, { averageWindows: [5, 21], sriDays: 9, baselineMinNights: 11, socialJetLagWindowDays: 35 });
   t.after(() => Object.assign(k, was));
-  const s = text(await render(t, <OverTime sleep={{ ...sleep, sleepRegularityIndex: null }} onTrends={() => undefined} />));
+  const s = text(await render(t, <OverTime sleep={{ ...sleep, sleepRegularityIndex: null }} />));
   assert.match(s, /5-day average/);
   assert.match(s, /21-day average/);
   assert.doesNotMatch(s, /7-day|28-day/);
 });
 
-test("the night's tags, the automatic ones lit; the user's are there to add", async (t) => {
+test('the night’s tags: only the ones it has, each taken off by a tap, the app’s own said to be, and one button for more', async (t) => {
   const { sleep } = await aNight();
   const main = nightsOf(sleep)[0]!;
   assert.ok(main.tags.includes('late_meal'));
-  const r = await render(t, <TagChips tags={main.tags} onToggle={noop} />);
-  assert.equal(r.root.findByProps({ label: 'Late meal' }).props.active, true);
-  assert.equal(r.root.findByProps({ label: 'Screens in bed' }).props.active, false);
+  let now: string[] = [];
+  const r = await render(t, <NightTags tags={main.tags} onChange={(x) => (now = x)} />);
+  const labels = r.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.label === 'string' && n.props.onPress).map((n) => n.props.label);
+  assert.deepEqual([...new Set(labels)], ['Late meal · from your log', 'Add tag']);
+  await act(async () => r.root.findByProps({ accessibilityLabel: 'Remove Late meal', end: 'close' }).props.onPress());
+  assert.deepEqual(now, main.tags.filter((x) => x !== 'late_meal'));
+});
+
+test('the last nights: a bar each, a tapped one says its hours, the average only once there is more than one', async (t) => {
+  const nights = ['14', '15', '16', '17', '18', '19', '20'].map((d, i) => ({ day: `2026-12-${d}`, totalSleepS: i === 6 ? 7.5 * 3600 : null }));
+  const r = await render(t, <Nights nights={nights} needS={8 * 3600} onTrends={noop} />);
+  assert.doesNotMatch(text(r), /a night"/);
+  const chart = r.root.findAll((n) => n.props.accessibilityLabel === 'Sleep by night' && !!n.props.onPress)[0]!;
+  await act(async () => chart.props.onPress({ nativeEvent: { locationX: 100_000 } }));
+  assert.match(text(r), /7 h 30 min/);
+  assert.match(text(r), /Line: your target/);
 });
 
 test('the steps line: the count against the target, Link steps when none and a health store can be linked, else None imported', async (t) => {

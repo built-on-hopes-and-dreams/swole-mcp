@@ -85,11 +85,10 @@ export interface ThemeTokens {
     sleepStage: { awake: string; light: string; deep: string; rem: string; asleep: string; out_of_bed: string };
   };
   /**
-   * Platform font family names (bundled via the expo-font config plugin). `display` is the heavy
-   * poster face for titles and hero numbers; `body` everything else, and any figures that must
-   * keep their width (running timers, keys).
+   * Platform font family names (bundled via the expo-font config plugin). One face for
+   * words and numbers alike (ADR 0115); `mono` for codes.
    */
-  fonts: { display: string; body: string; mono: string };
+  fonts: { body: string; mono: string };
   /** xxs: the gap between a row's name and its detail line. nest: around a control tucked into a card's corner (ui/nest). */
   space: { nest: number; xxs: number; xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
   /**
@@ -147,38 +146,47 @@ export interface ThemeTokens {
     /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */
     wash: number;
   };
-  /** Type rules (ADR 0032). Sizes are px. */
+  /**
+   * The app's type scale (ADR 0115), px: 11, 12, 13, 16, 18, 22, 28, and 44 for a clock that is the whole page. Every size on a screen
+   * is one of these by its name here (look.test.ts).
+   */
   type: {
-    /** Figures in the display face: tracking and line height, each as a share of the size. */
-    figure: { tracking: number; leading: number };
-    /** Bold body face (titles, button labels): line height as a share of the size. */
+    /** A number's line height as a share of its size. */
+    figureLeading: number;
+    /** Bold text's (titles, button labels). */
     boldLeading: number;
-    /** Values in a row of stats (workout totals, dashboard numbers), in the display face. */
+    /** What stands on a picture or in a badge: a tab's count, a chart's ends. */
+    tiny: number;
+    /** The names on a figure drawn as a picture (the radar's corners, a time wheel's columns). */
+    caption: number;
+    /** Quiet text: field and column names, metadata, a hint. */
+    detail: number;
+    /** Everything read. */
+    body: number;
+    /** The text of a button or slide. */
+    button: number;
+    /** A page's title inside its floating header, and the text of a grouped row (ui/FormGroup). */
+    bar: number;
+    /** A small heading in a sheet (the calendar's month). */
+    heading: number;
+    /** The name of a part of a page (ui/SectionTitle). */
+    section: number;
+    /** A card's headline figure, a number being typed. */
+    cardValue: number;
+    /** A drawer's or sheet's title. */
+    title: number;
+    /** The words a page opens with (Home's greeting, a step). */
+    page: number;
+    /** Values in a row of stats (workout totals, dashboard numbers). */
     stat: number;
     /** The one number a screen is about: sets ticked on the active workout. */
     hero: number;
-    /** The text of a button or slide, px. */
-    button: number;
-    /** The names on a figure drawn as a picture (the radar's corners, a time wheel's columns), px. */
-    caption: number;
-    /** A glyph that leads a small label (a stat's label, a section heading), px. */
+    /** A clock that is the whole page. */
+    clock: number;
+    /** A glyph that leads a small label (a stat's label, a section heading). */
     kickerGlyph: number;
-    /** A choice's marks, px (ADR 0045): the radio ring at its end and the glyph or number that leads it. */
+    /** A choice's marks (ADR 0045): the radio ring at its end and the glyph or number that leads it. */
     mark: number;
-    /** The large words a page opens with (Home's greeting, a step, the signed-in gate's error). */
-    page: number;
-    /** A drawer's or sheet's title (the weigh-in, quick add and log sleep drawers). */
-    title: number;
-    /** A page's title inside its floating header, and the text of a grouped row (ui/FormGroup), px. */
-    bar: number;
-    /** The name of a part of a page (ui/SectionTitle), px. */
-    section: number;
-    /** A small heading in a sheet (the calendar's month). */
-    heading: number;
-    /** A card's headline figure (the Sleep card's total, the Body card's weight). */
-    cardValue: number;
-    /** A fine detail set in the display face (the photo key's id). */
-    detail: number;
     /** The figure inside the Food card's energy ring, and the smaller size once it is longer than `longFrom` characters. */
     ring: { size: number; longSize: number; longFrom: number };
   };
@@ -186,6 +194,8 @@ export interface ThemeTokens {
   size: {
     /** Height of a chart over time (the weight trend, body fat, a measurement). */
     chart: number;
+    /** Height of weeks side by side (ui/WeekBars). */
+    weeks: number;
     /** The least width two small stats need beside a large figure; with less they go under it. */
     statsBeside: number;
     /** Height of a small chart beside or under another. */

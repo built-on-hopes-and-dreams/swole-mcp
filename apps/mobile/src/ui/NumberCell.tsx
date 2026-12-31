@@ -166,7 +166,7 @@ function TypedCell({ si, unit, fraction = false, locked, placeholder = EMPTY, on
         selectTextOnFocus
         maxFontSizeMultiplier={FIXED_TEXT_MAX}
         accessibilityLabel={label}
-        style={{ flex: 1, height, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: fill, borderRadius: t.radius.field, borderWidth: outlined ? t.effects.hairline : 0, borderColor: t.colors.line }}
+        style={{ flex: 1, height, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.cardValue, color: t.colors.ink, backgroundColor: fill, borderRadius: t.radius.field, borderWidth: outlined ? t.effects.hairline : 0, borderColor: t.colors.line }}
       />
     );
   }

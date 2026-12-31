@@ -142,7 +142,7 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
           hitSlop={8}
           style={{ paddingHorizontal: t.space.md, height: BAR, justifyContent: 'center' }}
         >
-          <Label tone="accent" maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: 13 }}>
+          <Label tone="accent" maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: t.type.detail }}>
             Next
           </Label>
         </Pressable>

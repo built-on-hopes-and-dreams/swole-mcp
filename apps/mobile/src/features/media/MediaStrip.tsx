@@ -26,7 +26,7 @@ function Mark({ glyph, text, tone = 'ink' }: { glyph?: GlyphSlot; text?: string;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 20, minWidth: 20, justifyContent: 'center', paddingHorizontal: 5, borderRadius: 10, backgroundColor: t.colors.canvas }}>
       {glyph ? <Glyph name={glyph} size={11} color={color} /> : null}
-      {text ? <Label tone="ink" maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: 11, lineHeight: 14, color, fontVariant: ['tabular-nums'] }}>{text}</Label> : null}
+      {text ? <Label tone="ink" maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: t.type.tiny, lineHeight: 14, color, fontVariant: ['tabular-nums'] }}>{text}</Label> : null}
     </View>
   );
 }

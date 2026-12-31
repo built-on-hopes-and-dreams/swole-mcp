@@ -147,7 +147,7 @@ function SeriesView({
         <View style={{ flexDirection: 'row', gap: t.space.md }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Label>Now</Label>
-            <Figure size={24} numberOfLines={1} adjustsFontSizeToFit>{fmt(s.current.value)}</Figure>
+            <Figure numberOfLines={1} adjustsFontSizeToFit>{fmt(s.current.value)}</Figure>
             <Label>{shortDate(s.current.at)}</Label>
           </View>
           <View style={{ flex: 1, gap: 2 }}>
@@ -155,7 +155,7 @@ function SeriesView({
               <Medal rank={1} size={13} />
               <Label>Best</Label>
             </View>
-            <Figure size={24} tone="accent" numberOfLines={1} adjustsFontSizeToFit>{fmt(s.best.value)}</Figure>
+            <Figure tone="accent" numberOfLines={1} adjustsFontSizeToFit>{fmt(s.best.value)}</Figure>
             <Label>{shortDate(s.best.at)}</Label>
           </View>
         </View>

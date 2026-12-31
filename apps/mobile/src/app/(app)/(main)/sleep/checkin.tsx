@@ -9,22 +9,22 @@ import { useLiveMarkView } from '../../../../data/useMarks';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
+import { PickedChips } from '../../../../ui/PickedChips';
+import { StepSlider } from '../../../../ui/StepSlider';
 import { Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
-import { ChipWrap } from '../../../../ui/ChipWrap';
 
-const SCALE = [1, 2, 3, 4, 5] as const;
+/** What 1 to 5 is called. */
 const RESTED = ['Exhausted', 'Tired', 'OK', 'Rested', 'Fresh'];
 const QUALITY = ['Very poor', 'Poor', 'Fair', 'Good', 'Very good'];
 /** Tags the user adds; the automatic ones come from what was logged. */
-const USER_TAGS = SLEEP_TAGS.filter((x) => !x.automatic).map((x) => x.id);
+const USER_TAGS = SLEEP_TAGS.filter((x) => !x.automatic).map((x) => ({ value: x.id as string, label: TAG_LABEL[x.id] ?? x.id }));
 
 /**
- * The morning check-in (lifestyle S-1, 2.10): how rested and sleep quality, 1 to 5, and optional tags,
- * in three taps. One per day: a second replaces the first. An agent's check-in while the sheet is open
+ * The morning check-in (lifestyle S-1, 2.10): how rested and sleep quality, 1 to 5 on a line of steps each, and
+ * optional tags from a list. One per day: a second replaces the first. An agent's check-in while the sheet is open
  * shows here.
  */
 export default function CheckinSheet() {
@@ -65,27 +65,13 @@ function CheckinForm({ day }: { day: string }) {
     );
     if (r) drawer.close();
   });
-  const scale = (label: string, words: string[], value: number | null, set: (n: number) => void) => (
-    <View style={{ gap: t.space.sm }}>
-      <Label>{label}</Label>
-      <ChipWrap label={label}>
-        {SCALE.map((n) => (
-          <Chip key={n} label={`${n} ${words[n - 1]}`} active={value === n} onPress={() => set(n)} />
-        ))}
-      </ChipWrap>
-    </View>
-  );
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="check-in" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.lg }}>
-      {scale('How rested', RESTED, rested, setRested)}
-      {scale('Sleep quality', QUALITY, quality, setQuality)}
+      <StepSlider label="How rested" words={RESTED} value={rested === null ? null : rested - 1} onChange={(i) => setRested(i + 1)} />
+      <StepSlider label="Sleep quality" words={QUALITY} value={quality === null ? null : quality - 1} onChange={(i) => setQuality(i + 1)} />
       <View style={{ gap: t.space.sm }}>
         <Label>Tags</Label>
-        <ChipWrap>
-          {USER_TAGS.map((x) => (
-            <Chip key={x} label={TAG_LABEL[x] ?? x} active={tags.includes(x)} onPress={() => setTags(tags.includes(x) ? tags.filter((y) => y !== x) : [...tags, x])} />
-          ))}
-        </ChipWrap>
+        <PickedChips label="Tags" add="Add tag" kicker="Check in" options={USER_TAGS} value={tags} onChange={setTags} />
       </View>
       <SaveButton save={save} />
       {saved ? <TextButton label="Delete check-in" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_sleep_checkin', { day }, 'Deleted the check-in'))} /> : null}

@@ -12,12 +12,13 @@ function useTone(tone: Tone) {
 
 /** Line height of a `Figure` at a size. */
 export function figureLineHeight(t: ThemeTokens, size: number) {
-  return Math.round(size * t.type.figure.leading);
+  return Math.round(size * t.type.figureLeading);
 }
 
 /** Bold type in the body face, as written: titles, names, a running clock (`tabular` keeps its figures the same width) (ADR 0074). */
-export function Display({ size = 32, tone = 'ink', tabular = false, style, ...p }: TextProps & { size?: number; tone?: Tone; tabular?: boolean }) {
+export function Display({ size: px, tone = 'ink', tabular = false, style, ...p }: TextProps & { size?: number; tone?: Tone; tabular?: boolean }) {
   const t = useTheme();
+  const size = px ?? t.type.title;
   const color = useTone(tone);
   return (
     <Text
@@ -31,7 +32,7 @@ export function Display({ size = 32, tone = 'ink', tabular = false, style, ...p 
   );
 }
 
-/** A number the screen is about, in the theme's display face: sets done, a total, a record (ADR 0074). Words are never set in it. */
+/** A number the screen is about: sets done, a total, a record. Bold, in the app's one face, its digits all of one width (ADR 0115). */
 export function Figure({ size, tone = 'ink', style, ...p }: TextProps & { size?: number; tone?: Tone }) {
   const t = useTheme();
   const color = useTone(tone);
@@ -39,7 +40,7 @@ export function Figure({ size, tone = 'ink', style, ...p }: TextProps & { size?:
   return (
     <Text
       {...p}
-      style={[{ fontFamily: t.fonts.display, fontWeight: '900', fontSize: px, letterSpacing: px * t.type.figure.tracking, lineHeight: figureLineHeight(t, px), color, includeFontPadding: false }, style]}
+      style={[{ fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: px, lineHeight: figureLineHeight(t, px), color, includeFontPadding: false }, style]}
     />
   );
 }
@@ -47,14 +48,14 @@ export function Figure({ size, tone = 'ink', style, ...p }: TextProps & { size?:
 export function Body({ weight = '400', tone = 'ink', style, ...p }: TextProps & { weight?: '400' | '500' | '700'; tone?: Tone }) {
   const t = useTheme();
   const color = useTone(tone);
-  return <Text {...p} style={[{ fontFamily: t.fonts.body, fontWeight: weight, fontSize: 16, lineHeight: 22, color }, style]} />;
+  return <Text {...p} style={[{ fontFamily: t.fonts.body, fontWeight: weight, fontSize: t.type.body, lineHeight: 22, color }, style]} />;
 }
 
 /** Small quiet text: field and column names, metadata, section names. Normal case, so lists stay easy to read (ADR 0032). */
 export function Label({ tone = 'muted', style, ...p }: TextProps & { tone?: Tone }) {
   const t = useTheme();
   const color = useTone(tone);
-  return <Text {...p} style={[{ fontFamily: t.fonts.body, fontWeight: '500', fontSize: 13, lineHeight: 17, color }, style]} />;
+  return <Text {...p} style={[{ fontFamily: t.fonts.body, fontWeight: '500', fontSize: t.type.detail, lineHeight: 17, color }, style]} />;
 }
 
 /** A small bold line that says what the thing under or beside it is ("In progress", a card's date). */

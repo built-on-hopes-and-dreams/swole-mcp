@@ -81,6 +81,9 @@ async function aMonth() {
   return { summary: summary as DietSummary, food: { weeks: food(weeks), whole: food(whole)[0]! }, sleep: { weeks: weeklySleep(nights, sleep.days, weeks), whole: weeklySleep(nights, sleep.days, whole)[0]! } };
 }
 
+/** A tap on the chart's last bar. */
+const lastWeek = (r: ReactTestRenderer) => press(r.root.findAll((n) => / by week$/.test(String(n.props.accessibilityLabel ?? '')) && !!n.props.onPress)[0]!, { nativeEvent: { locationX: 100_000 } });
+
 const week = (i: number, over: Partial<TrainingWeek>): TrainingWeek => ({ ...weeksEnding(DAY, 4)[i]!, sessions: 0, sets: 0, volumeKg: 0, durationMs: 0, prs: 0, ...over });
 
 test('Training: totals over the range, one chart; tapping a figure draws it, tapping a bar says its week', async (t) => {
@@ -89,6 +92,9 @@ test('Training: totals over the range, one chart; tapping a figure draws it, tap
   assert.match(words(r), /Volume \| 6,000 kg/);
   assert.match(words(r), /Workouts \| 6 /);
   assert.match(words(r), /Sets \| 60 /);
+  assert.match(words(r), /4 weeks|– 20 Dec \| 3 PRs /, 'the range’s own days, and its PRs once');
+  assert.doesNotMatch(words(r), /3,000 kg/, 'no week until one is tapped');
+  await lastWeek(r);
   assert.match(words(r), /Last 7 days \| 3,000 kg · 1 PR /);
   await press(says(r, /^Workouts, 6$/));
   assert.match(words(r), /Last 7 days \| 3 · 1 PR /);
@@ -97,7 +103,7 @@ test('Training: totals over the range, one chart; tapping a figure draws it, tap
   assert.match(words(r), /\| [^|]*23[^|]* – [^|]*29[^|]* \| 1 · 2 PRs /, 'the first week, by its own days');
   await act(async () => chart.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
   assert.match(words(r), /\| No workouts /, 'a week with no workout');
-  assert.match(words(r), /3 PRs in these weeks/);
+  assert.doesNotMatch(words(r), /3 PRs/, 'a week is picked');
   const before = words(r);
   await press(chart, { nativeEvent: {} });
   assert.equal(words(r), before, 'a screen reader’s press has no place, and changes nothing');
@@ -186,6 +192,7 @@ test('Food: the average of the complete days, never of a day logged in part; hid
   assert.match(words(r), /Eaten a day \| 2,467 kcal/, '2,000, 2,400 and 3,000');
   assert.match(words(r), /Protein a day \| 140 g/);
   assert.match(words(r), /Protein per kg \| 1\.8 g/, '140 g at 80 kg');
+  await lastWeek(r);
   assert.match(words(r), /Last 7 days \| 2,200 /, '2,000 and 2,400');
   assert.match(words(r), /A day, over 3 complete days/);
   // Quick entries list no vitamins: not known, never drawn as none eaten.
@@ -197,7 +204,9 @@ test('Food: the average of the complete days, never of a day logged in part; hid
 
 test('Steps: the whole days with a count, not today so far', async (t) => {
   const { food } = await aMonth();
-  const s = words(await render(t, <StepsTrend {...food} target={8000} />));
+  const r = await render(t, <StepsTrend {...food} target={8000} />);
+  await lastWeek(r);
+  const s = words(r);
   assert.match(s, /Steps a day \| 8,667/, '9,000, 11,000 and 6,000');
   assert.match(s, /Last 7 days \| 10,000/);
   assert.match(s, /target, 8,000/);
@@ -205,7 +214,9 @@ test('Steps: the whole days with a count, not today so far', async (t) => {
 
 test('Sleep: a day’s sleep by week against the need; HRV only once something records it', async (t) => {
   const { sleep } = await aMonth();
-  const s = words(await render(t, <SleepWeeks {...sleep} needS={8 * 3600} />));
+  const r = await render(t, <SleepWeeks {...sleep} needS={8 * 3600} />);
+  await lastWeek(r);
+  const s = words(r);
   assert.match(s, /Sleep a day \| 7 h 20 min/, '7, 8 and 7 hours');
   assert.match(s, /Last 7 days \| 7 h 30 min/);
   assert.match(s, /your need, 8 h/);

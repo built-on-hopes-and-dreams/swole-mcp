@@ -9,7 +9,7 @@ export function Masthead({ right }: { right?: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: 28 }}>
       <Glyph name="brand.mark" size={24} color={t.colors.accent} />
-      <Display size={22}>Swole</Display>
+      <Display>Swole</Display>
       <View style={{ flex: 1 }} />
       {typeof right === 'string' ? <Label>{right}</Label> : right}
     </View>

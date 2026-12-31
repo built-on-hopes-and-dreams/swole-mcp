@@ -25,7 +25,7 @@ export function ReportSheet({ who, what, onSend, close }: { who: string; what: s
   if (state === 'sent')
     return (
       <View style={{ gap: t.space.md }}>
-        <Display size={24}>Thanks for telling us</Display>
+        <Display>Thanks for telling us</Display>
         <Body>We'll look at it. {who} isn't told who reported them.</Body>
         <GhostButton label="Done" tone="accent" solid onPress={() => close()} />
       </View>
@@ -44,7 +44,7 @@ export function ReportSheet({ who, what, onSend, close }: { who: string; what: s
 
   return (
     <View style={{ gap: t.space.md }}>
-      <Display size={24}>Report {what}</Display>
+      <Display>Report {what}</Display>
       <ChoiceGroup label="What's wrong" value={reason} choices={REPORT_REASONS.map((r) => ({ value: r, label: REPORT_REASON_LABELS[r] }))} onChange={setReason} />
       <Field label="Anything else (optional)" value={note} onChangeText={setNote} maxLength={SOCIAL_LIMITS.reportNoteMax} multiline />
       <ToggleRow label={`Also block ${who}`} detail="You won't see each other anywhere in Swole." checked={block} onToggle={() => setBlock((v) => !v)} />

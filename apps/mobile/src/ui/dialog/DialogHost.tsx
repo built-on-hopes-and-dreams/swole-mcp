@@ -99,7 +99,7 @@ function ConfirmBody({ o, onAnswer }: { o: ConfirmOptions; onAnswer: (yes: boole
   const t = useTheme();
   return (
     <View style={{ gap: t.space.md }}>
-      <Display size={24} tone={o.tone === 'danger' ? 'danger' : 'ink'}>{o.title}</Display>
+      <Display tone={o.tone === 'danger' ? 'danger' : 'ink'}>{o.title}</Display>
       {o.message ? <Body tone="muted">{o.message}</Body> : null}
       <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.sm }}>
         <GhostButton label={o.cancelLabel ?? 'Keep'} onPress={() => onAnswer(false)} style={{ flex: 1 }} />

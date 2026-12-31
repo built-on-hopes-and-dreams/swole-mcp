@@ -126,7 +126,7 @@ export function ShareComposer({
 
   return (
     <View style={{ gap: t.space.md }}>
-      <Display size={24}>{TITLES[scope.kind]}</Display>
+      <Display>{TITLES[scope.kind]}</Display>
       {preview ? (
         <View ref={card} collapsable={false} style={{ backgroundColor: t.colors.surface, padding: t.space.md, gap: t.space.md, borderRadius: t.radius.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

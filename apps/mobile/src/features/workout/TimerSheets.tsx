@@ -194,7 +194,7 @@ export function TimerSheet({ initial, timers, onStart, close }: { initial: numbe
             shown={mode}
             panes={[
               { key: 'countdown', content: <DurationInput value={sec} onChange={setSec} maxSec={COUNTDOWN_MAX} presets={COUNTDOWN_PRESETS} /> },
-              { key: 'stopwatch', content: <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Display size={56} tabular>0:00</Display></View> },
+              { key: 'stopwatch', content: <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Display size={t.type.clock} tabular>0:00</Display></View> },
             ]}
           />
           <GhostButton label="Start" tone="accent" solid disabled={mode === 'countdown' && sec <= 0} onPress={() => onStart(mode === 'stopwatch' ? 'stopwatch' : sec)} />

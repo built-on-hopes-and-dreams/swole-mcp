@@ -73,7 +73,7 @@ export function DurationCell({
     >
       {outlined ? <CellOutline /> : null}
       {/* Locked (a done set) keeps full ink: it is finished, not disabled. */}
-      <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: 18, lineHeight: well ? 20 : 22, fontVariant: ['tabular-nums'], color: empty ? t.colors.inkMuted : t.colors.ink }}>
+      <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: t.type.cardValue, lineHeight: well ? 20 : 22, fontVariant: ['tabular-nums'], color: empty ? t.colors.inkMuted : t.colors.ink }}>
         {empty ? placeholder : format(sec)}
       </Body>
     </Pressable>

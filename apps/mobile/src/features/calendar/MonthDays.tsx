@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { DateKey } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Columns } from '../../ui/Columns';
@@ -62,10 +62,12 @@ function DayCell({ day, inMonth, today, selected, look: { mark, off, says }, pla
       accessibilityLabel={[`${today ? 'Today, ' : ''}${dayDate(day)}`, says].filter(Boolean).join(', ')}
       disabled={off}
       onPress={onPress}
-      style={{ padding: t.space.xxs }}
+      style={{ paddingHorizontal: t.space.xxs, paddingBottom: t.space.xs }}
     >
       {({ pressed }) => (
-        <View style={{ alignItems: 'center', gap: t.space.xxs, paddingVertical: t.space.xxs, borderRadius: t.radius.sm, backgroundColor: selected ? t.colors.accentSoft : pressed ? t.colors.raised : 'transparent', opacity: inMonth ? 1 : t.effects.faded }}>
+        // The mark stands on its number and clear of the one over it.
+        <View style={{ alignItems: 'center', paddingVertical: t.space.xs, opacity: inMonth ? 1 : t.effects.faded }}>
+          {selected || pressed ? <View style={[StyleSheet.absoluteFill, { borderRadius: t.radius.md, backgroundColor: selected ? t.colors.accentSoft : t.colors.raised }]} /> : null}
           <View style={{ height: t.size.dayMark, justifyContent: 'center' }}>{mark ? <Mark is={mark} /> : null}</View>
           <View style={{ width: place, height: place, borderRadius: t.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: today ? t.colors.accent : 'transparent' }}>
             <Body numberOfLines={1} weight={today ? '700' : '500'} maxFontSizeMultiplier={Math.max(1, place / NUMBER)} style={{ color: today ? t.colors.onAccent : off ? t.colors.inkMuted : t.colors.ink, lineHeight: NUMBER_LINE }}>

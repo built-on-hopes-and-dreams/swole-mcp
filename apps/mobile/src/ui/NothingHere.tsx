@@ -10,7 +10,7 @@ export function NothingHere({ title, note, leave, onLeave }: { title: string; no
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, paddingTop: insets.top + t.space.xl, paddingHorizontal: t.space.lg, gap: t.space.md }}>
-      <Display size={28}>{title}</Display>
+      <Display>{title}</Display>
       {note ? <Body tone="muted">{note}</Body> : null}
       <GhostButton label={leave} onPress={onLeave} />
     </View>

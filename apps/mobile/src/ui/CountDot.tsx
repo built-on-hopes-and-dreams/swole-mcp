@@ -19,7 +19,7 @@ export function CountDot({ count, style }: { count: number; style: Pick<ViewStyl
         ...style,
       }}
     >
-      <Label allowFontScaling={false} style={{ color: t.colors.onAccent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{count > 99 ? '99+' : String(count)}</Label>
+      <Label allowFontScaling={false} style={{ color: t.colors.onAccent, fontSize: t.type.tiny, lineHeight: 14, fontWeight: '700' }}>{count > 99 ? '99+' : String(count)}</Label>
     </View>
   );
 }

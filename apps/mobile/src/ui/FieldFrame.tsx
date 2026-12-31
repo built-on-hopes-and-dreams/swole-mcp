@@ -65,9 +65,9 @@ export function FieldFrame({
     </View>
   );
   const below = error ? (
-    <Body tone="danger" style={{ fontSize: 13 }} accessibilityLiveRegion="polite">{error}</Body>
+    <Body tone="danger" style={{ fontSize: t.type.detail }} accessibilityLiveRegion="polite">{error}</Body>
   ) : hint ? (
-    typeof hint === 'string' ? <Body tone="muted" style={{ fontSize: 13 }}>{hint}</Body> : hint
+    typeof hint === 'string' ? <Body tone="muted" style={{ fontSize: t.type.detail }}>{hint}</Body> : hint
   ) : null;
   if (beside)
     return (
@@ -158,7 +158,7 @@ export const fieldBoxStyle = (t: Theme, s: BoxState): ViewStyle => {
 export const fieldTextStyle = (t: Theme, grouped = false): TextStyle => ({
   fontFamily: t.fonts.body,
   fontWeight: grouped ? '500' : '700',
-  fontSize: 16,
+  fontSize: t.type.body,
   color: t.colors.ink,
   paddingVertical: t.space.sm,
   // Android gives a text input side padding of its own; the box has it.

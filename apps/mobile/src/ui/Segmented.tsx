@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { haptic } from '../lib/haptics';
@@ -56,20 +56,21 @@ export function Segmented<V extends string | number>({
   };
   const latest = useRef(pick);
   latest.current = pick;
-  const drag = useMemo(() => {
-    const done = (i: number) => latest.current(i);
-    return Gesture.Pan()
-      .activeOffsetX([-10, 10])
-      .failOffsetY([-10, 10])
-      .onUpdate((e) => {
-        at.value = Math.max(0, Math.min(last, e.x / cell - 0.5));
-      })
-      .onEnd(() => {
-        const to = Math.round(at.value);
-        at.value = withTiming(to, { duration: t.motion.base });
-        scheduleOnRN(done, to);
-      });
-  }, [at, cell, last, t.motion.base]);
+  const done = (i: number) => latest.current(i);
+  const drag = usePanGesture({
+    activeOffsetX: [-10, 10],
+    failOffsetY: [-10, 10],
+    onUpdate: (e) => {
+      'worklet';
+      if (cell) at.value = Math.max(0, Math.min(last, e.x / cell - 0.5));
+    },
+    onDeactivate: () => {
+      'worklet';
+      const to = Math.round(at.value);
+      at.value = withTiming(to, { duration: 200 });
+      scheduleOnRN(done, to);
+    },
+  });
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * cell }] }), [cell]);
   const frame = {
     borderRadius: radius,
@@ -110,7 +111,7 @@ function Name({ text, i, at }: { text: string; i: number; at: SharedValue<number
   const { accent, inkMuted } = t.colors;
   const color = useAnimatedStyle(() => ({ color: interpolateColor(Math.min(1, Math.abs(at.value - i)), [0, 1], [accent, inkMuted]) }), [accent, inkMuted, i]);
   return (
-    <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={[{ fontFamily: t.fonts.body, fontWeight: '700', fontSize: 13, lineHeight: 17 }, color]}>
+    <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={[{ fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.detail, lineHeight: 17 }, color]}>
       {text}
     </Animated.Text>
   );

@@ -18,7 +18,7 @@ export function RollingFigure({ text, size }: { text: string; /** Its size on th
   // The phone rounds a line up to whole pixels. A line of just that many, written a little short, is the same in a digit's column of eleven as in one.
   const pixels = PixelRatio.get();
   const line = Math.ceil(figureLineHeight(t, size) * pixels) / pixels;
-  const look: TextStyle = { fontFamily: t.fonts.display, fontWeight: '900', fontSize: size, letterSpacing: size * t.type.figure.tracking, lineHeight: line - 0.25 / pixels, color: t.colors.ink, includeFontPadding: false };
+  const look: TextStyle = { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: size, lineHeight: line - 0.25 / pixels, color: t.colors.ink, includeFontPadding: false };
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row' }}>
       {columnsOf(text).map((c) =>

@@ -13,7 +13,7 @@ export function ExerciseName({ exercise: e, units }: { exercise: WorkoutExercise
   return (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
       <View style={{ flex: 1 }}>
-        <Body weight="700" style={{ fontSize: 18 }} numberOfLines={2}>
+        <Body weight="700" style={{ fontSize: t.type.cardValue }} numberOfLines={2}>
           {e.name}
         </Body>
         {line ? <Label style={{ fontVariant: ['tabular-nums'] }}>{line}</Label> : null}

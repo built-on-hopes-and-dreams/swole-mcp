@@ -101,7 +101,7 @@ export function TemplateOffer({
         <Body tone="muted">You changed the plan in this workout:</Body>
         <View style={{ gap: 4 }}>
           {changes.slice(0, SHOW).map((c, i) => (
-            <Body key={i} style={{ fontSize: 15 }}>
+            <Body key={i} style={{ fontSize: t.type.body }}>
               · {changeLine(c, units)}
             </Body>
           ))}

@@ -154,7 +154,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
                       <View style={{ width: INDEX_W, alignItems: 'center' }}>
                         <MemberBadge member={run.member} />
                       </View>
-                      <Body weight="700" style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
+                      <Body weight="700" style={{ flex: 1, fontSize: t.type.body }} numberOfLines={1}>
                         {e.name}
                       </Body>
                       <TimeSetAction exercise={e} setIds={run.turns.map((x) => x.set.id)} bodyHeight={() => bodyH.value} size={28} />

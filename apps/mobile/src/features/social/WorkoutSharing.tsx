@@ -182,7 +182,7 @@ function TagSheet({ friends, value, onDone, onCancel }: { friends: readonly User
   const [ids, setIds] = useState<string[]>([...value]);
   return (
     <View style={{ gap: t.space.md }}>
-      <Display size={24}>Trained with</Display>
+      <Display>Trained with</Display>
       <ChipSelect
         label="Friends"
         hint={`Up to ${SOCIAL_LIMITS.companionsMax}. Each one is asked before it shows on their profile.`}

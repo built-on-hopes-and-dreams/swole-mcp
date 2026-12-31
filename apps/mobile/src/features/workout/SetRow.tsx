@@ -251,7 +251,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
             if (!a)
               return (
                 <View key={m} style={{ flex: 1, height: WELL_H, alignItems: 'center', justifyContent: 'center' }}>
-                  <Body weight="700" style={{ fontSize: 18, lineHeight: 20, fontVariant: ['tabular-nums'] }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
+                  <Body weight="700" style={{ fontSize: t.type.cardValue, lineHeight: 20, fontVariant: ['tabular-nums'] }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
                     {s.values[m] == null ? '–' : cellText(s.values[m], unit)}
                   </Body>
                 </View>
@@ -281,7 +281,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
         </View>
         {s.note ? (
           <Pressable onPress={openOptions} disabled={!opens} accessibilityRole={opens ? 'button' : 'text'} hitSlop={{ bottom: WELL_SLOP.bottom }} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, paddingBottom: ROW_RIM }}>
-            <Body tone="muted" numberOfLines={2} accessibilityLabel={`Note: ${s.note}`} style={{ fontSize: 14, lineHeight: 19 }}>
+            <Body tone="muted" numberOfLines={2} accessibilityLabel={`Note: ${s.note}`} style={{ fontSize: t.type.detail, lineHeight: 17 }}>
               {s.note}
             </Body>
           </Pressable>

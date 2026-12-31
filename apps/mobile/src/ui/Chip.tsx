@@ -16,7 +16,7 @@ export const CHIP_PAD = 8;
  * words and as tall as the user's text size needs, so put chips in a row that wraps or scrolls (ChipRow),
  * never in equal shares of one.
  */
-export function Chip({ label, glyph, tone = 'ink', active, tall, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph?: GlyphSlot; tone?: 'ink' | 'danger'; active?: boolean; /** One of a sheet's quick picks (ChipGrid). */ tall?: boolean }) {
+export function Chip({ label, glyph, end, tone = 'ink', active, tall, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph?: GlyphSlot; /** After its words: what a tap does to it (a cross takes it off). */ end?: GlyphSlot; tone?: 'ink' | 'danger'; active?: boolean; /** One of a sheet's quick picks (ChipGrid). */ tall?: boolean }) {
   const t = useTheme();
   const press = usePressed(t, p);
   const color = p.disabled ? t.colors.inkMuted : tone === 'danger' ? t.colors.danger : active ? t.colors.accent : t.colors.ink;
@@ -43,7 +43,8 @@ export function Chip({ label, glyph, tone = 'ink', active, tall, ...p }: Omit<Pr
       ]}
     >
       {glyph ? <Glyph name={glyph} size={14} color={color} /> : null}
-      <Label numberOfLines={1} style={[{ color, fontWeight: '700', flexShrink: 1 }, tall && { fontSize: 15, lineHeight: 19, fontVariant: ['tabular-nums'] }]}>{label}</Label>
+      <Label numberOfLines={1} style={[{ color, fontWeight: '700', flexShrink: 1 }, tall && { fontSize: t.type.body, lineHeight: 22, fontVariant: ['tabular-nums'] }]}>{label}</Label>
+      {end ? <Glyph name={end} size={14} color={t.colors.inkMuted} /> : null}
     </AnimatedPressable>
   );
 }

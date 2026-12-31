@@ -74,10 +74,10 @@ function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: 
     <>
       <Glyph name={glyph} size={20} color={tone === 'danger' ? t.colors.danger : onPress ? t.colors.accent : t.colors.inkMuted} />
       <View style={stacked ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }}>
-        {value === undefined ? <Body weight="700" tone={tone ?? 'ink'} style={{ fontSize: 15, lineHeight: 19 }}>{title}</Body> : <Label>{title}</Label>}
+        {value === undefined ? <Body weight="700" tone={tone ?? 'ink'} style={{ fontSize: t.type.body, lineHeight: 22 }}>{title}</Body> : <Label>{title}</Label>}
         {value === undefined ? null : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-            <Body weight="700" style={{ fontSize: 15, lineHeight: 19, flexShrink: 1 }}>{value}</Body>
+            <Body weight="700" style={{ fontSize: t.type.body, lineHeight: 22, flexShrink: 1 }}>{value}</Body>
             {picks ? <Glyph name="chevron.down" size={12} color={t.colors.accent} /> : null}
           </View>
         )}

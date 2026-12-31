@@ -90,13 +90,14 @@ function UsernameHint({ status }: { status: UsernameStatus }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
       {status.state === 'available' ? <Glyph name="check" size={14} color={t.colors.accent} /> : null}
-      <Body tone={status.state === 'available' ? 'accent' : 'muted'} style={{ fontSize: 13 }}>{text}</Body>
+      <Body tone={status.state === 'available' ? 'accent' : 'muted'} style={{ fontSize: t.type.detail }}>{text}</Body>
     </View>
   );
 }
 
 /** `avatar` off where the picture is edited elsewhere (profile hub). */
 export function BasicsFields({ form, email, avatar = true }: { form: BasicsForm; email: string | null; avatar?: boolean }) {
+  const t = useTheme();
   return (
     <FieldStack>
       {avatar ? <AvatarEditor /> : null}
@@ -127,7 +128,7 @@ export function BasicsFields({ form, email, avatar = true }: { form: BasicsForm;
           placeholder="your_handle"
           error={form.errors.username}
           hint={<UsernameHint status={form.status} />}
-          leading={<Body tone="muted" style={{ fontSize: 20 }}>@</Body>}
+          leading={<Body tone="muted" style={{ fontSize: t.type.cardValue }}>@</Body>}
         />
       )}
       {email ? <LockedField label="Email" value={email} why="It comes from the account you sign in with." /> : null}

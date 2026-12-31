@@ -98,7 +98,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
   const mine = () =>
     dialog.sheet((close) => (
       <View style={{ gap: t.space.md }}>
-        <Display size={24}>Your profile</Display>
+        <Display>Your profile</Display>
         {VIEW_AS.map((v) => (
           <GhostButton key={v} label={`See it ${VIEW_AS_LABELS[v].toLowerCase()}`} glyph={VIEW_AS_GLYPHS[v]} onPress={() => close(() => setAs(v))} />
         ))}
@@ -110,7 +110,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
   const more = () =>
     dialog.sheet((close) => (
       <View style={{ gap: t.space.md }}>
-        <Display size={24}>{nameOf(u)}</Display>
+        <Display>{nameOf(u)}</Display>
         {u.relationship === 'friends' ? (
           <>
             <GhostButton label={p.muted ? 'Show their posts in your feed' : 'Mute their posts'} onPress={() => close(() => mute.mutate({ id: u.id, muted: !p.muted }))} />

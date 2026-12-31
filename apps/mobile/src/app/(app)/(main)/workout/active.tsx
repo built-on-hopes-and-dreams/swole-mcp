@@ -445,7 +445,7 @@ function EndSheet({
       <Animated.View style={shakeStyle}>
         <WorkoutTitleInput
           ref={titleRef}
-          size={24}
+          size={t.type.title}
           value={w.name}
           invalid={missing}
           onChange={(n) => {
@@ -454,7 +454,7 @@ function EndSheet({
           }}
         />
       </Animated.View>
-      <SessionClock workout={w} size={32} />
+      <SessionClock workout={w} size={t.type.hero} />
       <StatStrip
         stats={[
           { label: 'Sets', value: `${done}/${sets.length}` },

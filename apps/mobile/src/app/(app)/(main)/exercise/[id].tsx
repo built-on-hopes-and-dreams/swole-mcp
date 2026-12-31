@@ -88,7 +88,7 @@ export default function ExerciseInfo() {
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
               <LiveMark field={[{ tbl: 'exercises', col: 'name' }, { tbl: 'exercise_equipment' }]} style={{ flex: 1, gap: t.space.sm }}>
                 <Label>{ex ? [...ex.equipment.map(equipmentLabel), ex.custom ? 'Yours' : null, ex.deleted ? 'Deleted' : null].filter(Boolean).join(' · ') || 'Exercise' : 'Exercise'}</Label>
-                <Display size={24} numberOfLines={2}>
+                <Display numberOfLines={2}>
                   {ex?.name ?? 'Unknown exercise'}
                 </Display>
               </LiveMark>

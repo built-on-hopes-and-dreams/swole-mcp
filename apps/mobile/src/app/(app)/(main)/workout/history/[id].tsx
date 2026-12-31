@@ -125,7 +125,7 @@ export default function WorkoutDetail() {
         <LiveMark field={[...planFields('workout').exercises, WORKOUT.bodyMassKg]}>
           <Card>
             <Label>{head.label}</Label>
-            <Figure size={32}>{head.text}</Figure>
+            <Figure size={t.type.hero}>{head.text}</Figure>
             <StatStrip stats={supportingStats(stats)} />
           </Card>
         </LiveMark>

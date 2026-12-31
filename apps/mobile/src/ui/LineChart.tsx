@@ -77,8 +77,8 @@ export function LineChart({
   return (
     <View style={{ flexDirection: 'row', width, height }}>
       <View style={{ width: AXIS_W, height, justifyContent: 'space-between', paddingVertical: PAD_Y - 8 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Label numberOfLines={1} style={{ fontSize: 11 }}>{format(top)}</Label>
-        {max !== min ? <Label numberOfLines={1} style={{ fontSize: 11 }}>{format(bottom)}</Label> : null}
+        <Label numberOfLines={1} style={{ fontSize: t.type.tiny }}>{format(top)}</Label>
+        {max !== min ? <Label numberOfLines={1} style={{ fontSize: t.type.tiny }}>{format(bottom)}</Label> : null}
       </View>
       <View style={{ width: plotW, height }}>
         <Svg width={plotW} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

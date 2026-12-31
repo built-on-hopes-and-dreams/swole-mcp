@@ -36,7 +36,7 @@ export function SheetTitle({
       {title != null || aside != null ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
           {lead}
-          <Display size={24} style={{ flex: 1 }} numberOfLines={2}>
+          <Display style={{ flex: 1 }} numberOfLines={2}>
             {title}
           </Display>
           {aside}

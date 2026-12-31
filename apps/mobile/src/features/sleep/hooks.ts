@@ -3,7 +3,7 @@
  * MCP shows at once, X-5): every figure through `list_sleep` (the shared handler), a night's stages and
  * the check-in as aggregates, the data sources for the source line.
  */
-import { manualPrefill, sleepBlockOf } from '@swole/shared';
+import { addDays, manualPrefill, sleepBlockOf } from '@swole/shared';
 import { useAggregate, useLocal, useRows } from '../../data/hooks';
 import { useQuery } from '../../data/query';
 import { useUserScope } from '../../user/UserScope';
@@ -15,6 +15,21 @@ export const CHECKIN_TABLES = ['sleep_checkins', 'sleep_checkin_tags'] as const;
 export function useSleepDay(day: string) {
   const { engine } = useUserScope();
   return useQuery(engine, 'list_sleep', { fromDay: day, toDay: day });
+}
+
+/** How many nights the sleep page draws side by side. */
+const NIGHTS = 7;
+
+/** How long each of the last nights up to `day` was, naps included; null where nothing was recorded. */
+export function useNights(day: string): { day: string; totalSleepS: number | null }[] {
+  const { engine } = useUserScope();
+  const from = addDays(day, 1 - NIGHTS);
+  const read = useQuery(engine, 'list_sleep', { fromDay: from, toDay: day }).data;
+  const by = new Map(read?.days.map((d) => [d.day, d.totalSleepS]));
+  return Array.from({ length: NIGHTS }, (_, i) => {
+    const d = addDays(from, i);
+    return { day: d, totalSleepS: by.get(d) ?? null };
+  });
 }
 
 /** One night with its segments (the hypnogram), or null. */

@@ -165,7 +165,7 @@ export function MuscleSummary({
               <Animated.View style={[{ width: width * PAGES.length, flexDirection: 'row', alignItems: 'flex-start' }, strip]}>
                 <View onLayout={measure(0)} style={[{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.sm }, placed(0)]}>
                   {groups.length === 0 ? (
-                    <Body tone="muted" style={{ fontSize: 14, paddingVertical: t.space.xs }}>
+                    <Body tone="muted" style={{ fontSize: t.type.detail, paddingVertical: t.space.xs }}>
                       {muscles ? 'No muscles set.' : 'Finish a set and the muscles it hit show here'}
                     </Body>
                   ) : (
@@ -227,7 +227,7 @@ function GroupRow({ group: g, max, total }: { group: MuscleGroupStimulus; max: n
         style={({ pressed }) => ({ paddingVertical: 6, gap: 4, opacity: pressed ? 0.6 : 1 })}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-          <Body weight="700" style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>
+          <Body weight="700" style={{ flex: 1, fontSize: t.type.detail }} numberOfLines={1}>
             {g.label}
           </Body>
           {uneven ? <Label>{uneven}</Label> : null}
@@ -241,7 +241,7 @@ function GroupRow({ group: g, max, total }: { group: MuscleGroupStimulus; max: n
           {g.muscles.map((m) => (
             <View key={m.slug} style={{ gap: 3 }}>
               <View style={{ flexDirection: 'row', gap: t.space.sm }}>
-                <Body tone="muted" style={{ flex: 1, fontSize: 13 }} numberOfLines={1}>
+                <Body tone="muted" style={{ flex: 1, fontSize: t.type.detail }} numberOfLines={1}>
                   {m.label}
                 </Body>
                 {sideText(m.work) ? <Label>{sideText(m.work)}</Label> : null}

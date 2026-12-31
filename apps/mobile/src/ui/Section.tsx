@@ -10,7 +10,7 @@ export function Heading({ title, about, end }: { title: string; about?: string; 
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: t.space.md }}>
-      <Body accessibilityRole="header" weight="500" tone="muted" style={{ flexShrink: 1, fontSize: 15, lineHeight: 20 }}>{title}</Body>
+      <Body accessibilityRole="header" weight="500" tone="muted" style={{ flexShrink: 1, fontSize: t.type.body, lineHeight: 22 }}>{title}</Body>
       {about ? <InfoButton title={title} about={[{ text: about }]} /> : null}
       {end ? <View style={{ flex: 1, alignItems: 'flex-end' }}>{end}</View> : null}
     </View>

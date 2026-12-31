@@ -20,7 +20,7 @@ export function LockedField({ label, value, why }: { label: string; value: strin
       <View style={beside ? { flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.sm } : { flex: 1, gap: t.space.xxs, paddingVertical: grouped ? t.space.sm : 0 }} accessible accessibilityLabel={`${label}: ${value}`}>
         {beside ? <Body style={{ width: column }}>{label}</Body> : <Label>{label}</Label>}
         {/* In a group its text starts where an input's does. */}
-        <Body tone={beside ? 'muted' : 'ink'} style={beside ? { flex: 1, paddingLeft: FIELD_PAD } : { fontSize: 18, lineHeight: 24 }}>{value}</Body>
+        <Body tone={beside ? 'muted' : 'ink'} style={beside ? { flex: 1, paddingLeft: FIELD_PAD } : { fontSize: t.type.cardValue, lineHeight: 24 }}>{value}</Body>
       </View>
       <Lock what={label} why={why} />
     </View>

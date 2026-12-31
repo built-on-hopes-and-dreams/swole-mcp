@@ -33,17 +33,18 @@ export const TrainingWeeks = memo(function TrainingWeeks({ weeks, units }: { wee
     weeks: weeks.map((w) => (w.sessions ? f(w) : null)),
     format,
     none: 'No workouts',
-    legend: prs ? `${prs} ${prs === 1 ? 'PR' : 'PRs'} in these weeks` : undefined,
+    note: prs ? `${prs} ${prs === 1 ? 'PR' : 'PRs'}` : undefined,
     more: (i: number) => (weeks[i]!.prs ? `${weeks[i]!.prs} ${weeks[i]!.prs === 1 ? 'PR' : 'PRs'}` : null),
   });
   return (
     <WeeksCard
       weeks={weeks}
       metrics={[
+        // The long ones on top, as on the dashboard.
         metric('Volume', (w) => w.volumeKg, (kg) => formatStat('load', kg, units)),
+        metric('Duration', (w) => w.durationMs, formatLength),
         metric('Workouts', (w) => w.sessions, count),
         metric('Sets', (w) => w.sets, count),
-        metric('Time', (w) => w.durationMs, formatLength),
       ]}
     />
   );
