@@ -151,6 +151,23 @@ export const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Num
 /** Pixels to a dp, times 160, now; and what that is on a phone so many dp wide. */
 export const density = () => Number(sh('wm', 'density').match(/(\d+)\s*$/)[1]);
 export const densityFor = (dpWide) => Math.round((W * 160) / dpWide);
+/**
+ * The phone at another size, dots to an inch and text. Android then draws the app anew from the address it was last opened with, and one
+ * opened meanwhile is lost: so this waits until the same page stands there twice, however slow the phone is.
+ */
+export async function sized(dots, text) {
+  sh('wm', 'density', String(dots));
+  sh('settings', 'put', 'system', 'font_scale', text);
+  await wait(4000);
+  // Without its figures: a running workout counts on.
+  const page = () => seen().map((n) => `${n.text}|${n.says}`.replace(/[\d:.]+/g, '')).join();
+  for (let before = '', i = 0; i < 20; i++) {
+    const now = page();
+    if (now && now === before) return;
+    before = now;
+    await wait(1500);
+  }
+}
 export const dp = (n) => (n * density()) / 160;
 /**
  * What an open sheet writes closer to the phone's side edges than any page does (theme `space.md`). The phone reports a word that

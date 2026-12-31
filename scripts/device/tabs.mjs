@@ -3,7 +3,7 @@
  * them (long-day.mjs): no words may run out of their card or off the screen.
  *   node scripts/device/tabs.mjs <folder for the pictures>
  */
-import { H, W, density, densityFor, drag, find, go, picture, runsOut, seen, sh, use, wait } from './phone.mjs';
+import { density, densityFor, drag, find, go, H, picture, runsOut, seen, sized, use, W, wait } from './phone.mjs';
 
 const TABS = [['dashboard', '/'], ['lifestyle', '/lifestyle'], ['progress', '/progress'], ['library', '/library'], ['network', '/network']];
 const SIZES = [{ name: 'usual', dp: 360, text: '1.0' }, { name: 'narrow', dp: 320, text: '1.3' }];
@@ -16,9 +16,7 @@ await use(async () => {
   await find(/^80 kg$/, { ms: 120_000 });
   try {
     for (const { name, dp, text } of SIZES) {
-      sh('wm', 'density', String(densityFor(dp)));
-      sh('settings', 'put', 'system', 'font_scale', text);
-      await wait(4000);
+      await sized(densityFor(dp), text);
       for (const [tab, path] of TABS) {
         go(path);
         await wait(3500);
@@ -36,8 +34,7 @@ await use(async () => {
       }
     }
   } finally {
-    sh('wm', 'density', String(own));
-    sh('settings', 'put', 'system', 'font_scale', '1.0');
+    await sized(own, '1.0');
   }
   if (faults.size) throw new Error(`words run out of what holds them:\n${[...faults].join('\n')}`);
 });
