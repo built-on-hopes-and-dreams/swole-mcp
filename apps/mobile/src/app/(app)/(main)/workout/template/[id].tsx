@@ -17,7 +17,7 @@ import { useRunningWorkout, useWorkoutActions } from '../../../../../features/wo
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { PlanCards, usePlanCards } from '../../../../../features/workout/PlanCards';
 import { PlanEditorProvider, type PlanEditor } from '../../../../../features/workout/PlanContext';
-import { WorkoutList, workoutDate } from '../../../../../features/workout/WorkoutList';
+import { WorkoutList } from '../../../../../features/workout/WorkoutList';
 import { useTransitionReady } from '../../../../../lib/useTransitionReady';
 import { useUserScope } from '../../../../../user/UserScope';
 import { useTheme } from '../../../../../theme/ThemeProvider';
@@ -29,6 +29,7 @@ import { notSaved } from '../../../../../ui/notice/notSaved';
 import { Screen } from '../../../../../ui/Screen';
 import { Heading } from '../../../../../ui/Section';
 import { Body } from '../../../../../ui/Text';
+import { dayDate } from '../../../../../lib/dates';
 
 const VIEW: PlanEditor = { mode: 'view', plan: 'template', actions: null, brief: true };
 
@@ -59,7 +60,7 @@ export default function TemplateSummary() {
   if (!found) {
     return (
       <Screen title="Template not found">
-        <PageNote>This template is not on this phone. If you made it on another device, it arrives with the next sync.</PageNote>
+        <PageNote>This template isn't on this phone. If you just made it on another device, look again in a moment.</PageNote>
       </Screen>
     );
   }
@@ -104,7 +105,7 @@ export default function TemplateSummary() {
   return (
     <LivePage agent={agent} what="template" title={tpl.name} mark={TEMPLATE.name} footer={footer}>
         <LiveMark field={TEMPLATE.note}>
-          <PageNote>{[deleted ? 'Deleted template' : '', due ? `${routine!.routine.name} · ${dayLabel(due.date)}` : '', planSummary(plan), history[0] ? `last ${workoutDate(history[0].startedAt)}` : ''].filter(Boolean).join(' · ')}</PageNote>
+          <PageNote>{[deleted ? 'Deleted template' : '', due ? `${routine!.routine.name} · ${dayLabel(due.date)}` : '', planSummary(plan), history[0] ? `last ${dayDate(history[0].startedAt)}` : ''].filter(Boolean).join(' · ')}</PageNote>
           {tpl.note ? <Body tone="muted" style={{ paddingHorizontal: t.space.md }}>{tpl.note}</Body> : null}
         </LiveMark>
         {deleted ? null : (

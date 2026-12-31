@@ -3,13 +3,13 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useTemplates, useTemplateEditor } from '../../../../features/templates/hooks';
 import { useOpenTemplateEditor } from '../../../../features/templates/useOpenEditor';
-import { workoutDate } from '../../../../features/workout/WorkoutList';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
+import { dayDate } from '../../../../lib/dates';
 
 /**
  * Library > Templates (ADR 0023): your saved plans, the last used first. Tap one for its summary;
@@ -36,7 +36,7 @@ export default function TemplatesPage() {
 
       {rows.length ? (
         <View style={{ marginTop: t.space.xl }}>
-          <TemplateRows rows={rows} more={({ lastUsed }) => (lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet')} />
+          <TemplateRows rows={rows} more={({ lastUsed }) => (lastUsed ? `last ${dayDate(lastUsed)}` : 'not used yet')} />
         </View>
       ) : null}
     </Screen>

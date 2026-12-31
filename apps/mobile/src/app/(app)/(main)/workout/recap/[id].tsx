@@ -31,6 +31,7 @@ import { Screen } from '../../../../../ui/Screen';
 import { PageNote } from '../../../../../ui/PageNote';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Label } from '../../../../../ui/Text';
+import { shortDate } from '../../../../../lib/dates';
 
 /**
  * After a workout (ADR 0040): the same scoreboard as the running workout, now final. The headline
@@ -132,11 +133,9 @@ export default function Recap() {
             <TextButton label="Every set of this workout" glyph="arrow.forward" onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })} />,
             false,
           )}
-          {isFresh ? <Label>Saved on this phone · syncs when online</Label> : null}
           {plan ? <TemplateOffer workout={w} plan={plan} waitFor={agent.editing} wrap={(c) => block(c)} /> : null}
         </View>
     </LivePage>
   );
 }
 
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short' });

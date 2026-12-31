@@ -61,7 +61,8 @@ export default function Scan() {
       foodDraft.setState({ draft: labelToDraft(parseLabel(labelRows(lines)), barcode) });
       router.replace({ pathname: '/diet/food', params: { draft: '1' } });
     } catch (e) {
-      setMode({ kind: 'label', barcode, why: `Couldn't read the photo${e instanceof Error ? `: ${e.message}` : ''}. Try again in better light.` });
+      console.warn('[scan] reading the label failed:', e);
+      setMode({ kind: 'label', barcode, why: "Couldn't read the photo. Try again in better light." });
     } finally {
       // The photo is not kept (2.5 Label).
       await RNBlobUtil.fs.unlink(pic.uri.replace(/^file:\/\//, '')).catch(() => {});

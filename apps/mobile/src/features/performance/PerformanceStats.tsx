@@ -12,7 +12,7 @@ import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { TextButton } from '../../ui/TextButton';
 import { cardLook } from '../../ui/energy';
 import { Body, Figure, Label } from '../../ui/Text';
-import { shortDate } from '../exercises/present';
+import { shortDate } from '../../lib/dates';
 import { LIBRARY_TABLES } from '../exercises/library';
 import { useFinishedLocal } from '../workout/history';
 import { workoutsWith } from '../workout/read';

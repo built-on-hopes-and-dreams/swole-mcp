@@ -157,7 +157,7 @@ export default function RoutineEditor() {
                   </View>
                 </GroupRow>
                 {form.sequence.map((tid, i) => (
-                  <NavRow
+                  <NavRow badge="template"
                     key={`${tid}-${i}`}
                     title={`${i + 1}. ${templateName(names, tid)}`}
                     end={<IconButton glyph="trash" accessibilityLabel={`Remove ${names.get(tid) ?? 'the deleted template'}`} onPress={() => set({ sequence: form.sequence.filter((_, j) => j !== i) })} />}

@@ -4,6 +4,7 @@
  * phone locked. Every part is looked at before a fault ends the run.
  *   node scripts/device/training.mjs <folder for the pictures>
  */
+import { history } from './history.mjs';
 import { PLAN } from './lifter.mjs';
 import { setSheet } from './set-sheet.mjs';
 import { timerSheet } from './timer-sheet.mjs';
@@ -135,6 +136,10 @@ await use(async () => {
     picture('workout');
     console.log(`workout: ${words()}`);
     if (!seen().some(like(/^Increment$/i))) faults.push('the rule did not say what it did on the card');
+  });
+
+  await part("an exercise's history", async () => {
+    faults.push(...(await history()).map((w) => `an exercise's history, ${w}`));
   });
 
   await part("the timer's sheet", async () => {

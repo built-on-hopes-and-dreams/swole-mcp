@@ -25,7 +25,7 @@ export const FoodRow = memo(function FoodRow({ food, last, units, hide, onOpen, 
   const a = rowAmount(food, last, units);
   const energy = food.energyJ == null ? null : scaled({ energy_j: food.energyJ }, food, a.basisAmount).energy_j!;
   return (
-    <NavRow
+    <NavRow plain
       title={food.name}
       detail={[SOURCE_BADGE[food.sourceId] ?? food.sourceId, food.brand, a.text, energy == null ? 'energy not listed' : energyText(energy, units.energy, hide)].filter(Boolean).join(' · ')}
       hint="Choose how much"

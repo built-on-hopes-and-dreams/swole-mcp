@@ -20,6 +20,8 @@ import { useCardWidth } from '../../../../ui/page';
 import { Card, CardTitle } from '../../../../ui/Card';
 import { Body, Label } from '../../../../ui/Text';
 import { LineChart } from '../../../../ui/LineChart';
+import { whyFailed } from '../../../../ui/notice/notSaved';
+import { yearDate } from '../../../../lib/dates';
 
 /**
  * Your PRs beside a friend's on one exercise (S10). Theirs come from what they let you see; yours
@@ -54,7 +56,7 @@ export default function Compare() {
     <SocialScreen title={`Compare ${name}`}>
       <PageNote>{d ? `You and ${nameOf(d.friend)}` : undefined}</PageNote>
       {d === undefined ? (
-        q.isError ? <Body tone="danger">Couldn't load their PRs. {q.error.message}</Body> : <UserRowsSkeleton />
+        q.isError ? <Body tone="danger">Couldn't load their PRs. {whyFailed(q.error)}</Body> : <UserRowsSkeleton />
       ) : kinds.length === 0 ? (
         <Body tone="muted">No PRs on this exercise yet</Body>
       ) : (
@@ -105,7 +107,7 @@ function PrChart({ title, events, kind }: { title: string; events: readonly Reco
   const points = events
     .filter((e) => e.kind === kind)
     .map((e, i) => {
-      const day = new Date(e.at).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
+      const day = yearDate(e.at);
       return { key: `${i}`, value: e.value, label: `${day}, ${perfValueText(kind, e.value, units)}`, day };
     });
   const shown = points.find((p) => p.key === selected) ?? points[points.length - 1];

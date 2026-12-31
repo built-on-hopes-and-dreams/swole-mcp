@@ -42,7 +42,7 @@ export default function RoutineOverviewScreen() {
   if (!found) {
     return (
       <Screen title="Routine not found">
-        <PageNote>This routine is not on this phone. If you made it on another device, it arrives with the next sync.</PageNote>
+        <PageNote>This routine isn't on this phone. If you just made it on another device, look again in a moment.</PageNote>
       </Screen>
     );
   }
@@ -132,4 +132,4 @@ export default function RoutineOverviewScreen() {
   );
 }
 
-const Detail = ({ label, value }: { label: string; value: string }) => <NavRow title={label} value={value} />;
+const Detail = ({ label, value }: { label: string; value: string }) => <NavRow plain title={label} value={value} />;

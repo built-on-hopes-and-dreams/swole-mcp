@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import { keyOfDay } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
+import { shortDate } from '../lib/dates';
 
 /** A value on a day; `x` is the day's number (calendar dayNumber), so gaps between days stay gaps. */
 export interface TimePoint {
@@ -15,8 +16,7 @@ export interface TimePoint {
 /** A line over more days than this without a reading is drawn dashed and quiet: it joins two readings, it was not measured. */
 const GAP_DAYS = 14;
 
-const MONTH_DAY = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
-const dayText = (n: number) => MONTH_DAY.format(new Date(`${keyOfDay(n)}T12:00:00`));
+const dayText = (n: number) => shortDate(keyOfDay(n));
 
 /**
  * Values over calendar time (the weight trend, body fat by method, one tape site): raw readings as

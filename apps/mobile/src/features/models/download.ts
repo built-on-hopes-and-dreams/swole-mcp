@@ -3,6 +3,7 @@
  * resumable (the downloader keeps a partial file, so a stop loses nothing). Plain code over three
  * small interfaces so every path is tested without the network or the native downloader.
  */
+import { whyFailed } from '../../ui/notice/notSaved';
 
 export interface ModelFile {
   url: string;
@@ -138,7 +139,7 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
         // Stop trying until asked again (the settings line offers a retry).
         wanted = false;
         stopWatching();
-        set({ status: 'failed', progress: progress(), error: e instanceof Error ? e.message : String(e) });
+        set({ status: 'failed', progress: progress(), error: whyFailed(e) });
       }
     }
   };

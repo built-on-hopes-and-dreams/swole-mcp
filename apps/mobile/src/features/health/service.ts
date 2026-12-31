@@ -49,6 +49,7 @@ export async function syncHealth(engine: Engine, o: { background?: boolean; stop
   } catch (e) {
     // The user's data closed under the run (sign-out, ADR 0058): nothing to record, and nowhere to.
     if (e instanceof EngineStoppedError) return;
+    console.warn('[health] a run failed:', e);
     const link = readLink(engine);
     if (link) saveLink(engine, { ...link, lastError: e instanceof Error ? e.message : String(e) });
   }

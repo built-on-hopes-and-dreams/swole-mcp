@@ -14,7 +14,19 @@ export function NavList({ children }: { children: ReactNode }) {
 }
 
 /**
- * One compact tappable row: an icon where the row is an action or a place, its title, and an arrow. `detail`
+ * What a row wears, decided at every place that draws one (ADR 0103): leaving it out doesn't compile. `badge`: a thing of
+ * theirs (a workout, a routine, a template), its icon on a soft disc, so lists read at a glance. `glyph`: a place or an
+ * action. `plain`: neither, such as a reading beside its name or a choice in a sheet. A row that does something here
+ * (`accent`, `danger`) says so in its color and may have an icon.
+ */
+type Kind =
+  | { badge: GlyphSlot; glyph?: undefined; plain?: undefined; tone?: 'ink' | 'accent' | 'danger' }
+  | { glyph: GlyphSlot; badge?: undefined; plain?: undefined; tone?: 'ink' | 'accent' | 'danger' }
+  | { plain: true; badge?: undefined; glyph?: undefined; tone?: 'ink' | 'accent' | 'danger' }
+  | { tone: 'accent' | 'danger'; badge?: undefined; glyph?: undefined; plain?: undefined };
+
+/**
+ * One compact tappable row: its icon, its title, and an arrow. `detail`
  * is for what tells the user's own things apart (a date, a plan's exercises), never for what the row does.
  * Navigates on press, never awaits.
  */
@@ -34,15 +46,11 @@ export function NavRow({
   onLongPress,
   hint,
   menuLabel,
-}: {
+}: Kind & {
   title: string;
   detail?: string;
-  glyph?: GlyphSlot;
-  /** What kind of thing of theirs it is (a workout, a routine, a template): its icon on a soft disc, so lists read at a glance. */
-  badge?: GlyphSlot;
+  /** `tone`: `accent` for something the row does here (add one), `danger` for one that takes something away. Neither goes anywhere, so no arrow. */
   onPress?: () => void;
-  /** `accent`: something the row does here (add one); `danger`: takes something away. Neither goes anywhere, so no arrow. */
-  tone?: 'ink' | 'accent' | 'danger';
   /** A small mark before the arrow, such as a medal. */
   accessory?: ReactNode;
   /** What the mark says to a screen reader ("2 records, best gold"). */

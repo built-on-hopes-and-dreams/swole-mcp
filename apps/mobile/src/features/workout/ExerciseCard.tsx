@@ -94,7 +94,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   open,
   onToggle,
   onSetDone,
-  revealKey,
+  reveal,
   units,
 }: PlanCardProps & { exercise: WorkoutExercise; units: ResolvedUnits }) {
   const t = useTheme();
@@ -135,7 +135,7 @@ export const ExerciseCard = memo(function ExerciseCard({
       bodyH={bodyH}
       open={open}
       onToggle={onToggle}
-      revealKey={revealKey}
+      reveal={reveal}
     >
           {a ? (
             // What is done to the exercise itself, seldom, is in the menu at their end, in words.

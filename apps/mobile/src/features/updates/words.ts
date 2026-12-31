@@ -41,6 +41,3 @@ export function actionOf(offer: Offer | null, workout: boolean, install: Install
 
 export const versionText = (version: string, build: number) => `${version} (${build})`;
 export const releaseVersion = (r: AppRelease) => versionText(r.version, r.build);
-
-/** "2026-12-27" as the phone writes dates. */
-export const dayText = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });

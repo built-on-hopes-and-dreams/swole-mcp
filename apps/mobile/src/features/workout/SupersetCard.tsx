@@ -46,7 +46,7 @@ const sameCard = (a: SupersetCardProps, b: SupersetCardProps) =>
   a.open === b.open &&
   a.onToggle === b.onToggle &&
   a.onSetDone === b.onSetDone &&
-  a.revealKey === b.revealKey &&
+  a.reveal === b.reveal &&
   a.units === b.units &&
   a.block.exercises.length === b.block.exercises.length &&
   a.block.exercises.every((e, i) => e === b.block.exercises[i]);
@@ -58,7 +58,7 @@ type SupersetCardProps = PlanCardProps & { block: Block; units: ResolvedUnits };
  * straight down it. Each exercise has a letter on its own colour; where the next set is another exercise's, a
  * slim line names it, and its sets carry a rail of its colour.
  */
-export const SupersetCard = memo(function SupersetCard({ block: b, index, open, onToggle, onSetDone, revealKey, units }: SupersetCardProps) {
+export const SupersetCard = memo(function SupersetCard({ block: b, index, open, onToggle, onSetDone, reveal, units }: SupersetCardProps) {
   const t = useTheme();
   const ed = usePlanEditor();
   const a = ed.actions;
@@ -123,7 +123,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
       bodyH={bodyH}
       open={open}
       onToggle={onToggle}
-      revealKey={revealKey}
+      reveal={reveal}
     >
           {a ? (
             <CardIcons>

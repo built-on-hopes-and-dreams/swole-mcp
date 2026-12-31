@@ -10,7 +10,8 @@ import { installer } from './phoneInstaller';
 import { updater, useRestart } from './phone';
 import type { Offer } from './updater';
 import { byDay } from './whatsNew';
-import { actionOf, dayText } from './words';
+import { actionOf } from './words';
+import { yearDate } from '../../lib/dates';
 
 /** The one button for what there is to do: look, restart, or install the new build. */
 export function UpdateButton({ offer }: { offer: Offer | null }) {
@@ -37,7 +38,7 @@ export function InstallLine() {
 /** What each update brought, newest first, a day at a time. */
 export function News({ entries }: { entries: readonly WhatsNewEntry[] }) {
   return byDay(entries).map((e) => (
-    <Section key={e.id} title={dayText(e.date)}>
+    <Section key={e.id} title={yearDate(e.date)}>
       {e.items.map((item) => (
         <GroupRow key={item}>
           <Body>{item}</Body>

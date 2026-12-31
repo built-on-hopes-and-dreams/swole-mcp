@@ -15,6 +15,8 @@ export interface Reveal {
   follow: (field: Target) => void;
   /** Bring a block (a card) into view, its top first: as much as fits, never pushing its top out. */
   showBlock: (block: Target) => void;
+  /** Go to a block, as a link into the page: its top at the top of the list, wherever it stands now. */
+  goTo: (block: Target) => void;
 }
 const RevealContext = createContext<Reveal | null>(null);
 /** The fields of a page that are wrong now, for `showProblems`. */
@@ -75,7 +77,7 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
   const spacer = useAnimatedStyle(() => ({ height: open ? padH : padH * shown.value }), [open, padH]);
 
   const reveal = useMemo<Reveal>(() => {
-    const show = (field: Target, block = false) => {
+    const show = (field: Target, block = false, toTop = false) => {
       shownAt.current = y.current;
       // Two frames: the pad spacer is laid out first. In a sheet, once it has risen with the pad.
       const laidOut = (fn: () => void) => (rises > 0 ? setTimeout(fn, t.motion.base + 34) : requestAnimationFrame(() => requestAnimationFrame(fn)));
@@ -86,7 +88,7 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
             // A floating footer lies over the list's end; a block must clear it to be seen.
             const bottom = Math.min(listTop + listH, win.height - padH) - (block ? Math.max(margin, foot) : margin);
             let by = 0;
-            if (fy < top) by = fy - top;
+            if (toTop || fy < top) by = fy - top;
             // A block taller than the view stops with its top at the top.
             else if (fy + fh > bottom) by = block ? Math.min(fy + fh - bottom, fy - top) : fy + fh - bottom;
             if (by === 0) return;
@@ -100,6 +102,7 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
     return {
       show: (field) => show(field),
       showBlock: (block) => show(block, true),
+      goTo: (block) => show(block, true, true),
       follow: (field) => {
         if (shownAt.current !== y.current) show(field);
       },

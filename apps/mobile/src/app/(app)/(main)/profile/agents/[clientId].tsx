@@ -15,6 +15,7 @@ import { Heading, Section } from '../../../../../ui/Section';
 import { Body } from '../../../../../ui/Text';
 import { ToggleRow } from '../../../../../ui/ToggleRow';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
+import { whyFailed } from '../../../../../ui/notice/notSaved';
 
 /**
  * One connected agent: what it may do (applies on its next call), its recent changes with undo,
@@ -38,7 +39,7 @@ export default function AgentScreen() {
         {q.data ? (
           <Body tone="muted">This agent isn't connected any more.</Body>
         ) : q.isError ? (
-          <Body tone="danger">Couldn't load this agent. {q.error.message}</Body>
+          <Body tone="danger">Couldn't load this agent. {whyFailed(q.error)}</Body>
         ) : (
           <View style={{ gap: t.space.md }} accessibilityLabel="Loading agent">
             <Skeleton width="70%" height={22} />
@@ -73,14 +74,14 @@ export default function AgentScreen() {
     if (yes) undo.mutate(changeId);
   };
 
-  const undoError = undo.error instanceof ApiError ? undoErrorMessage(undo.error.code, undo.error.message) : undo.error?.message;
+  const undoError = undo.error ? undoErrorMessage(undo.error instanceof ApiError ? undo.error.code : undefined, whyFailed(undo.error)) : undefined;
 
   return (
     <Screen title={agent.name}>
       <AgentTimes agent={agent} />
       {may.error ? (
         <Body tone="danger" accessibilityLiveRegion="polite" style={{ marginBottom: t.space.md }}>
-          That permission change didn't save and was undone. {may.error.message}
+          That permission change didn't save and was undone. {whyFailed(may.error)}
         </Body>
       ) : null}
 
@@ -112,7 +113,7 @@ export default function AgentScreen() {
         ) : null}
         <ChangeList changes={[...agent.recentChanges, ...older.changes]} onUndo={confirmUndo} undoing={undo.isPending ? (undo.variables ?? null) : null} />
         {older.error ? (
-          <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load older changes. {older.error.message}</Body>
+          <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load older changes. {whyFailed(older.error)}</Body>
         ) : null}
         {older.mayHaveMore ? (
           <GhostButton label={older.loading ? 'Loading…' : 'Show older'} disabled={older.loading} onPress={() => void older.loadMore()} style={{ alignSelf: 'flex-start' }} />

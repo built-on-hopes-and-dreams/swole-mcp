@@ -3,7 +3,8 @@ import { Pressable, View, useWindowDimensions } from 'react-native';
 import { contrastRatio, mixColor, type DateKey } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body, Label } from '../../ui/Text';
-import { dayTitle, monthGrid, type MonthKey } from './month';
+import { monthGrid, type MonthKey } from './month';
+import { dayDate } from '../../lib/dates';
 
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const CELL = `${100 / 7}%` as const;
@@ -62,7 +63,7 @@ function DayCell({ day, inMonth, today, selected, look: { fill = 0, ring, missed
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: !!off }}
-      accessibilityLabel={[`${today ? 'Today, ' : ''}${dayTitle(day)}`, says].filter(Boolean).join(', ')}
+      accessibilityLabel={[`${today ? 'Today, ' : ''}${dayDate(day)}`, says].filter(Boolean).join(', ')}
       disabled={off}
       onPress={onPress}
       // A seventh of the row, as tall as it is wide.

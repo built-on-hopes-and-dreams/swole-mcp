@@ -21,12 +21,13 @@ import { ChipChoice } from '../../ui/ChipSelect';
 import { Field } from '../../ui/Field';
 import { ToggleRow } from '../../ui/ToggleRow';
 import { Body, Display, Label } from '../../ui/Text';
-import { workoutDate } from '../workout/WorkoutList';
 import { postDid } from './present';
 import { PostMedia } from '../media/MediaStrip';
 import type { MediaItem } from '../media/hooks';
 import { COVER_IN_FEED, PostCover, type PostCatalog } from './FeedCard';
 import type { ShareStore } from './shares';
+import { whyFailed } from '../../ui/notice/notSaved';
+import { dayDate } from '../../lib/dates';
 
 export interface ShareScope {
   kind: ShareKind;
@@ -104,7 +105,7 @@ export function ShareComposer({
       await shares.create({ ...scope, workoutId: w.id, caption: caption.trim(), audience, includeNote: scope.kind === 'workout' && includeNote, hideWeights });
       close();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't share it");
+      setError(whyFailed(e));
     }
   };
 
@@ -134,7 +135,7 @@ export function ShareComposer({
                 {ownerName}
               </Body>
               <Label numberOfLines={1}>
-                {[postDid(scope, w), workoutDate(w.startedAt)].join(' · ')}
+                {[postDid(scope, w), dayDate(w.startedAt)].join(' · ')}
               </Label>
             </View>
             <Glyph name="brand.mark" size={20} color={t.colors.accent} />

@@ -71,7 +71,7 @@ export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOp
             return (
               <NavRow
                 key={l.id}
-                title={l.name}
+                plain title={l.name}
                 detail={last ? (relative && !hide ? relativeText(relative.value) : undefined) : 'Not trained in these weeks'}
                 value={last ? liftText(l, last.value, units) : '—'}
                 valueDetail={movedLift(l, pts, units) ?? undefined}

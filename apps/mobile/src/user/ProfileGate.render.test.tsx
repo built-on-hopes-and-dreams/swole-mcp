@@ -59,7 +59,7 @@ async function shown(t: TestContext, row: Rec) {
   });
   // A brand-new phone: the skeleton until the first sync brings the profile row.
   assert.equal(stack.mounts, 0);
-  assert.match(JSON.stringify(r.toJSON()), /Getting your data from Swole/, 'and it says what it waits for');
+  assert.match(JSON.stringify(r.toJSON()), /Getting your data/, 'and it says what it waits for');
   await act(async () => engine.sync());
   assert.equal(engine.status().lastError, null);
   assert.equal(stack.mounts, 1, 'the app is shown once the row is on the phone');
@@ -135,9 +135,9 @@ test('a first load while the server wakes: calls that fail show the skeleton, an
   for (const failure of [NO_ANSWER, Object.assign(new Error('Bad gateway'), { status: 502 }), new ServerTimeoutError()]) {
     await t.test(String(failure), async (t) => {
       const gate = await firstLoad(t, failure);
-      assert.match(gate.text(), /Getting your data from Swole/, 'no wall yet');
+      assert.match(gate.text(), /Getting your data/, 'no wall yet');
       await gate.wait(SERVER_CALL_TIMEOUT_MS - 1);
-      assert.match(gate.text(), /Getting your data from Swole/);
+      assert.match(gate.text(), /Getting your data/);
       gate.heal();
       await gate.sync();
       assert.equal(stack.mounts, 1);
@@ -152,12 +152,12 @@ test('a first load that can’t: offline says so at once; a server that stays si
     assert.match(gate.text(), /You're offline\./);
     // Back online, it goes on by itself.
     await act(async () => onlineManager.setOnline(true));
-    assert.match(gate.text(), /Getting your data from Swole/);
+    assert.match(gate.text(), /Getting your data/);
   });
   await t.test('silent', async (t) => {
     const gate = await firstLoad(t, NO_ANSWER);
     await gate.wait(SERVER_CALL_TIMEOUT_MS);
-    assert.match(gate.text(), /Swole isn't answering\./);
+    assert.match(gate.text(), /Couldn't load your data yet\..*Try again/s);
     assert.doesNotMatch(gate.text(), /offline|Check your connection/);
     gate.heal();
     await gate.sync();
@@ -165,16 +165,16 @@ test('a first load that can’t: offline says so at once; a server that stays si
   });
   await t.test('refused, or failing on the phone: said at once', async (t) => {
     const refused = await firstLoad(t, Object.assign(new Error('No'), { status: 403 }));
-    assert.match(refused.text(), /Couldn't load your data\..*Swole's side/s);
+    assert.match(refused.text(), /Couldn't load your data yet\..*safe in your account/s);
   });
   await t.test('full', async (t) => {
     const full = await firstLoad(t, new Error('database or disk is full'));
-    assert.match(full.text(), /on this phone \(.*disk is full/s);
+    assert.match(full.text(), /out of space/);
   });
   await t.test('wrong', async (t) => {
     const gate = await firstLoad(t, Object.assign(new Error('Internal'), { status: 500 }));
     await gate.wait(SERVER_CALL_TIMEOUT_MS);
-    assert.match(gate.text(), /Couldn't load your data\./);
+    assert.match(gate.text(), /Couldn't load your data yet\./);
     assert.match(gate.text(), /500/);
   });
 });

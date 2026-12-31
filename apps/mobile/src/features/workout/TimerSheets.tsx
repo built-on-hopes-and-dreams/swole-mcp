@@ -162,7 +162,7 @@ export function VoiceNote() {
 }
 
 /** Timers to choose from, each with what it says and when. */
-export const timerRows = (list: readonly Timer[], onPick: (x: Timer) => void) => list.map((x) => <NavRow key={x.id} detail={timerLine(x)} title={x.name} onPress={() => onPick(x)} />);
+export const timerRows = (list: readonly Timer[], onPick: (x: Timer) => void) => list.map((x) => <NavRow badge="stopwatch" key={x.id} detail={timerLine(x)} title={x.name} onPress={() => onPick(x)} />);
 
 /** To the user's timers, or to making the first. */
 const EditTimers = ({ timers, close }: { timers: readonly Timer[]; close: Close }) => (

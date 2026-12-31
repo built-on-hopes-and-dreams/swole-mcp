@@ -26,6 +26,7 @@ import { createPhotoQueue, PHOTO_BUCKET, refusedPhotoIds, settleRefusedRecords, 
 import { createPhotoDeletes, heldPhotoIds, type PhotoDeletes } from './deletes';
 import { createPhotoLock } from './lock';
 import { readPhoto, sweepPhotoFiles, type PhotoKey, type PhotoRead } from './store';
+import { whyFailed } from '../../ui/notice/notSaved';
 
 /** Opened photos kept in memory as data URIs (a compare screen shows two, the timeline's tiles a screenful). */
 const OPENED_PHOTOS = 24;
@@ -167,7 +168,7 @@ async function settle(engine: Engine): Promise<void> {
   try {
     await photoDeletes(engine).settle();
     // Read at each file, so a photo taken meanwhile is kept.
-    // A photo whose record the server refused keeps its copy while "Couldn't sync" lists it (Try again records it).
+    // A photo whose record the server refused keeps its copy while "Didn't save" lists it (Try again records it).
     const kept = (id: string) =>
       engine.read('body_photos', { id }, [], 1).length > 0 ||
       photoQueue(engine).pending().some((i) => i.photoId === id) ||
@@ -175,7 +176,8 @@ async function settle(engine: Engine): Promise<void> {
       refusedPhotoIds(engine.rejected()).includes(id);
     await sweepPhotoFiles(photoFiles(engine.owner), kept);
   } catch (e) {
-    notices.show({ key: 'photo:delete', group: 'photos', title: "A photo didn't delete", body: e instanceof Error ? e.message : String(e) });
+    console.warn('[photos] deleting failed:', e);
+    notices.show({ key: 'photo:delete', group: 'photos', title: "A photo didn't delete", body: whyFailed(e) });
   }
 }
 
@@ -194,7 +196,7 @@ export function startPhotoQueue(engine: Engine): () => void {
       q,
     ).catch((e: unknown) => {
       if (stopped || e instanceof EngineStoppedError) return; // the user's data closed meanwhile: not this user's notice any more
-      notices.show({ key: 'photo:refusals', group: 'photos', title: "A refused photo couldn't be removed", body: e instanceof Error ? e.message : String(e) });
+      console.warn('[photos] a refused photo was not removed, and is tried again with the next one:', e);
     });
   refusals();
   const unRejected = engine.subscribe(['_rejected'], refusals);

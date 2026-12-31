@@ -4,7 +4,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { PrimaryButton } from './Button';
 import { showProblems } from './keypad/KeypadScrollView';
 import { Body } from './Text';
-import { whyNotSaved } from './notice/notSaved';
+import { whyFailed } from './notice/notSaved';
 
 export interface Save {
   /** Save was pressed: fields may show what is wrong with them. */
@@ -40,7 +40,7 @@ export function useSave(problem: string | null, run: () => Promise<unknown>): Sa
         await latest.current.run();
       } catch (e) {
         console.warn('[not saved] a form:', e);
-        setFailed(whyNotSaved(e));
+        setFailed(whyFailed(e));
       } finally {
         busy.current = false;
       }

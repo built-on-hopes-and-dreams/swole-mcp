@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useFinishOnboarding, useProfile } from '../../../features/profile/data';
-import { saveFailure } from '../../../features/sync/refusals';
 import { AboutYouFields, FirstMeasurementsFields, useAboutYouForm, useFirstMeasurementsForm } from '../../../features/profile/forms';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../ui/Button';
@@ -11,6 +10,7 @@ import { Screen } from '../../../ui/Screen';
 import { StepHeader } from '../../../ui/StepHeader';
 import { Body } from '../../../ui/Text';
 import { TextButton } from '../../../ui/TextButton';
+import { whyFailed } from '../../../ui/notice/notSaved';
 
 /**
  * Step 3. Finishing waits for the server (useFinishOnboarding), then the profile gate (not this
@@ -32,7 +32,7 @@ export default function BodyStep() {
     try {
       await finishing.mutateAsync({ ...body.values, ...you.values });
     } catch (e) {
-      setError(saveFailure(e));
+      setError(whyFailed(e));
     }
   };
 

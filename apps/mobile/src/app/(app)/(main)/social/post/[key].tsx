@@ -25,6 +25,7 @@ import { PageNote } from '../../../../../ui/PageNote';
 import { SocialScreen } from '../../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Label } from '../../../../../ui/Text';
+import { whyFailed } from '../../../../../ui/notice/notSaved';
 
 /** One post or workout (S2): cheers, comments, copy it as your template (S9), report it (S4). */
 export default function Post() {
@@ -90,7 +91,7 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
       setCopy({ busy: false, error: null });
       router.push({ pathname: '/workout/template/[id]', params: { id: tplId } });
     } catch (e) {
-      setCopy({ busy: false, error: e instanceof Error ? e.message : "Couldn't copy it" });
+      setCopy({ busy: false, error: whyFailed(e) });
     }
   };
 
@@ -154,7 +155,7 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
                 </View>
               </View>
             ))}
-        <Field label="Add a comment" value={text} onChangeText={setText} maxLength={SOCIAL_LIMITS.commentMax} multiline error={add.isError ? add.error.message : null} />
+        <Field label="Add a comment" value={text} onChangeText={setText} maxLength={SOCIAL_LIMITS.commentMax} multiline error={add.isError ? whyFailed(add.error) : null} />
         <GhostButton label={add.isPending ? 'Posting…' : 'Post comment'} disabled={!text.trim() || add.isPending} onPress={send} />
       </View>
     </SocialScreen>

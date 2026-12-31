@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CommandError } from '@swole/shared';
 import type { RejectedChange } from '../../data/engine';
 import { createNotices } from '../../ui/notice/notices';
-import { postRefusals, saveFailure } from './refusals';
+import { postRefusals } from './refusals';
 
 const refused = (command: string, error: RejectedChange['error']['error'] = 'invalid'): RejectedChange => ({
   changeId: `c-${command}`,
@@ -35,10 +35,4 @@ test('one notice says what did not save and why, and a tap opens the list; a pho
   assert.equal(said.length, 2, 'read out for screen readers');
   stop();
   assert.ok(stopped);
-});
-
-test('a save that waited for the server says why it failed', () => {
-  assert.equal(saveFailure(new CommandError('invalid', 'Finish every step first: sex')), 'Finish every step first: sex');
-  assert.match(saveFailure(new CommandError('internal', 'retry with the same idempotencyKey')), /Something went wrong in Swole/);
-  assert.equal(saveFailure(new Error('offline')), 'offline');
 });

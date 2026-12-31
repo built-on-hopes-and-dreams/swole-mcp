@@ -23,6 +23,7 @@ import { SelectField } from '../../../../ui/SelectField';
 import { Body } from '../../../../ui/Text';
 import { Section } from '../../../../ui/Section';
 import { TileGrid } from '../../../../ui/TileGrid';
+import { whyFailed } from '../../../../ui/notice/notSaved';
 
 /**
  * Privacy and friends (S5, S6, S8, S9, S14, S15): who sees each part of your training, and what
@@ -61,7 +62,7 @@ export default function Privacy() {
 
   return (
     <SocialScreen title="Privacy" about="Agents you connect read only your own training. They never see your friends' data, and can't post or share for you.">
-      {save.isError ? <Body tone="danger">Couldn't save: {save.error.message}</Body> : null}
+      {save.isError ? <Body tone="danger">Couldn't save: {whyFailed(save.error)}</Body> : null}
 
       <View style={{ gap: t.space.xl }}>
         <FormGroup>

@@ -10,7 +10,8 @@ import { Body, Label } from '../../ui/Text';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { ProblemText } from '../../ui/ProblemText';
 import { useGiveUp, useUndoImport } from './data';
-import { amountRows, timeWords } from './words';
+import { amountRows } from './words';
+import { useMoment } from '../../lib/clock';
 
 /** A save or an undo under way. It goes on without the app. */
 export function Saving() {
@@ -29,6 +30,7 @@ export function Saving() {
 /** What came over, bringing over what was logged since, and taking it all back. */
 export function Saved({ view, onAgain }: { view: Extract<SwoleGptView, { state: 'saved' }>; onAgain: () => void }) {
   const t = useTheme();
+  const when = useMoment();
   const dialog = useDialog();
   const undo = useUndoImport();
   const back = useSave(null, () => undo.mutateAsync());
@@ -39,9 +41,9 @@ export function Saved({ view, onAgain }: { view: Extract<SwoleGptView, { state: 
   return (
     <Screen title="SwoleGPT">
       <View style={{ gap: t.space.lg }}>
-        <Section title={`Brought over ${timeWords(view.savedAt)}`}>
+        <Section title={`Brought over ${when(view.savedAt)}`}>
           {amountRows(view.adds).map((a) => (
-            <NavRow key={a.key} title={a.name} value={a.count} />
+            <NavRow plain key={a.key} title={a.name} value={a.count} />
           ))}
         </Section>
         <NavList>
@@ -67,7 +69,7 @@ export function Refused({ view }: { view: Extract<SwoleGptView, { state: 'refuse
             <Label>{p.path}</Label>
           </GroupRow>
         ))}
-        {view.more ? <NavRow title={`${view.more.toLocaleString('en')} more`} /> : null}
+        {view.more ? <NavRow plain title={`${view.more.toLocaleString('en')} more`} /> : null}
       </Section>
     </Screen>
   );

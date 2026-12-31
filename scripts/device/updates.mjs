@@ -117,7 +117,11 @@ await use(async () => {
   await newerApi();
   await startWorkout();
   await finishWorkout();
-  await find(/^Sync is paused$/, { ms: 90_000 });
+  go('/');
+  await wait(3000);
+  if (shows(/[Ss]erver|[Ss]ync/)) fault(`Home speaks of the server: ${words()}`);
+  go('/profile/data');
+  await find(/^Update Swole to back up$/, { ms: 90_000 });
   if (shows(/^Update Swole$/)) fault('held with no update to get');
   picture('too-old-and-nothing-to-get-yet');
   if (saved('Upper and core') !== '1') fault(`the server has ${saved('Upper and core')} workouts, not the one from before it moved on`);
@@ -147,7 +151,7 @@ await use(async () => {
   await restart();
   for (const until = Date.now() + 120_000; Date.now() < until && saved('Upper and core') !== '3'; ) await wait(3000);
   if (saved('Upper and core') !== '3') fault(`after the update the server has ${saved('Upper and core')} workouts of 3`);
-  if (shows(/Sync is paused|^Update Swole$/)) fault(`still too old after the update: ${words()}`);
+  if (shows(/^Update Swole/)) fault(`still too old after the update: ${words()}`);
   picture('back-in-step');
 
   // ── a new Android build ──

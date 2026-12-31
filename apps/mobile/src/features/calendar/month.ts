@@ -84,8 +84,3 @@ export function monthTitle(m: MonthKey, thisYear: string): string {
   const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1));
   return d.toLocaleDateString('en', { month: 'long', year: m.slice(0, 4) === thisYear ? undefined : 'numeric', timeZone: 'UTC' });
 }
-
-/** "Wed 17 December". */
-export function dayTitle(day: DateKey): string {
-  return new Date(dayNumber(day) * 86_400_000).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
-}

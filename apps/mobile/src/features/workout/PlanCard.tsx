@@ -80,6 +80,12 @@ export function AddRow({ label, onPress }: { label: string; onPress: () => void 
 export const cardContentInset = (t: Theme) => t.space.xs + t.effects.stroke + t.space.sm;
 
 
+/** Cards to bring into view, by any of their exercises: one that auto-advance just opened, or (`first`) the one a link into the page is about, which then stands at its top. */
+export interface Reveal {
+  ids: readonly string[];
+  first?: boolean;
+}
+
 /** What the two cards of a plan take from the list they stand in. */
 export interface PlanCardProps {
   /** Position in the plan: orders the keypad's next/previous across cards. */
@@ -89,15 +95,15 @@ export interface PlanCardProps {
   onToggle: (ids: readonly string[], collapsingBy: number) => void;
   /** Live: a set was just ticked; `bodyHeight` reads the open body's height (for the scroll hold). */
   onSetDone?: (id: string, bodyHeight: () => number) => void;
-  /** Changes when this card was opened by auto-advance: scroll it into view once it has opened. */
-  revealKey?: number;
+  /** This card is to be seen once it has opened: a new one each time. */
+  reveal?: Reveal;
 }
 
 /**
  * A card of a plan, for one exercise or a superset: the header that opens it, is held to reorder it and says how far
  * it is, and its body. The first of `ids` is the one it is dragged by.
  */
-export function PlanCard({ ids, name, asks, sets, mark, lead, title, bodyH, open, onToggle, revealKey = 0, children }: Pick<PlanCardProps, 'open' | 'onToggle' | 'revealKey'> & {
+export function PlanCard({ ids, name, asks, sets, mark, lead, title, bodyH, open, onToggle, reveal: shown, children }: Pick<PlanCardProps, 'open' | 'onToggle' | 'reveal'> & {
   ids: readonly string[];
   /** Its name for a screen reader. */
   name: string;
@@ -117,14 +123,14 @@ export function PlanCard({ ids, name, asks, sets, mark, lead, title, bodyH, open
   const live = ed.mode === 'live';
   const done = sets.filter((s) => s.doneAt).length;
   const card = useRef<ComponentRef<typeof View>>(null);
-  const reveal = useRevealAbovePad();
+  const page = useRevealAbovePad();
   const settleMs = t.motion.base + 130;
   useEffect(() => {
-    if (!revealKey) return;
+    if (!shown) return;
     // After the open (and the collapse above it) settles, so the measured position is final.
-    const id = setTimeout(() => reveal?.showBlock(card.current), settleMs);
+    const id = setTimeout(() => shown.first ? page?.goTo(card.current) : page?.showBlock(card.current), settleMs);
     return () => clearTimeout(id);
-  }, [revealKey, reveal, settleMs]);
+  }, [shown, page, settleMs]);
   const header = (
     <Pressable
       onPress={() => {

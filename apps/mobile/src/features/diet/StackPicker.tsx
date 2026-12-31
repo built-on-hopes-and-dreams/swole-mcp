@@ -44,7 +44,7 @@ export function StackPicker({ engine, day, close }: { engine: Engine; day: strin
           {stacks.map((s) => (
             <NavRow
               key={s.id}
-              title={s.name}
+              badge="layers" title={s.name}
               detail={`${stackLine(s, logged)}${s.autoLog && !logged.has(s.id) ? ' · logs itself' : ''}`}
               onPress={() => close(() => void logStack(engine, s, day))}
             />

@@ -36,7 +36,7 @@ export function SlotPick({ title, slots, current, onPick }: { title: string; slo
       <SheetTitle kicker="Meal" title={title} />
       <NavList>
         {slots.map((s) => (
-          <NavRow key={s.id} title={s.name} detail={s.id === current ? 'Now here' : s.usualTime ? clock(s.usualTime) : undefined} onPress={() => onPick(s)} />
+          <NavRow plain key={s.id} title={s.name} detail={s.id === current ? 'Now here' : s.usualTime ? clock(s.usualTime) : undefined} onPress={() => onPick(s)} />
         ))}
       </NavList>
     </View>

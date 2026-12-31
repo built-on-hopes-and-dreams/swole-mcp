@@ -1,13 +1,13 @@
 import { addDays, type DateKey, type RoutineDay, type RoutineOverview } from '@swole/shared';
 import { todayHere } from './form';
+import { dayDate } from '../../lib/dates';
 
-/** "Today", "Tomorrow", or "Wed 16 Dec" (with the year when it isn't this year's). */
+/** "Today", "Tomorrow", or "Wed, 16 Dec" (with the year when it isn't this year's). */
 export function dayLabel(key: DateKey, today: DateKey = todayHere()): string {
   if (key === today) return 'Today';
   if (key === addDays(today, 1)) return 'Tomorrow';
   if (key === addDays(today, -1)) return 'Yesterday';
-  const d = new Date(`${key}T12:00:00Z`);
-  return d.toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', year: key.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric', timeZone: 'UTC' });
+  return dayDate(key, new Date(`${today}T12:00:00`));
 }
 
 export const templateName = (names: ReadonlyMap<string, string>, id: string) => names.get(id) ?? 'Deleted template';

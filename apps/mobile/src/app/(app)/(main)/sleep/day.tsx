@@ -108,9 +108,9 @@ export default function SleepDayScreen() {
                 <TagChips tags={main.tags} onToggle={(tag, on) => toggleTag(main, tag, on)} />
               </Section>
               <Section title="Source">
-                <NavRow title={source(main.sourceId)} detail={main.manual ? 'Entered by hand' : undefined} onPress={() => router.push({ pathname: '/sleep/log', params: { id: main.id } })} />
+                <NavRow plain title={source(main.sourceId)} detail={main.manual ? 'Entered by hand' : undefined} onPress={() => router.push({ pathname: '/sleep/log', params: { id: main.id } })} />
                 {others.map((o) => (
-                  <NavRow
+                  <NavRow plain
                     key={o.id}
                     title={source(o.sourceId)}
                     detail={o.metrics.totalSleepS != null ? durationText(o.metrics.totalSleepS) : undefined}
@@ -125,7 +125,7 @@ export default function SleepDayScreen() {
         {checkin ? (
           <Section title="Check-in">
             <AgentRow root="sleep_checkins" id={day}>
-              <NavRow title={`Rested ${checkin.rested} of 5, quality ${checkin.quality} of 5`} detail={checkin.note || undefined} onPress={() => router.push('/sleep/checkin')} />
+              <NavRow badge="note" title={`Rested ${checkin.rested} of 5, quality ${checkin.quality} of 5`} detail={checkin.note || undefined} onPress={() => router.push('/sleep/checkin')} />
             </AgentRow>
           </Section>
         ) : null}
@@ -133,7 +133,7 @@ export default function SleepDayScreen() {
           <Section title="Naps">
             {naps.map((n) => (
               <AgentRow key={n.id} root="sleep_sessions" id={n.id}>
-                <NavRow
+                <NavRow badge="sleep"
                   title={`${n.metrics.startMin != null ? clock(clockText(n.metrics.startMin)) : ''} – ${n.metrics.endMin != null ? clock(clockText(n.metrics.endMin)) : ''}`}
                   detail={n.metrics.totalSleepS != null ? durationText(n.metrics.totalSleepS) : undefined}
                   onPress={() => router.push({ pathname: '/sleep/log', params: { id: n.id } })}

@@ -31,7 +31,7 @@ export default function ZonePage() {
         contentContainerStyle={{ paddingHorizontal: t.space.md }}
         data={found}
         keyExtractor={(z) => z}
-        renderItem={({ item: z }) => <NavRow title={zoneWords(z)} end={<Radio on={z === zone} />} onPress={() => router.dismissTo({ pathname: '/profile/swolegpt', params: { zone: z } })} />}
+        renderItem={({ item: z }) => <NavRow plain title={zoneWords(z)} end={<Radio on={z === zone} />} onPress={() => router.dismissTo({ pathname: '/profile/swolegpt', params: { zone: z } })} />}
       />
     </Screen>
   );

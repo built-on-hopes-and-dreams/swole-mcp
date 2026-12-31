@@ -219,6 +219,7 @@ async function importNow(engine: Engine, store: HealthStore, background: boolean
       // Stopped part-way (the user signed out): this kind is read again next time, the rest wait.
       if (e instanceof ImportStopped) break;
       // A store that fails for one kind leaves that kind's token where it was: the next run reads it again.
+      console.warn(`[health] reading ${kind} failed:`, e);
       error = e instanceof Error ? e.message : String(e);
     }
   }

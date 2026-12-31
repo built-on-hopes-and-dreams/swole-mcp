@@ -24,7 +24,7 @@ export interface MediaJob {
   added: boolean;
   /** Its row went (with its workout, say) at this time; what is here is kept as long as the bucket keeps its files. */
   goneAt: number | null;
-  /** The server refused its row, which waits under "Couldn't sync". */
+  /** The server refused its row, which waits under "Didn't save". */
   refused: boolean;
   /** The user discarded its workout, which nothing brings back: its files go once the server has taken that. */
   letGo: boolean;
@@ -65,7 +65,7 @@ export interface MediaQueueDeps {
   shrink: (from: string, to: string, cut: { startMs: number; endMs: number }) => Promise<'made' | 'stopped'>;
   drafts: { get<T>(kind: string, id: string): T | null; put(kind: string, id: string, value: unknown): void };
   row: (id: string) => WorkoutMedia | null;
-  /** Its add was refused by the server and still waits under "Couldn't sync". */
+  /** Its add was refused by the server and still waits under "Didn't save". */
   refused: (id: string) => boolean;
   run: <N extends CommandName>(name: N, input: CommandInput<N>) => Promise<unknown>;
   /** Every change made on this phone has had the server's answer. */

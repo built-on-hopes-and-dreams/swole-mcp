@@ -43,6 +43,7 @@ import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { Heading, Section } from '../../../../ui/Section';
 import { ChipWrap } from '../../../../ui/ChipWrap';
+import { whyFailed } from '../../../../ui/notice/notSaved';
 
 type Plan = CommandOutput<'get_nutrition_plan'>['history'][number];
 type Activity = (typeof TARGETS.activityFactors)[number];
@@ -255,7 +256,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         ) : null}
         {calc.error ? (
           <GroupRow>
-            <Label tone="ink">{calc.error.message}</Label>
+            <Label tone="ink">{whyFailed(calc.error)}</Label>
             {missing?.length ? <Label>{`Missing: ${missing.join(', ')}.`}</Label> : null}
             {missing?.some((m) => m === 'a weigh-in' || m === 'height') ? <GhostButton label="Measure" onPress={() => router.push('/body/measure')} /> : null}
             {missing?.includes('birth date') ? <GhostButton label="Open your account" onPress={() => router.push('/profile/account')} /> : null}

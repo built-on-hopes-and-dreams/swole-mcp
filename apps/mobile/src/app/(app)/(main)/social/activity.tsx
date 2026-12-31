@@ -17,6 +17,7 @@ import { GroupRow } from '../../../../ui/FormGroup';
 import { Heading, Section } from '../../../../ui/Section';
 import { TextButton } from '../../../../ui/TextButton';
 import { Body, Label } from '../../../../ui/Text';
+import { whyFailed } from '../../../../ui/notice/notSaved';
 
 /**
  * Behind Network's heart (S2, S15, ADR 0076): requests waiting for your answer, then everything friends did that
@@ -49,7 +50,7 @@ export default function Activity() {
   return (
     <SocialScreen title="Activity">
       <View style={{ gap: t.space.lg }}>
-        {r.data === undefined && r.isError ? <Body tone="danger">Couldn't load friend requests. {r.error.message}</Body> : null}
+        {r.data === undefined && r.isError ? <Body tone="danger">Couldn't load friend requests. {whyFailed(r.error)}</Body> : null}
         {incoming.length ? (
           <View style={{ gap: t.space.sm }}>
             <Heading title="Friend requests" />
@@ -58,7 +59,7 @@ export default function Activity() {
             ))}
           </View>
         ) : null}
-        {q.data === undefined ? q.isError ? <Body tone="danger">Couldn't load what friends did. {q.error.message}</Body> : <UserRowsSkeleton rows={4} /> : null}
+        {q.data === undefined ? q.isError ? <Body tone="danger">Couldn't load what friends did. {whyFailed(q.error)}</Body> : <UserRowsSkeleton rows={4} /> : null}
         {parts.map((p) => (
           <Section key={p.title} title={p.title}>
             {p.items.map((n) => (

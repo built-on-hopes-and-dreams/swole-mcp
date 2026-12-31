@@ -167,7 +167,7 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
 
 // ── refusals that come back through sync ──────────────────────────────────────
 
-/** A refused command as the engine lists it under "Couldn't sync". */
+/** A refused command as the engine lists it under "Didn't save". */
 export interface Refusal {
   changeId: string;
   command: string;
@@ -196,8 +196,8 @@ export interface RefusalDeps {
  * here, so the queue had let it go, and the refusal arrives with a sync): no sealed copy is lost
  * while it can still be recorded, and nothing is left in the bucket once it can't.
  * - A final refusal (FINAL_REFUSALS) is the queue's own refusal, arrived later: the object leaves the
- *   bucket and the copy the phone, the user is told, and it leaves "Couldn't sync".
- * - Any other stays under "Couldn't sync" with its sealed copy kept (refusedPhotoIds), so Try again
+ *   bucket and the copy the phone, the user is told, and it leaves "Didn't save".
+ * - Any other stays under "Didn't save" with its sealed copy kept (refusedPhotoIds), so Try again
  *   records it; once it leaves the list unrecorded (Discard), the object and copy go.
  */
 export async function settleRefusedRecords(d: RefusalDeps, queue: Pick<PhotoQueue, 'forget'>): Promise<void> {

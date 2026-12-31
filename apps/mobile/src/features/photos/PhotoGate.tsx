@@ -45,8 +45,8 @@ export function PhotoGate({ children }: { children: ReactNode }) {
   if (step === 'waiting')
     return (
       <View style={{ gap: t.space.md }}>
-        <Body>Your photo key is saved. Photos open once this phone has synced with your account.</Body>
-        <PrimaryButton label="Sync now" onPress={() => void engine.sync()} />
+        <Body>Your photo key is saved. Your photos aren't on this phone yet.</Body>
+        <PrimaryButton label="Get them" onPress={() => void engine.sync()} />
       </View>
     );
   if (step !== 'open') {

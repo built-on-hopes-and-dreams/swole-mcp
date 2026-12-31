@@ -14,7 +14,6 @@ import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { FuelStrip } from '../../../../../features/workout/FuelStrip';
 import { PlanCards, usePlanCards } from '../../../../../features/workout/PlanCards';
 import { PlanEditorProvider, type PlanEditor } from '../../../../../features/workout/PlanContext';
-import { workoutDate } from '../../../../../features/workout/WorkoutList';
 import { useTransitionReady } from '../../../../../lib/useTransitionReady';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../../user/UserScope';
@@ -30,11 +29,13 @@ import { StatStrip } from '../../../../../ui/StatStrip';
 import { Card } from '../../../../../ui/Card';
 import { Heading } from '../../../../../ui/Section';
 import { Body, Figure, Label } from '../../../../../ui/Text';
-import type { Medal } from '@swole/shared';
+import type { Reveal } from '../../../../../features/workout/PlanCard';
+import { setMedals } from '../../../../../features/performance/present';
 import { rankAgainstLog } from '../../../../../features/performance/records';
 import { RecordList, prCount } from '../../../../../features/performance/RecordList';
 import { WorkoutSharing, useShareComposer } from '../../../../../features/social/WorkoutSharing';
 import { waitLine } from '../../../../../features/live/waitLine';
+import { dayDate } from '../../../../../lib/dates';
 
 /**
  * One finished workout (ADR 0023): every exercise and set in the same cards as the active
@@ -45,7 +46,8 @@ import { waitLine } from '../../../../../features/live/waitLine';
 export default function WorkoutDetail() {
   const t = useTheme();
   const ready = useTransitionReady();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `at`: the exercise of it the page opens at.
+  const { id, at } = useLocalSearchParams<{ id: string; at?: string }>();
   const w = useWorkout(id);
   const { profile, units } = useProfile();
   const basis = useStatBasis();
@@ -58,13 +60,13 @@ export default function WorkoutDetail() {
   const [failed, setFailed] = useState(false);
   const share = useShareComposer(w);
   const { openIds, toggle } = usePlanCards(() => w?.exercises.map((e) => e.id) ?? []);
+  const reveal = useMemo<Reveal | undefined>(() => (at ? { ids: [at], first: true } : undefined), [at]);
   // Medals are the ones stored when it finished (records are events); the set detail is ranked
   // against the log now, after the screen has slid in (ADR 0003).
   const fallbackKg = profile.bodyMassKg;
   const ranks = useMemo(() => (w && ready ? rankAgainstLog(engine, library, w, fallbackKg) : null), [w, ready, engine, library, fallbackKg]);
   const view = useMemo<PlanEditor>(() => {
-    const medals = new Map<string, Medal>();
-    for (const r of w?.records ?? []) if (r.setId && (medals.get(r.setId) ?? 4) > r.rank) medals.set(r.setId, r.rank as Medal);
+    const medals = setMedals(w?.records ?? []);
     return {
       mode: 'view',
       plan: 'workout',
@@ -103,14 +105,14 @@ export default function WorkoutDetail() {
   return (
     <LivePage agent={agent} what="workout" title={w.name} mark={WORKOUT.name}>
         <LiveMark field={[WORKOUT.note, WORKOUT.startedAt, WORKOUT.endedAt]}>
-          <PageNote>{[`${workoutDate(w.startedAt)} · ${lengthOf(w)}`, w.note].filter(Boolean).join('\n')}</PageNote>
+          <PageNote>{[`${dayDate(w.startedAt)} · ${lengthOf(w)}`, w.note].filter(Boolean).join('\n')}</PageNote>
         </LiveMark>
 
         {from ? (
           <View style={{ marginBottom: t.space.lg }}>
             <NavList>
               <NavRow
-                detail={from.deleted ? 'From a deleted template' : 'From template'}
+                badge="template" detail={from.deleted ? 'From a deleted template' : 'From template'}
                 title={from.template.name}
                 onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: from.template.id } })}
               />
@@ -140,7 +142,7 @@ export default function WorkoutDetail() {
 
         <View style={{ marginTop: t.space.lg, marginHorizontal: -pageEdge(t) }}>
           <PlanEditorProvider value={view}>
-            <PlanCards exercises={w.exercises} units={units} openIds={openIds} onToggle={toggle} ready={ready} empty="No sets were logged." />
+            <PlanCards exercises={w.exercises} units={units} openIds={openIds} onToggle={toggle} ready={ready} reveal={reveal} empty="No sets were logged." />
           </PlanEditorProvider>
         </View>
 
@@ -160,7 +162,7 @@ export default function WorkoutDetail() {
           <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
             {saved ? (
               <NavList>
-                <NavRow detail="Saved as a template" title={saved.name} onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: saved.id } })} />
+                <NavRow badge="template" detail="Saved as a template" title={saved.name} onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: saved.id } })} />
               </NavList>
             ) : (
               <>

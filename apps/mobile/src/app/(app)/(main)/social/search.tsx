@@ -12,6 +12,7 @@ import { SearchField } from '../../../../ui/SearchField';
 import { Section } from '../../../../ui/Section';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Body } from '../../../../ui/Text';
+import { whyFailed } from '../../../../ui/notice/notSaved';
 
 /** Find people by username or name (S3); until you type, your friends. Private accounts show too, unless they turned search off (S6). */
 export default function SearchPeople() {
@@ -32,7 +33,7 @@ export default function SearchPeople() {
               <NavRow glyph="qr" title="Scan a QR code" onPress={() => router.push('/social/qr')} />
             </NavList>
             {friends.data === undefined ? (
-              friends.isError ? <Body tone="danger">Couldn't load your friends. {friends.error.message}</Body> : <UserRowsSkeleton />
+              friends.isError ? <Body tone="danger">Couldn't load your friends. {whyFailed(friends.error)}</Body> : <UserRowsSkeleton />
             ) : friends.data.length ? (
               <Section title="Your friends">
                 {friends.data.map((f) => (
@@ -42,7 +43,7 @@ export default function SearchPeople() {
             ) : null}
           </View>
         ) : r.data === undefined ? (
-          r.isError ? <Body tone="danger">Couldn't search. {r.error.message}</Body> : <UserRowsSkeleton />
+          r.isError ? <Body tone="danger">Couldn't search. {whyFailed(r.error)}</Body> : <UserRowsSkeleton />
         ) : r.data.length === 0 ? (
           <Body tone="muted">No one matches “{query.trim()}”</Body>
         ) : (

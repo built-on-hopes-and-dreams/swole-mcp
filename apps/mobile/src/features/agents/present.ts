@@ -1,4 +1,5 @@
 import { AGENT_RECENT_CHANGES, AGENT_SCOPES, SCOPE_LABELS, commandByName, type AgentScope, type AggregateName, type ChangeSummary } from '@swole/shared';
+import { shortDate } from '../../lib/dates';
 
 /** What each kind of document (an aggregate) is called in a change line. */
 const ENTITY_NAMES: Record<AggregateName, string> = {
@@ -72,9 +73,7 @@ export function agoLabel(iso: string | null, now: number): string {
   if (d < DAY) return `${Math.floor(d / HOUR)} h ago`;
   if (d < 2 * DAY) return 'yesterday';
   if (d < 7 * DAY) return `${Math.floor(d / DAY)} days ago`;
-  const date = new Date(at);
-  const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return date.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  return shortDate(new Date(at), new Date(now));
 }
 
 /** The write permissions it holds, in the order the consent page shows them; read is implied. */
@@ -128,7 +127,7 @@ export function undoErrorMessage(code: string | undefined, fallback: string): st
     case 'not_found':
       return 'That change is no longer on record.';
     case 'internal':
-      return "Swole couldn't finish the undo. If the change below doesn't show as undone, try again.";
+      return "If the change below doesn't show as undone, try again.";
     default:
       return fallback;
   }

@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { addDays, deviceDay, localIsoTime } from '@swole/shared';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
+import { dayDate } from '../../lib/dates';
 
 export const lifestyleDay = createStore<{ picked: string | null }>(() => ({ picked: null }));
 
@@ -47,14 +48,12 @@ function subscribeMidnight(fn: () => void) {
   };
 }
 
-const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-
 /** "Today", "Yesterday", else "Mon, 14 Dec". */
 export function dayTitle(day: string, now = new Date()): string {
   const t = today(now);
   if (day === t) return 'Today';
   if (day === addDays(t, -1)) return 'Yesterday';
-  return WEEKDAY.format(new Date(`${day}T12:00:00`));
+  return dayDate(day, now);
 }
 
 /** The same inside a sentence: "today", "yesterday", else "Mon, 14 Dec", which keeps its capitals. */

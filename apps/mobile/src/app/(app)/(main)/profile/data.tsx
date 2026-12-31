@@ -16,6 +16,8 @@ import { Section } from '../../../../ui/Section';
 import { NavRow } from '../../../../ui/NavRow';
 import { Body } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
+import { whyFailed } from '../../../../ui/notice/notSaved';
+import { Backup } from '../../../../features/sync/Backup';
 
 type Status = { tone: 'muted' | 'success' | 'danger'; text: string } | null;
 
@@ -39,7 +41,7 @@ export default function YourData() {
 
   const runExport = async () => {
     setExporting(true);
-    setExported({ tone: 'muted', text: 'Syncing, then gathering your data…' });
+    setExported({ tone: 'muted', text: 'Gathering your data…' });
     try {
       const { missingPhotos } = await shareExport(engine);
       setExported(
@@ -48,7 +50,8 @@ export default function YourData() {
           : { tone: 'success', text: 'Your data is ready in the share sheet.' },
       );
     } catch (e) {
-      setExported({ tone: 'danger', text: e instanceof ExportNotReady ? e.message : `The export failed. ${e instanceof Error ? e.message : ''}`.trim() });
+      console.warn('[export] failed:', e);
+      setExported({ tone: 'danger', text: e instanceof ExportNotReady ? e.message : `The export failed. ${whyFailed(e)}` });
     } finally {
       setExporting(false);
     }
@@ -69,7 +72,7 @@ export default function YourData() {
     try {
       await deleteAccount(userId, confirm.trim());
     } catch (e) {
-      setDeleteError(e instanceof Error ? e.message : String(e));
+      setDeleteError(whyFailed(e));
       setDeleting(false);
     }
   };
@@ -77,6 +80,7 @@ export default function YourData() {
   return (
     <Screen title="Your data">
       <View style={{ gap: t.space.xl }}>
+      <Backup />
       <Section title="Export" about="A zip with every table as CSV, and your progress photos.">
         {exported ? (
           <GroupRow>

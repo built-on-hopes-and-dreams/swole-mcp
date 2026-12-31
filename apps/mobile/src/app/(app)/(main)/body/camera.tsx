@@ -19,6 +19,8 @@ import { notices } from '../../../../ui/notice/notices';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 import { pageEdge } from '../../../../ui/page';
+import { whyFailed } from '../../../../ui/notice/notSaved';
+import { Said } from '../../../../lib/said';
 
 type Pose = (typeof PHOTO_POSES)[number];
 
@@ -30,7 +32,7 @@ function inTime<T extends { uri: string }>(picture: Promise<T>): Promise<T> {
     let late = false;
     const timer = setTimeout(() => {
       late = true;
-      no(new Error('The camera didn’t answer. Try again.'));
+      no(new Said('The camera didn’t answer. Try again.'));
     }, CAPTURE_MS);
     picture.then(
       (p) => (late ? void discardPicture(p.uri) : yes(p)),
@@ -96,7 +98,7 @@ function Camera() {
     if (busy || !key) return;
     setBusy(true);
     try {
-      if (!camera.current) throw new Error('The camera isn’t open. Go back and open it again.');
+      if (!camera.current) throw new Said('The camera isn’t open. Go back and open it again.');
       const pic = await inTime(camera.current.takePictureAsync({ quality: 1, exif: false }));
       const { jpeg, width: w, height: h } = await preparePicture(pic.uri, pic.width, pic.height);
       const id = engine.uuid();
@@ -107,7 +109,7 @@ function Camera() {
       const next = PHOTO_POSES.find((p) => !done.includes(p));
       if (next) setPose(next);
     } catch (e) {
-      notices.show({ key: 'photo:take', group: 'photos', title: "That photo didn't save", body: e instanceof Error ? e.message : String(e) });
+      notices.show({ key: 'photo:take', group: 'photos', title: "That photo didn't save", body: whyFailed(e) });
     } finally {
       setBusy(false);
     }

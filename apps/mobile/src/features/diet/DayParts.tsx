@@ -78,7 +78,7 @@ export const EntryRow = memo(function EntryRow({ e, basisUnit, units, hide, onPr
   const protein = e.values.protein_g;
   return (
     <AgentRow root="food_entries" id={e.id}>
-      <NavRow
+      <NavRow plain
         title={e.name}
         detail={`${clock(clockOf(e.at))} · ${e.foodId ? portionText(e, basisUnit, units) : 'Quick add'}${e.note ? ` · ${e.note}` : ''}`}
         onPress={onPress}

@@ -8,11 +8,13 @@
  * A restored key is kept on the same condition. RN-free.
  */
 import { CommandError } from '@swole/shared';
+import type { SyncStatus } from '../../data/engine';
 import { keyIdOf } from './crypto';
+import { whyFailed } from '../../ui/notice/notSaved';
 
 export interface KeySetupEngine {
   sync(): Promise<void>;
-  status(): { lastError: string | null; timedOut: boolean; upgradeRequired: boolean };
+  status(): Pick<SyncStatus, 'fault' | 'upgradeRequired'>;
   run(name: string, input: unknown): Promise<{ changeId: string | null }>;
   read(table: string): Record<string, unknown>[];
   rejected(): readonly { changeId: string; command: string; input: unknown }[];
@@ -28,7 +30,7 @@ const accountKey = (e: KeySetupEngine): string | null => {
   return row ? String(row.key_id) : null;
 };
 
-/** Drops a refused naming of `keyId` from "Couldn't sync": the screen says another key is named. */
+/** Drops a refused naming of `keyId` from "Didn't save": the screen says another key is named. */
 function discardRefusedNaming(engine: KeySetupEngine, keyId: string): void {
   for (const r of engine.rejected()) if (r.command === 'set_photo_key' && (r.input as { keyId: string }).keyId === keyId) engine.discard(r.changeId);
 }
@@ -38,8 +40,7 @@ async function synced(engine: KeySetupEngine): Promise<string | null> {
   await engine.sync();
   const s = engine.status();
   if (s.upgradeRequired) return 'Update Swole to set up your photo key.';
-  if (s.timedOut) return "Swole's server didn't answer in time. Try again in a minute: your account has to record your photo key first.";
-  if (s.lastError) return 'Connect to the internet to set up your photo key: your account has to record it first.';
+  if (s.fault) return `Your key isn't set up yet. ${whyFailed({ status: s.fault === 'silent' ? 0 : 500 })}`;
   return null;
 }
 
@@ -47,7 +48,7 @@ async function synced(engine: KeySetupEngine): Promise<string | null> {
  * Pulls to the head, then answers whether the key this screen made (`ownKeyId`) may be named and kept
  * now: `ready` when the account names no key, or names this one (an "I've saved it" that went out
  * offline named it; saving it again keeps it), `taken` when it names another (a refused offline naming
- * of this key then leaves "Couldn't sync", since the screen says so).
+ * of this key then leaves "Didn't save", since the screen says so).
  */
 export async function checkKeySetup(engine: KeySetupEngine, ownKeyId: string): Promise<Exclude<KeySetup, { kind: 'checking' }>> {
   const offline = await synced(engine);
@@ -60,7 +61,7 @@ export async function checkKeySetup(engine: KeySetupEngine, ownKeyId: string): P
 
 /**
  * Names `key` for the account and keeps it (`keep`) once a sync shows the account naming it.
- * `taken`: another phone named a key first (nothing kept; the refused naming leaves "Couldn't sync",
+ * `taken`: another phone named a key first (nothing kept; the refused naming leaves "Didn't save",
  * since this screen says so). `offline`: the sync failed; nothing kept, and Try again (checkKeySetup,
  * which counts this key as the screen's own) brings "I've saved it" back to finish it. `naming` is the
  * change this call queued (null when the phone already showed the key named), for discardUnkeptNaming.
@@ -94,7 +95,7 @@ export async function nameNewPhotoKey(
  * Takes back a naming the Create screen queued for a key the phone never kept (the user left after an
  * offline "I've saved it"): undone (if the server then refuses the naming, neither is listed: the
  * engine drops a refusal of what was already undone), or, once the server refused it, dropped from
- * "Couldn't sync". Only leaving the screen does this: if the app is killed there, the naming stays queued.
+ * "Didn't save". Only leaving the screen does this: if the app is killed there, the naming stays queued.
  */
 export async function discardUnkeptNaming(engine: KeySetupEngine, changeId: string): Promise<void> {
   if (engine.rejected().some((r) => r.changeId === changeId)) return engine.discard(changeId);

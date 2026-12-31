@@ -9,7 +9,7 @@
  *   cursor, a page per SQLite transaction: rows a pending command touched go to `_shadow` (the server's
  *   truth), every other row straight into the mirror; acknowledged mutations leave the queue and each
  *   key they touched is rebuilt from shadow plus what is still pending. A refused command flips to the
- *   server's truth and is listed under "Couldn't sync"; a row left pointing at something gone is
+ *   server's truth and is listed under "Didn't save"; a row left pointing at something gone is
  *   parked and its command marked `conflicted` ("Waiting on sync").
  * - Snapshot on first sync, after an update that changed the mirror (data/upgrade.ts), and when the server's log no longer reaches the cursor; the device catalogue
  *   (`cat`) is brought up to the release a page names before the page is applied.
@@ -52,6 +52,7 @@ import { createSnapshotStaging, dropSnapshotStaging, readMeta, stagingTable, wri
 import { sqliteFailure, type SqlDb, type SqlValue } from './sqlite';
 import { LocalStore, LocalTx, ReadingTx } from './store';
 import { LocalWriter, referencingRows, referrersOf } from './writer';
+import { Said } from '../lib/said';
 
 // ── the server, as the engine needs it ─────────────────────────────────────────────────────────
 
@@ -126,7 +127,7 @@ export type MutationAnswer =
  * (the pull failed, and once more): the change is saved and shows with a later sync, so its caller
  * treats it as done (a username is locked) and never sends another.
  */
-export class SavedNotShownError extends Error {
+export class SavedNotShownError extends Said {
   constructor() {
     super("Saved, but it isn't showing on this phone yet. It will once you're back online.");
     this.name = 'SavedNotShownError';
@@ -164,7 +165,7 @@ export class ConnectionLostError extends Error implements TransportError {
   }
 }
 
-/** A command the server refused: shown under "Couldn't sync" with Try again and Discard. */
+/** A command the server refused: shown under "Didn't save" with Try again and Discard. */
 export interface RejectedChange {
   changeId: string;
   command: string;
@@ -183,6 +184,8 @@ const faultOf = (e: unknown): SyncFault | null => {
 export interface SyncStatus {
   /** Commands not yet acknowledged. */
   pending: number;
+  /** When the oldest of them was made; null with none. */
+  waitingSince: string | null;
   /** Of those, the ones whose preview points at something gone ("Waiting on sync"). */
   conflicted: number;
   rejected: number;
@@ -190,11 +193,6 @@ export interface SyncStatus {
   upgradeRequired: boolean;
   /** The last sync's failure, null after a good one. */
   lastError: string | null;
-  /**
-   * The last sync failed because a server call got no answer within SERVER_CALL_TIMEOUT_MS
-   * (ServerTimeoutError): the phone reached out but nothing came back, as opposed to offline.
-   */
-  timedOut: boolean;
   /**
    * What the last sync failed at, null after a good one: no answer (`silent`), a server in trouble (`server`,
    * 5xx, as while it wakes), an answer that says no (`refused`), or the phone's own storage (`phone`).
@@ -248,7 +246,7 @@ export interface Engine {
   /**
    * Runs several commands as one: one SQLite transaction, so on the phone either every one applies or
    * none does (an editor's save never half-lands). Each is still its own mutation, in `groupId`, sent
-   * and answered on its own; a refusal at the server lists that part under "Couldn't sync".
+   * and answered on its own; a refusal at the server lists that part under "Didn't save".
    * `changeId`: as for `run`, so a later command can name the rows an earlier one makes.
    */
   runAll(commands: readonly GroupCommand[], o?: { groupId?: string }): Promise<RunResult[]>;
@@ -260,7 +258,7 @@ export interface Engine {
   /**
    * Queues a command the phone can't preview (undoing an agent's change: the phone's own log doesn't
    * hold it). It is pushed in order like any other; its rows arrive with the pull, and a refusal is
-   * listed under "Couldn't sync".
+   * listed under "Didn't save".
    */
   queue(name: string, input: unknown): Promise<string>;
   /** Undoes a change (an editor save's whole group): the same command agents use. */
@@ -314,7 +312,7 @@ export interface Engine {
   signal(p: { seq: number; clientId: string | null }): void;
   status(): SyncStatus;
   /**
-   * What the server refused, newest first, for "Couldn't sync". A change the user had already undone
+   * What the server refused, newest first, for "Didn't save". A change the user had already undone
    * here is not listed, nor is its undo (the server never made it), unless the undo was refused for
    * another part of the same save: then both are.
    */
@@ -336,7 +334,7 @@ export interface Engine {
   /** A pushed command's answer (its notices: `overwrote`, `renamed`), as soon as it comes. */
   onAnswer(fn: (changeId: string, answer: MutationAnswer) => void): () => void;
   /**
-   * Changes that just joined "Couldn't sync", as the mirror goes back to the server's rows: what the user
+   * Changes that just joined "Didn't save", as the mirror goes back to the server's rows: what the user
    * saw saved is not. The one place a refusal is told, so none can pass unseen.
    */
   onRefused(fn: (refused: readonly RejectedChange[]) => void): () => void;
@@ -461,7 +459,7 @@ export function createEngine(deps: EngineDeps): Engine {
   /**
    * Server-only commands whose caller is waiting for the answer (engine.online), by change id. Held in
    * memory, never stored: once the app is killed no caller is left, so a refusal acknowledged after a
-   * restart is listed under "Couldn't sync" like any other command's.
+   * restart is listed under "Didn't save" like any other command's.
    */
   const awaited = new Set<string>();
   const safely = (f: () => void) => {
@@ -1249,9 +1247,9 @@ export function createEngine(deps: EngineDeps): Engine {
       void sync();
     },
     status() {
-      const c = sql.getFirstSync<{ n: number; k: number }>(`SELECT count(*) AS n, coalesce(sum(state = 'conflicted'), 0) AS k FROM _pending`)!;
+      const c = sql.getFirstSync<{ n: number; k: number; since: string | null }>(`SELECT count(*) AS n, coalesce(sum(state = 'conflicted'), 0) AS k, min(issued_at) AS since FROM _pending`)!;
       const r = sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _rejected WHERE undone_by_id IS NULL')!;
-      return { pending: c.n, conflicted: c.k, rejected: r.n, upgradeRequired, lastError, timedOut: lastFailure instanceof ServerTimeoutError, fault: faultOf(lastFailure), snapshotting };
+      return { pending: c.n, waitingSince: c.since, conflicted: c.k, rejected: r.n, upgradeRequired, lastError, fault: faultOf(lastFailure), snapshotting };
     },
     rejected: readRejected,
     async retry(changeId) {

@@ -6,6 +6,7 @@ import { useOnline } from '../lib/useOnline';
 import { useTheme } from '../theme/ThemeProvider';
 import { GateError, GateSkeleton } from './Gate';
 import { useUserScope } from './UserScope';
+import { LATER, whyFailed } from '../ui/notice/notSaved';
 
 /** What the gate reads of the profile row: whether the first sync brought it, and whether onboarding is done. */
 type ProfileState = 'missing' | 'new' | 'onboarded';
@@ -78,16 +79,12 @@ function FirstLoad({ engine }: { engine: Engine }) {
   // No answer, or a server in trouble, may be one that is waking.
   const waking = sync.fault === 'silent' || sync.fault === 'server';
   const failed = sync.fault != null && !sync.snapshotting && (!waking || !online || waited);
-  if (!failed) return <GateSkeleton progress={{ label: 'Getting your data from Swole. This happens once on this phone and needs the internet. It can take a minute if the server was asleep.' }} />;
+  if (!failed) return <GateSkeleton progress={{ label: 'Getting your data. This happens once on this phone, needs the internet and can take a minute.' }} />;
   const [title, words] = sync.upgradeRequired
-    ? ['Update Swole.', "This version is too old to load your data. Swole is looking for the new one."]
+    ? ['Update Swole.', "This version is too old to load your data."]
     : !online
-      ? ["You're offline.", 'Swole needs the internet once to get your data onto this phone. Connect, and it goes on by itself.']
-      : sync.fault === 'phone'
-        ? ["Couldn't load your data.", `Something went wrong storing it on this phone (${sync.lastError}). Your data is safe on Swole.`]
-        : sync.fault !== 'silent'
-          ? ["Couldn't load your data.", `Your connection works, but something went wrong on Swole's side (${sync.lastError}). Your data is safe there. Swole keeps trying.`]
-          : ["Swole isn't answering.", "Your phone is online, but Swole's server hasn't answered yet. Swole keeps trying, and you can try now."];
+      ? ["You're offline.", 'Getting your data needs the internet once. Connect, and it goes on by itself.']
+      : ["Couldn't load your data yet.", `It is safe in your account. ${sync.fault === 'phone' ? whyFailed({ message: sync.lastError }) : LATER}`];
   return (
     <GateError title={title!} retry={retry} retrying={retrying}>
       {words}

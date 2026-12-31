@@ -17,7 +17,8 @@ import { ruleLine } from '../exercises/progression';
 import { useProfile } from '../profile/data';
 import { ASKS, NOTHING_CHOSEN, saveOf, unsettled, withOffer, type Both, type Choices } from './choices';
 import { useGiveUp, useSaveImport } from './data';
-import { amountRows, dayWords, spanWords, timeWords } from './words';
+import { amountRows, dayWords, spanWords } from './words';
+import { useMoment } from '../../lib/clock';
 
 const KEEP: { value: Both; label: string }[] = [
   { value: 'both', label: 'Keep both' },
@@ -32,6 +33,7 @@ const NO_RULE = { none: 'Swole has no rule like it', has_rule: 'It has a rule in
 /** Everything the import would do, before it does it: what comes over, what is theirs to choose, what changes and what stays behind. */
 export function Review({ review: r, failure }: { review: SwoleGptReview; failure: string | null }) {
   const t = useTheme();
+  const when = useMoment();
   const { units } = useProfile();
   const [c, setC] = useState<Choices>(NOTHING_CHOSEN);
   const saving = useSaveImport();
@@ -53,10 +55,10 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
       <View style={{ gap: t.space.lg }}>
         <Section title="Coming over">
           {adds.map((a) => (
-            <NavRow key={a.key} title={a.name} value={a.count} />
+            <NavRow plain key={a.key} title={a.name} value={a.count} />
           ))}
         </Section>
-        <FoldGroups demand={save.tried ? open : null} asked={save.presses} folds={foldsOf(r, c, setC, units)} />
+        <FoldGroups demand={save.tried ? open : null} asked={save.presses} folds={foldsOf(r, c, setC, units, when)} />
         <ProblemText text={leave.why} />
         <GhostButton label="Don’t bring it over" tone="danger" disabled={giveUp.isPending} onPress={leave.press} />
       </View>
@@ -65,7 +67,7 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
 }
 
 /** What is theirs to choose, then what they may want to look at: a line each, so all of it is seen at once. */
-function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Choices) => void, units: ResolvedUnits): Fold[] {
+function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Choices) => void, units: ResolvedUnits, when: (iso: string) => string): Fold[] {
   const twice = (id: 'overlaps' | 'foodDays', title: string, all: readonly { id: string; label: string; hint: string }[]): Fold[] => {
     if (!all.length) return [];
     const left = all.filter((x) => !c[id][x.id]).length;
@@ -86,7 +88,7 @@ function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Cho
     }];
   };
   return [
-    ...twice('overlaps', 'Workouts in both apps', r.overlaps.map((o) => ({ id: o.id, label: `${o.old.name} and ${o.swole.name}`, hint: timeWords(o.old.startedAt) }))),
+    ...twice('overlaps', 'Workouts in both apps', r.overlaps.map((o) => ({ id: o.id, label: `${o.old.name} and ${o.swole.name}`, hint: when(o.old.startedAt) }))),
     ...twice('foodDays', 'Food in both apps', r.foodDays.map((d) => ({ id: d.day, label: dayWords(d.day), hint: `${d.old} from SwoleGPT, ${d.swole} in Swole` }))),
     ...(r.countsAll
       ? []
@@ -115,7 +117,7 @@ function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Cho
               return o.rule ? (
                 <ToggleRow key={o.id} label={name} detail={`${ruleLine(o.rule, { metrics: o.metrics as never }, units)}${o.why === 'without_deload' ? ', with no lighter workout' : ''}\nWas: ${o.was}`} checked={c.offers.includes(o.id)} onToggle={() => setC((x) => ({ ...x, offers: withOffer(r, x.offers, o.id) }))} />
               ) : (
-                <NavRow key={o.id} title={name} detail={`${NO_RULE[o.why === 'has_rule' ? 'has_rule' : 'none']}\nWas: ${o.was}`} />
+                <NavRow plain key={o.id} title={name} detail={`${NO_RULE[o.why === 'has_rule' ? 'has_rule' : 'none']}\nWas: ${o.was}`} />
               );
             }),
         }]
@@ -135,6 +137,6 @@ const rules = (id: string, title: string, used: readonly SwoleGptRule[]): Fold[]
         id,
         title,
         summary: used.reduce((n, x) => n + x.count, 0).toLocaleString('en'),
-        render: () => used.map((x) => <NavRow key={x.rule} title={x.title} value={x.count.toLocaleString('en')} onPress={() => router.push({ pathname: '/profile/swolegpt/changes', params: { rule: x.rule, title: x.title, list: title } })} />),
+        render: () => used.map((x) => <NavRow plain key={x.rule} title={x.title} value={x.count.toLocaleString('en')} onPress={() => router.push({ pathname: '/profile/swolegpt/changes', params: { rule: x.rule, title: x.title, list: title } })} />),
       }]
     : [];

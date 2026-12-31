@@ -9,6 +9,7 @@ import {
   type ResolvedUnits,
 } from '@swole/shared';
 import type { LibraryExercise } from './library';
+import { shortDate } from '../../lib/dates';
 
 /** The group of the muscle that does most of the work ("Lats" for a pull-up), for the line under a name. */
 export const mainGroup = (e: Pick<LibraryExercise, 'muscles'>): MuscleGroupId | null => mainMuscleGroup(e.muscles);
@@ -45,15 +46,8 @@ export function progressValue(s: ExerciseSummary, v: number | null, units: Resol
   return formatSI(units[q], v, true);
 }
 
-export function shortDate(iso: string | null): string {
-  if (!iso) return '–';
-  const d = new Date(iso);
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
 /** "14 sets · 3 Dec" for a list row. */
 export function historyLine(s: ExerciseSummary | undefined): string | null {
   if (!s || s.sessions === 0) return null;
-  return `${s.sets} ${s.sets === 1 ? 'set' : 'sets'} · ${shortDate(s.lastAt)}`;
+  return `${s.sets} ${s.sets === 1 ? 'set' : 'sets'} · ${shortDate(s.lastAt!)}`;
 }

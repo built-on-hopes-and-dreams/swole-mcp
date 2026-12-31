@@ -10,7 +10,7 @@ import { TrainingCard } from '../../../../features/workout/TrainingCard';
 import { useTrainingWindow } from '../../../../features/workout/useTrainingWindow';
 import { MusclesTrained } from '../../../../features/muscles/MusclesTrained';
 import { TrainingCalendar } from '../../../../features/calendar/TrainingCalendar';
-import { CouldntSync, WaitingOnSync } from '../../../../features/sync/CouldntSync';
+import { DidntSave } from '../../../../features/sync/DidntSave';
 import { useClockValue } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
@@ -124,8 +124,7 @@ function Home() {
         <View style={{ marginTop: t.space.xl }}>
           <MusclesTrained days={days} work={window.work} />
         </View>
-        <WaitingOnSync style={{ marginTop: t.space.xl }} />
-        <CouldntSync style={{ marginTop: t.space.xl }} />
+        <DidntSave style={{ marginTop: t.space.xl }} />
       </View>
     </>
   );

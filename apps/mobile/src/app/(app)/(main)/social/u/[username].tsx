@@ -33,6 +33,7 @@ import { IconButton } from '../../../../../ui/IconButton';
 import { TextButton } from '../../../../../ui/TextButton';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
 import { Body, Display, Label } from '../../../../../ui/Text';
+import { whyFailed } from '../../../../../ui/notice/notSaved';
 
 type Tab = 'activity' | 'records' | 'achievements' | 'friends';
 
@@ -55,7 +56,7 @@ export default function UserProfile() {
       <SocialScreen title={`@${username}`}>
         {q.isError ? (
           <Body tone="danger">
-            {q.error.message === 'Not found' || ('status' in q.error && q.error.status === 404) ? 'No one has that username.' : `Couldn't load this profile. ${q.error.message}`}
+            {'status' in q.error && q.error.status === 404 ? 'No one has that username.' : `Couldn't load this profile. ${whyFailed(q.error)}`}
           </Body>
         ) : (
           <View accessibilityLabel="Loading profile" style={{ gap: t.space.md }}>
@@ -238,7 +239,7 @@ function Activity({ username, as }: { username: string; as: ViewAs | null }) {
   const { units } = useProfile();
   const items = useProfileItems(username, true, as);
   const list = items.data?.pages.flatMap((x) => x.items) ?? [];
-  if (items.data === undefined) return items.isError ? <Body tone="danger">Couldn't load workouts. {items.error.message}</Body> : <FeedSkeleton />;
+  if (items.data === undefined) return items.isError ? <Body tone="danger">Couldn't load workouts. {whyFailed(items.error)}</Body> : <FeedSkeleton />;
   if (!list.length) return <Body tone="muted">No workouts to show yet.</Body>;
   return (
     <View style={{ gap: t.space.md }}>
@@ -250,7 +251,7 @@ function Activity({ username, as }: { username: string; as: ViewAs | null }) {
 function Records({ p, as }: { p: ProfileView; as: ViewAs | null }) {
   const { units } = useProfile();
   const r = useProfileRecords(p.user.username, true, as);
-  if (r.data === undefined) return r.isError ? <Body tone="danger">Couldn't load PRs. {r.error.message}</Body> : <UserRowsSkeleton />;
+  if (r.data === undefined) return r.isError ? <Body tone="danger">Couldn't load PRs. {whyFailed(r.error)}</Body> : <UserRowsSkeleton />;
   if (!r.data.length) return <Body tone="muted">No PRs to show yet.</Body>;
   // One row per exercise, its records on a line; tap to compare with yours (S10) when you're friends.
   const byExercise = new Map<string, { name: string; lines: string[] }>();
@@ -262,7 +263,7 @@ function Records({ p, as }: { p: ProfileView; as: ViewAs | null }) {
   return (
     <NavList>
       {[...byExercise].map(([id, row]) => (
-        <NavRow
+        <NavRow plain
           key={id}
           title={row.name}
           detail={row.lines.join(' · ')}

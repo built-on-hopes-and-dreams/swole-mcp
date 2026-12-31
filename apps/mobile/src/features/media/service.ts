@@ -15,6 +15,7 @@ import { keepSending } from '../../lib/storage/keepSending';
 import { STORAGE_URL, storageHttp, storageToken } from '../../lib/storage/phone';
 import { notices } from '../../ui/notice/notices';
 import { createMediaQueue, cutOf, mediaFile, sizeWithin, tooLong, type MediaFiles, type MediaQueue } from './queue';
+import { whyFailed } from '../../ui/notice/notSaved';
 
 export interface MediaTarget {
   workoutId: string;
@@ -175,7 +176,7 @@ export async function addMedia(engine: Engine, target: MediaTarget, source: Medi
         ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: canFilm ? ['images', 'videos'] : ['images'], allowsMultipleSelection: left > 1, selectionLimit: left, orderedSelection: true, quality: 1, exif: false })
         : await ImagePicker.launchCameraAsync({ mediaTypes: source === 'photo' ? ['images'] : ['videos'], quality: 1, exif: false, videoMaxDuration: WORKOUT_MEDIA.videoSec });
   } catch (e) {
-    return say(source === 'library' ? 'Couldn’t open your gallery' : 'Couldn’t open the camera', e instanceof Error ? e.message : String(e));
+    return say(source === 'library' ? 'Couldn’t open your gallery' : 'Couldn’t open the camera', whyFailed(e));
   } finally {
     engine.drafts.remove(PICK_DRAFT.kind, PICK_DRAFT.id);
   }
@@ -197,7 +198,7 @@ async function addPicked(engine: Engine, target: MediaTarget, assets: readonly I
     try {
       await (a.type === 'video' ? addVideo(engine, target, a.uri, trim) : addPhoto(engine, target, a.uri));
     } catch (e) {
-      say(a.type === 'video' ? 'That video wasn’t added' : 'That photo wasn’t added', e instanceof Error ? e.message : String(e));
+      say(a.type === 'video' ? 'That video wasn’t added' : 'That photo wasn’t added', whyFailed(e));
     } finally {
       adding.setState((s) => ({ to: s.to.toSpliced(s.to.indexOf(target), 1) }));
     }

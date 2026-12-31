@@ -1,8 +1,7 @@
 import type { SwoleGptAmounts, SwoleGptMeal } from '@swole/shared';
+import { yearDate } from '../../lib/dates';
 
-const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
-export const dayWords = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en', { ...DAY, timeZone: 'UTC' });
-export const timeWords = (iso: string) => new Date(iso).toLocaleString('en', { ...DAY, hour: 'numeric', minute: '2-digit' });
+export const dayWords = yearDate;
 export const spanWords = (from: string | null, to: string | null) => (from === null || to === null ? null : from === to ? dayWords(from) : `${dayWords(from)} to ${dayWords(to)}`);
 /** "Asia/Ho_Chi_Minh" → "Ho Chi Minh, Asia"; "Etc/UTC" is no place, so it is "UTC". */
 export const zoneWords = (zone: string) => zone.replace(/^Etc\//, '').replaceAll('_', ' ').split('/').reverse().join(', ');

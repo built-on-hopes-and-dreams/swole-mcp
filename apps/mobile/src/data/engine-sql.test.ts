@@ -519,7 +519,7 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     const me = user();
     const p = await phone(me);
     const last = { birthDate: '1995-04-02', sex: 'male' as const, measurements: [{ kind: 'weight' as const, value: 68 }, { kind: 'height' as const, value: 165 * 0.01 }], at: '2026-12-19T08:00:00+05:30' };
-    // No username yet: refused as a whole, thrown to the screen, not listed under "Couldn't sync".
+    // No username yet: refused as a whole, thrown to the screen, not listed under "Didn't save".
     await assert.rejects(p.engine.online('complete_onboarding', last), (e) => e instanceof CommandError && e.detail.reason === 'profile_incomplete');
     const row = p.engine.read('profiles')[0]!;
     assert.deepEqual([row.onboarded_at, row.birth_date, p.engine.read('body_measurements').length], [null, null, 0]);

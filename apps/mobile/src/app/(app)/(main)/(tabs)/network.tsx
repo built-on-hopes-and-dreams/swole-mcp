@@ -11,6 +11,7 @@ import { RoundButton } from '../../../../ui/RoundButton';
 import { SearchButton } from '../../../../ui/SearchField';
 import { TabScreen } from '../../../../ui/TabScreen';
 import { Body } from '../../../../ui/Text';
+import { whyFailed } from '../../../../ui/notice/notSaved';
 
 /**
  * Network (ADR 0029, 0076): search, the heart with what waits for you, and the QR code in one row; this week's board;
@@ -47,7 +48,7 @@ function Feed() {
       <WeekCard />
       {feed.data === undefined ? (
         feed.isError ? (
-          <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load posts. {feed.error.message}</Body>
+          <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load posts. {whyFailed(feed.error)}</Body>
         ) : (
           <FeedSkeleton />
         )

@@ -11,8 +11,8 @@ import { useUserScope } from '../../user/UserScope';
 import { quiet } from '../diet/actions';
 import { ConsentNotice } from '../health/ConsentNotice';
 import { useConsent } from './useConsent';
+import { yearDate } from '../../lib/dates';
 
-const dateText = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
 /**
  * Profile > Lifestyle > Consent (DPDP, lifestyle X-7): whether the user agreed to the health-data
@@ -40,7 +40,7 @@ export function ConsentSettings() {
       <Section title="Consent">
       <GroupRow><Body>
         {consent.open
-          ? `Agreed on ${dateText(consent.open.grantedAt)}`
+          ? `Agreed on ${yearDate(consent.open.grantedAt)}`
           : 'Not agreed'}
       </Body></GroupRow>
       <NavRow title={open ? 'Hide what this covers' : 'What this covers'} tone="accent" onPress={() => setOpen(!open)} />

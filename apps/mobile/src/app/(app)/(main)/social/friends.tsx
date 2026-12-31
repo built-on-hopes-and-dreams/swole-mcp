@@ -13,6 +13,7 @@ import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { NavList } from '../../../../ui/NavRow';
 import { Body } from '../../../../ui/Text';
+import { whyFailed } from '../../../../ui/notice/notSaved';
 
 /** Your friends, searchable: mute one's posts (S3), unfriend quietly, or block (S4). */
 export default function Friends() {
@@ -30,7 +31,7 @@ export default function Friends() {
     <SocialScreen title="Friends">
       <PageNote>{r.data ? `${r.data.length} ${r.data.length === 1 ? 'friend' : 'friends'}` : undefined}</PageNote>
       {r.data === undefined ? (
-        r.isError ? <Body tone="danger">Couldn't load friends. {r.error.message}</Body> : <UserRowsSkeleton />
+        r.isError ? <Body tone="danger">Couldn't load friends. {whyFailed(r.error)}</Body> : <UserRowsSkeleton />
       ) : r.data.length === 0 ? (
         <View style={{ gap: t.space.md }}>
           <Body tone="muted">No friends yet</Body>

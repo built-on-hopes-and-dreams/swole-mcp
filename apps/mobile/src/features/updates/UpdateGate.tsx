@@ -53,7 +53,7 @@ function Held({ offer }: { offer: Offer }) {
         <View style={{ marginTop: t.space.xl, gap: t.space.lg }}>
           <View style={{ gap: t.space.md }}>
             <Display size={t.type.page}>Update Swole</Display>
-            <Body tone="muted">This version no longer works with Swole's server. Everything you logged is still on this phone.</Body>
+            <Body tone="muted">This version is too old to go on with. Everything you logged is still on this phone.</Body>
           </View>
           {offer.kind === 'downloading' ? <ProgressBar value={offer.progress} accessibilityLabel="Getting the update" /> : null}
           {offer.kind === 'install' ? <InstallLine /> : null}

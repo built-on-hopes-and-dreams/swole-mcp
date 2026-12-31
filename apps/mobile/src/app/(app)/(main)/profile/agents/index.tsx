@@ -12,6 +12,7 @@ import { Skeleton } from '../../../../../ui/Skeleton';
 import { GroupRow } from '../../../../../ui/FormGroup';
 import { Section } from '../../../../../ui/Section';
 import { Body, Label } from '../../../../../ui/Text';
+import { whyFailed } from '../../../../../ui/notice/notSaved';
 
 /** Profile > Connected agents: every AI agent the user let in, and how to add one (ADR 0026). */
 export default function AgentsScreen() {
@@ -24,7 +25,7 @@ export default function AgentsScreen() {
     <Screen title="Connected agents">
       {agents === undefined ? (
         q.isError ? (
-          <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load your agents. {q.error.message}</Body>
+          <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load your agents. {whyFailed(q.error)}</Body>
         ) : (
           <View style={{ gap: t.space.md }} accessibilityLabel="Loading agents">
             <Skeleton width="60%" height={18} />

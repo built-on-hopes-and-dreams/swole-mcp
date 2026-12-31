@@ -8,7 +8,7 @@ import { Screen } from '../../../../../ui/Screen';
 import { Skeleton } from '../../../../../ui/Skeleton';
 import { Body, Label } from '../../../../../ui/Text';
 import { TextButton } from '../../../../../ui/TextButton';
-import { whyNotSaved } from '../../../../../ui/notice/notSaved';
+import { whyFailed } from '../../../../../ui/notice/notSaved';
 
 /** Each place a rule of the import was used: where, what it was, and what it becomes. */
 export default function ChangesPage() {
@@ -19,7 +19,7 @@ export default function ChangesPage() {
   return (
     <Screen title={list} scroll={false}>
       <PageNote>{title}</PageNote>
-      {q.error ? <PageNote>{whyNotSaved(q.error)}</PageNote> : null}
+      {q.error ? <PageNote>{whyFailed(q.error)}</PageNote> : null}
       {q.error && !q.isFetching ? <TextButton label="Try again" onPress={() => void (all.length ? q.fetchNextPage() : q.refetch())} /> : null}
       <PageList
         data={all}

@@ -299,7 +299,7 @@ const ExerciseRow = memo(function ExerciseRow({
   const starField = { root: 'exercise_preferences', id: ex.id, field: { tbl: 'exercise_preferences', col: 'favorite' }, what: 'exercise' } as const;
   const starred = favorite && !onStar;
   return (
-    <NavRow
+    <NavRow plain
       title={ex.name}
       detail={[exerciseLine(ex), history].filter(Boolean).join(' · ')}
       onPress={() => onPress(ex)}

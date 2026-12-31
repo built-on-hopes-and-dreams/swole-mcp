@@ -6,8 +6,7 @@ import { UNITS, equipmentLabel, formatSI, metric, unitChoicesFor, usableUnits, t
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
 import { exerciseImageUrl } from '../../../../features/exercises/images';
 import { climbsOf, ruleLine, styleOf, typeName } from '../../../../features/exercises/progression';
-import { shortDate } from '../../../../features/exercises/present';
-import { AgentRow } from '../../../../features/live/AgentRow';
+import { dayDate, shortDate } from '../../../../lib/dates';
 import type { CatalogExercise } from '../../../../features/exercises/types';
 import { useProfile } from '../../../../features/profile/data';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, formatRestClock, unitFor } from '../../../../features/workout/format';
@@ -36,6 +35,7 @@ import { Medal } from '../../../../ui/Medal';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { NoteField } from '../../../../ui/NoteField';
 import { SelectField } from '../../../../ui/SelectField';
+import { SessionCard } from '../../../../features/workout/SessionCard';
 import { MuscleSummary } from '../../../../features/workout/MuscleSummary';
 import { PerformanceStats } from '../../../../features/performance/PerformanceStats';
 
@@ -214,8 +214,8 @@ function Stats({ exercise, ready }: { exercise: CatalogExercise; ready: boolean 
       />
       <StatStrip
         stats={[
-          { label: 'First', value: shortDate(s.firstAt) },
-          { label: 'Last', value: shortDate(s.lastAt) },
+          { label: 'First', value: s.firstAt ? shortDate(s.firstAt) : '–' },
+          { label: 'Last', value: s.lastAt ? shortDate(s.lastAt) : '–' },
         ]}
       />
       </Card>
@@ -239,7 +239,7 @@ function About({ ex }: { ex: CatalogExercise }) {
       ) : null}
       {ex.custom && !ex.deleted ? (
         <NavList>
-          <NavRow title="Edit exercise" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
+          <NavRow glyph="edit" title="Edit exercise" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
         </NavList>
       ) : null}
       <LiveMark field={{ tbl: 'exercise_muscles' }}>
@@ -313,7 +313,7 @@ function Settings({ ex }: { ex: CatalogExercise }) {
       {climbsOf(ex).length ? (
         <LiveMark field={[{ tbl: 'exercise_progressions' }, { tbl: 'exercise_progression_sets' }]}>
             <NavRow
-              title={pref?.progression ? typeName(styleOf(pref.progression), pref.progression.climb) : 'Progression'}
+              glyph="trend" title={pref?.progression ? typeName(styleOf(pref.progression), pref.progression.climb) : 'Progression'}
               detail={pref?.progression ? ruleLine(pref.progression, ex, units, usableUnits(pref.units, ex.metrics) as Partial<Record<string, UnitId>>) : undefined}
               onPress={() => drawer.close(() => router.push({ pathname: '/exercise/progression', params: { id: ex.id } }))}
             />
@@ -327,7 +327,7 @@ function Settings({ ex }: { ex: CatalogExercise }) {
             options={[{ value: '', label: 'Ask first' }, ...timers.map((x) => ({ value: x.id, label: x.name }))]}
             onChange={(timerId) => library.setPref(ex.id, { timerId: timerId || null })}
           />
-          <NavRow title="Timers" onPress={() => drawer.close(() => router.push('/workout/timers'))} />
+          <NavRow glyph="timer" title="Timers" onPress={() => drawer.close(() => router.push('/workout/timers'))} />
         </LiveMark>
       ) : null}
       <LiveMark field={{ tbl: 'exercise_preferences', col: 'rest_s' }}>
@@ -367,47 +367,8 @@ function History({ exercise, who }: { exercise: CatalogExercise; who: string }) 
         @{who} · {workouts.length} {workouts.length === 1 ? 'session' : 'sessions'}
       </Label>
       {workouts.map((w) => (
-        <Session key={w.id} workout={w} exerciseId={exercise.id} units={units} />
+        <SessionCard key={w.id} workout={w} exerciseId={exercise.id} units={units} />
       ))}
     </View>
   );
-}
-
-function Session({ workout: w, exerciseId, units }: { workout: Workout; exerciseId: string; units: ResolvedUnits }) {
-  const t = useTheme();
-  const date = new Date(w.startedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const entries = w.exercises.filter((e) => e.exerciseId === exerciseId);
-  return (
-    <AgentRow root="workouts" id={w.id} only={[WORKOUT.name, WORKOUT.startedAt, ...entries.flatMap((e) => planFields('workout').exercise(e.id))]} style={{ gap: t.space.sm, padding: t.space.md, ...cardLook(t) }}>
-      <Label>{date}</Label>
-      <Body weight="500">{w.name}</Body>
-      {entries.map((e) => {
-        const done = e.sets.filter((s) => s.doneAt);
-        return (
-          <View key={e.id} style={{ gap: 4 }}>
-            {done.length === 0 ? <Body tone="muted">No sets finished</Body> : null}
-            {done.map((s, i) => (
-              <View key={s.id} style={{ flexDirection: 'row', gap: t.space.md }}>
-                <Label style={{ width: 24 }}>{i + 1}</Label>
-                <Body style={{ fontVariant: ['tabular-nums'] }}>{setLine(e.metrics, s.values, e, units)}</Body>
-              </View>
-            ))}
-          </View>
-        );
-      })}
-    </AgentRow>
-  );
-}
-
-function setLine(metrics: readonly MetricId[], values: Partial<Record<MetricId, number>>, e: Parameters<typeof unitFor>[1], units: ResolvedUnits) {
-  return metrics
-    .map((m) => {
-      const v = values[m];
-      if (v == null) return null;
-      const u = unitFor(m, e, units);
-      if (u == null) return m === 'reps' ? `${v} reps` : `${metric(m).label} ${v}`;
-      return `${m === 'added_load' ? '+' : m === 'assistance' ? '−' : ''}${formatSI(u, v, true)}`;
-    })
-    .filter(Boolean)
-    .join(' × ');
 }

@@ -28,7 +28,7 @@ export function ConsentNotice({ purpose, agreeLabel, busy, onAgree }: { purpose:
             <Label>{i.purpose}</Label>
           </GroupRow>
         ))}
-        <NavRow title="Your rights" onPress={() => dialog.sheet(() => <Rights purpose={purpose} />)} />
+        <NavRow glyph="shield" title="Your rights" onPress={() => dialog.sheet(() => <Rights purpose={purpose} />)} />
       </Section>
       <Label style={{ paddingHorizontal: t.space.md }}>{n.note}</Label>
       {onAgree && agreeLabel ? <PrimaryButton label={agreeLabel} busy={busy} onPress={onAgree} /> : null}

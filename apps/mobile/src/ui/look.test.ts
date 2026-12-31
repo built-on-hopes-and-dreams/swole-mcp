@@ -13,6 +13,8 @@ const RULES: [string, RegExp][] = [
   ['a surface (cardLook)', /backgroundColor: t\.colors\.surface/],
   ['caps (Text)', /textTransform|toUpperCase\(\)\}/],
   ['a gradient (energy.ts)', /linear-gradient|radial-gradient/],
+  ['a date of its own (lib/dates)', /toLocale(Date|Time)String|DateTimeFormat\((undefined|'en)/],
+  ['a failure in its own words (whyFailed)', /\berror\??\.message\b|\be\.message : String|lastError\}/],
 ];
 /** Files that may, and why. */
 const MAY: Record<string, string> = {

@@ -21,7 +21,7 @@ export default function SavedMeals() {
           <NavList>
             {meals.map((m) => (
               <AgentRow key={m.id} root="saved_meals" id={m.id}>
-                <NavRow title={m.name} detail={`${m.items.length} ${m.items.length === 1 ? 'food' : 'foods'}`} onPress={() => router.push({ pathname: '/diet/meal', params: { id: m.id } })} />
+                <NavRow badge="food" title={m.name} detail={`${m.items.length} ${m.items.length === 1 ? 'food' : 'foods'}`} onPress={() => router.push({ pathname: '/diet/meal', params: { id: m.id } })} />
               </AgentRow>
             ))}
           </NavList>

@@ -4,6 +4,7 @@ import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { NavList } from '../../../../ui/NavRow';
 import { Body } from '../../../../ui/Text';
+import { whyFailed } from '../../../../ui/notice/notSaved';
 
 /** People you blocked (S4). Unblocking doesn't make you friends again. */
 export default function Blocked() {
@@ -12,7 +13,7 @@ export default function Blocked() {
   return (
     <SocialScreen title="Blocked people">
       {r.data === undefined ? (
-        r.isError ? <Body tone="danger">Couldn't load. {r.error.message}</Body> : <UserRowsSkeleton />
+        r.isError ? <Body tone="danger">Couldn't load. {whyFailed(r.error)}</Body> : <UserRowsSkeleton />
       ) : r.data.length === 0 ? (
         <Body tone="muted">No one blocked</Body>
       ) : (

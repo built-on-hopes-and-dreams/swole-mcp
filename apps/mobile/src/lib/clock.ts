@@ -1,7 +1,9 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { PhoneClock } from '../../modules/phone-clock';
+import { clockText } from '../features/lifestyle/time';
 import { clockLabel } from './clockText';
+import { shortDate } from './dates';
 
 /**
  * How this phone shows clock times: its own 12- or 24-hour setting, read again whenever the app comes
@@ -21,6 +23,15 @@ const subscribe = (changed: () => void) => {
 };
 
 export const useIs24Hour = (): boolean => useSyncExternalStore(subscribe, () => h24);
+
+/** Formats a moment as this phone shows times: "31 Dec, 9:10 PM". */
+export function useMoment(): (iso: string) => string {
+  const clock = useClock();
+  return useCallback((iso) => {
+    const d = new Date(iso);
+    return `${shortDate(d)}, ${clock(clockText(d.getHours() * 60 + d.getMinutes()))}`;
+  }, [clock]);
+}
 
 /** Formats an "HH:MM" as this phone shows times. */
 export function useClock(): (hhmm: string) => string {

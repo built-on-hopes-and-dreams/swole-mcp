@@ -38,7 +38,7 @@ export function useAggregate<A extends AggregateName>(
   return useLocal(engine, tables, () => (key ? engine.aggregate(a, key, o) : null), [a, JSON.stringify(key), o.owner]);
 }
 
-/** The "Couldn't sync" list. */
+/** The "Didn't save" list. */
 export function useRejected(engine: Engine): RejectedChange[] {
   return useLocal(engine, ['_rejected'], () => engine.rejected());
 }

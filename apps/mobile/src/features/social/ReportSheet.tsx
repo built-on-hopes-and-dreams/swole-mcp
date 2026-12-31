@@ -7,6 +7,7 @@ import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { Field } from '../../ui/Field';
 import { ToggleRow } from '../../ui/ToggleRow';
 import { Body, Display } from '../../ui/Text';
+import { whyFailed } from '../../ui/notice/notSaved';
 
 type Reason = ReportRequest['reason'];
 
@@ -37,7 +38,7 @@ export function ReportSheet({ who, what, onSend, close }: { who: string; what: s
       await onSend({ reason, note: note.trim(), block });
       setState('sent');
     } catch (e) {
-      setState(e instanceof Error ? e.message : "Couldn't send the report");
+      setState(whyFailed(e));
     }
   };
 

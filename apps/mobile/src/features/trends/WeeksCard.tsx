@@ -8,7 +8,8 @@ import { useCardWidth } from '../../ui/page';
 import { StatStrip } from '../../ui/StatStrip';
 import { Body, Label } from '../../ui/Text';
 import { WeekBars, type WeekBar } from '../../ui/WeekBars';
-import { shortDay, weekText } from './range';
+import { weekText } from './range';
+import { shortDate } from '../../lib/dates';
 
 /** One figure over the weeks: what it came to over the whole range, and each week's own. */
 export interface WeekMetric {
@@ -64,7 +65,7 @@ export const WeeksCard = memo(function WeeksCard({ weeks, metrics: all }: { week
         </View>
         <Body weight="700">{says(at)}</Body>
       </View>
-      <WeekBars width={width} label={`${m.label} by week`} bars={bars} first={shortDay(weeks[0]!.from)} last={shortDay(weeks[last]!.to)} format={m.format} selected={weeks[at]!.to} onSelect={setWeek} />
+      <WeekBars width={width} label={`${m.label} by week`} bars={bars} first={shortDate(weeks[0]!.from)} last={shortDate(weeks[last]!.to)} format={m.format} selected={weeks[at]!.to} onSelect={setWeek} />
       {m.legend ? <Label>{m.legend}</Label> : null}
     </Card>
   );

@@ -10,6 +10,7 @@ import { ExerciseCard, ExerciseCardSkeleton } from './ExerciseCard';
 import { SupersetCard, SupersetCardSkeleton } from './SupersetCard';
 import { supersetName } from './SupersetSheets';
 import { setsLabel } from './format';
+import { type Reveal } from './PlanCard';
 
 /**
  * The list of exercise cards of a plan (ADR 0023): the active workout, the template editor, a
@@ -111,8 +112,7 @@ export function PlanCards({
   onToggle: (ids: readonly string[], collapsingBy: number) => void;
   ready?: boolean;
   onSetDone?: (id: string, bodyHeight: () => number) => void;
-  /** The card that auto-advance just opened, and a counter that changes each time. */
-  reveal?: { ids: readonly string[]; n: number };
+  reveal?: Reveal;
   empty: ReactNode;
 }) {
   const t = useTheme();
@@ -121,6 +121,8 @@ export function PlanCards({
   const skeleton = (b: Block) =>
     b.superset ? <SupersetCardSkeleton key={b.key} block={b} open={isOpen(b)} /> : <ExerciseCardSkeleton key={b.key} exercise={b.exercises[0]!} open={isOpen(b)} />;
   const shown = useCardsShown(blocks.length, ready);
+  // Once every card has its own height: one still a skeleton above it would move it after.
+  const target = shown >= blocks.length ? reveal : undefined;
   return (
     <PerfProfiler id="cards">
     <View style={{ gap: t.space.sm }}>
@@ -133,7 +135,7 @@ export function PlanCards({
       ) : (
         blocks.map((b, i) => {
           if (i >= shown) return skeleton(b);
-          const shared = { index: i, open: isOpen(b), onToggle, onSetDone, units, revealKey: b.exercises.some((e) => reveal?.ids.includes(e.id)) ? reveal!.n : 0 };
+          const shared = { index: i, open: isOpen(b), onToggle, onSetDone, units, reveal: target && b.exercises.some((e) => target.ids.includes(e.id)) ? target : undefined };
           return b.superset ? <SupersetCard key={b.key} block={b} {...shared} /> : <ExerciseCard key={b.key} exercise={b.exercises[0]!} {...shared} />;
         })
       )}

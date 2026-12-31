@@ -7,7 +7,6 @@ import { useProfile } from '../profile/data';
 import { deviceTimeZone } from '../routines/form';
 import { statContextOf, headlineOf, lengthOf, workoutStats } from '../workout/format';
 import { AgentAdding } from '../live/AgentAdding';
-import { WaitingToSync } from '../sync/CouldntSync';
 import { AgentRow } from '../live/AgentRow';
 import { clockText } from '../lifestyle/time';
 import { useClock } from '../../lib/clock';
@@ -28,7 +27,8 @@ import { PlannedRow } from '../routines/PlannedRow';
 import { useTemplateNames } from '../templates/hooks';
 import { useFirstWorkoutStart, useMonthMarks, useMonthWorkouts } from './hooks';
 import { MonthPage } from './MonthPage';
-import { addMonths, dayTitle, monthOf, monthTitle, trainingDays, type MonthKey } from './month';
+import { addMonths, monthOf, monthTitle, trainingDays, type MonthKey } from './month';
+import { dayDate } from '../../lib/dates';
 
 /**
  * Home's month of training (ADR 0041). Each day is filled in the accent as hard as it was worked
@@ -58,7 +58,6 @@ export function TrainingCalendar() {
     <View style={{ gap: t.space.md }}>
       <PeriodHeader
         title={monthTitle(shown, today.slice(0, 4))}
-        extra={<WaitingToSync />}
         back={{ label: 'Month before', disabled: shown <= firstMonth, onPress: () => setShown(addMonths(shown, -1)) }}
         next={{ label: 'Month after', disabled: shown >= lastMonth, onPress: () => setShown(addMonths(shown, 1)) }}
       />
@@ -88,7 +87,7 @@ function DayPlan({ day, tz, today, planned }: { day: DateKey; tz: string; today:
   const marks = useMonthMarks(monthOf(day)).get(day);
   return (
     <View style={{ gap: t.space.sm }}>
-      <Heading title={day === today ? `Today, ${dayTitle(day)}` : dayTitle(day)} />
+      <Heading title={day === today ? `Today, ${dayDate(day)}` : dayDate(day)} />
       {done.length + planned.length === 0 ? (
         <FormGroup>
           <GroupRow>

@@ -57,14 +57,14 @@ test('the month page says each day’s marks and redraws when a weigh-in arrives
   scope.engine = engine;
   scope.marks = createLiveMarks({ versionOf: () => null });
   const r = await render(t, <MonthPage month="2026-12" tz="Asia/Kolkata" today="2026-12-20" selected="2026-12-20" onSelect={() => {}} />);
-  assert.match(labelOf(r, 'December 19'), /no workout, food day complete, sleep$/);
-  assert.match(labelOf(r, 'December 18'), /no workout, food logged$/);
-  assert.match(labelOf(r, 'December 17'), /no workout$/);
+  assert.match(labelOf(r, '19 Dec'), /no workout, food day complete, sleep$/);
+  assert.match(labelOf(r, '18 Dec'), /no workout, food logged$/);
+  assert.match(labelOf(r, '17 Dec'), /no workout$/);
   assert.match(JSON.stringify(r.toJSON()), /Trained.*Planned.*Food.*Sleep.*Weigh-in/, 'the key under the month');
   await act(async () => {
     await engine.run('log_weight', { massKg: 80.2, at: '2026-12-17T07:00:00.000+05:30', method: 'manual', note: '' });
   });
-  assert.match(labelOf(r, 'December 17'), /no workout, weigh-in$/);
+  assert.match(labelOf(r, '17 Dec'), /no workout, weigh-in$/);
 });
 
 test('a planned workout is said and can be opened ahead of its day; a day to come with nothing on it can not', async (t) => {
@@ -73,8 +73,8 @@ test('a planned workout is said and can be opened ahead of its day; a day to com
   const plan = (date: string, status: 'missed' | 'upcoming') => [date, [{ date, status, templateId: 'x', occurrence: 1, routine: {} as Routine }]] as const;
   const r = await render(t, <MonthPage month="2026-12" tz="Asia/Kolkata" today="2026-12-20" selected="2026-12-20" onSelect={() => {}} planned={new Map([plan('2026-12-15', 'missed'), plan('2026-12-22', 'upcoming')])} />);
   const cell = (day: string) => r.root.findAll((n) => typeof n.type === 'string' && String(n.props.accessibilityLabel ?? '').includes(day))[0]!;
-  assert.match(labelOf(r, 'December 22'), /workout planned$/);
-  assert.equal(cell('December 22').props.accessibilityState.disabled, false);
-  assert.equal(cell('December 23').props.accessibilityState.disabled, true);
-  assert.doesNotMatch(labelOf(r, 'December 15'), /planned/, 'a missed one is no longer to come');
+  assert.match(labelOf(r, '22 Dec'), /workout planned$/);
+  assert.equal(cell('22 Dec').props.accessibilityState.disabled, false);
+  assert.equal(cell('23 Dec').props.accessibilityState.disabled, true);
+  assert.doesNotMatch(labelOf(r, '15 Dec'), /planned/, 'a missed one is no longer to come');
 });

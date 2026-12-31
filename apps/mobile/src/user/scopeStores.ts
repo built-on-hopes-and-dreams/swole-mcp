@@ -38,7 +38,7 @@ export interface ScopeServices {
   onBackground: (fn: () => void) => () => void;
   /** Says a notice to the screen reader. */
   announce: (text: string) => void;
-  /** Opens Today, where "Couldn't sync" lists what the server refused. */
+  /** Opens Today, where "Didn't save" lists what the server refused. */
   openRefusals: () => void;
   /** Starts the services that run while the scope's screens are up (sync, the photo queue, health sync, the background task's registration). Returns stop. */
   start: (engine: Engine) => () => void;

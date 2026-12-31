@@ -22,6 +22,7 @@ import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { Section } from '../../../../ui/Section';
+import { useMoment } from '../../../../lib/clock';
 
 const READ_LABEL: Record<ImportKind, string> = { weight: 'Weight', body_fat: 'Body fat', composition: 'Lean, bone and water mass, BMR', sleep: 'Sleep, with heart rate, HRV, breathing, blood oxygen and skin temperature', steps: 'Steps', cycle: 'Period days' };
 const WRITE_LABEL: Record<WriteKind, string> = { food: 'Food you log', water: 'Water', weight: 'Weigh-ins you enter', sleep: 'Sleep you enter' };
@@ -29,7 +30,6 @@ const KIND_LABEL: Record<(typeof DATA_KINDS)[number], string> = { sleep: 'Sleep'
 /** Where each kind's rows are, to offer only the sources that wrote it. */
 const KIND_ROWS: Partial<Record<(typeof DATA_KINDS)[number], { table: string; where?: string }>> = { sleep: { table: 'sleep_sessions' }, weight: { table: 'body_measurements', where: "kind_id = 'weight'" }, body_fat: { table: 'body_fat_readings' }, body_composition: { table: 'body_composition_readings' }, steps: { table: 'step_counts' } };
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /**
  * Profile > Health Connect (Apple Health on iPhone), lifestyle 2.10 and 2.8: the consent notice and link,
@@ -86,6 +86,7 @@ export default function HealthScreen() {
 }
 
 function Linked({ status, title }: { status: HealthStatus; title: string }) {
+  const when = useMoment();
   const t = useTheme();
   const { engine } = useUserScope();
   const dialog = useDialog();
@@ -127,7 +128,7 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
     <View style={{ gap: t.space.xl }}>
       <View style={{ gap: t.space.md }}>
         <PageNote>{link.lastRunAt ? `Last read ${when(link.lastRunAt)}` : 'Not read yet'}</PageNote>
-        {link.lastError ? <Body tone="danger">{`The last read stopped: ${link.lastError}`}</Body> : null}
+        {link.lastError ? <Body tone="danger">The last read stopped before the end. Tap Read now to go on.</Body> : null}
         <View style={{ flexDirection: 'row', gap: t.space.sm }}>
           <GhostButton label={busy === 'read' ? 'Reading…' : 'Read now'} tone="accent" disabled={!!busy} onPress={() => void work('read', () => runImport(engine, store, { stopped: healthStopped(engine) }))} />
           <GhostButton label={`Open ${title}`} onPress={() => store.openSettings()} />
@@ -163,17 +164,17 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
       {notImported.length ? (
         <Section title="Not imported">
           {notImported.map((n) => (
-            <NavRow key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} title={`${READ_LABEL[n.kind].split(',')[0]} · ${n.when.slice(0, 10)}`} detail={`${n.reason} · from ${n.origin}`} end={null} />
+            <NavRow plain key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} title={`${READ_LABEL[n.kind].split(',')[0]} · ${n.when.slice(0, 10)}`} detail={`${n.reason} · from ${n.origin}`} end={null} />
           ))}
         </Section>
       ) : null}
       {runs.length ? (
         <Section title="History">
           {runs.map((r) => (
-            <NavRow
+            <NavRow plain
               key={r.at}
               title={`${when(r.at)}${r.background ? ' · background' : ''}`}
-              detail={`${r.inserted} new, ${r.updated} changed, ${r.deleted} removed${r.notImported ? `, ${r.notImported} not imported` : ''}${r.error ? ` · ${r.error}` : ''}`}
+              detail={`${r.inserted} new, ${r.updated} changed, ${r.deleted} removed${r.notImported ? `, ${r.notImported} not imported` : ''}${r.error ? ' · stopped before the end' : ''}`}
               tone={r.error ? 'danger' : 'ink'}
               end={null}
             />

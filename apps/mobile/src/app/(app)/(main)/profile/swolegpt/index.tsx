@@ -11,7 +11,7 @@ import { GhostButton } from '../../../../../ui/Button';
 import { PageNote } from '../../../../../ui/PageNote';
 import { Screen } from '../../../../../ui/Screen';
 import { Skeleton } from '../../../../../ui/Skeleton';
-import { whyNotSaved } from '../../../../../ui/notice/notSaved';
+import { whyFailed } from '../../../../../ui/notice/notSaved';
 
 /** Bringing a SwoleGPT account over (docs/features/swolegpt-import.md): the page is whatever the import is at. */
 export default function SwoleGptPage() {
@@ -38,7 +38,7 @@ export default function SwoleGptPage() {
       <Screen title="SwoleGPT">
         {q.isError && !returned.isPending ? (
           <>
-            <PageNote>{whyNotSaved(q.error)}</PageNote>
+            <PageNote>{whyFailed(q.error)}</PageNote>
             <GhostButton label="Try again" onPress={() => void q.refetch()} />
           </>
         ) : (
@@ -46,7 +46,7 @@ export default function SwoleGptPage() {
         )}
       </Screen>
     );
-  if (view.state === 'start' || (view.state === 'saved' && again)) return <Begin zone={params.zone ?? view.timeZone ?? deviceTimeZone()} problem={returned.error ? whyNotSaved(returned.error) : null} />;
+  if (view.state === 'start' || (view.state === 'saved' && again)) return <Begin zone={params.zone ?? view.timeZone ?? deviceTimeZone()} problem={returned.error ? whyFailed(returned.error) : null} />;
   if (view.state === 'meals') return <Meals view={view} />;
   if (view.state === 'review') return <Review review={view.review} failure={view.failure} />;
   if (view.state === 'refused') return <Refused view={view} />;

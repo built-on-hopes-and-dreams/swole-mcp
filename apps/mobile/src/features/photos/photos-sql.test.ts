@@ -36,7 +36,7 @@ describe('photo key and records with the server', { skip: PG_BIN ? false : 'no P
     assert.equal((await nameNewPhotoKey(b.engine, kb, async (key) => void (kept.b = keyIdOf(key)))).kind, 'taken');
     assert.deepEqual(kept, { a: keyIdOf(ka) });
     assert.equal(b.engine.read('photo_keys')[0]?.key_id, keyIdOf(ka), 'b pulled the account’s key');
-    assert.equal(b.engine.rejected().length, 0, 'nothing under "Couldn’t sync"');
+    assert.equal(b.engine.rejected().length, 0, 'nothing under "Didn’t save"');
     assert.deepEqual(k.serverRows(me, 'photo_keys').map((r) => r.key_id), [keyIdOf(ka)]);
     // Offline, no key may be made.
     const c = await k.phone(USERS[0]!);
@@ -79,6 +79,6 @@ describe('photo key and records with the server', { skip: PG_BIN ? false : 'no P
     assert.equal(told.length, 1);
     await a.engine.settled();
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(a.engine.rejected().length, 0, 'it left "Couldn’t sync"');
+    assert.equal(a.engine.rejected().length, 0, 'it left "Didn’t save"');
   });
 });

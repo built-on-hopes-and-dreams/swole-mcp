@@ -3,6 +3,7 @@
 // only for another key. Refusals of record_body_photo that come back through sync (settleRefusedRecords).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { onlineManager } from '@tanstack/react-query';
 import { keyIdOf, newPhotoKey } from './crypto';
 import { CommandError } from '@swole/shared';
 import { testEngine } from '../../../test/node-sqlite';
@@ -30,7 +31,7 @@ function fakeEngine(o: { offline?: boolean; slow?: boolean } = {}) {
       }
       mirror = server;
     },
-    status: () => ({ lastError: o.slow ? '0 timeout' : o.offline ? '0: offline' : null, timedOut: !!o.slow, upgradeRequired: false }),
+    status: () => ({ fault: o.slow || o.offline ? 'silent' : null, upgradeRequired: false }),
     async run(name, input) {
       calls.push(name);
       const keyId = (input as { keyId: string }).keyId;
@@ -60,11 +61,13 @@ test('a key may be made only after a good pull shows the account naming none; of
   assert.equal((await checkKeySetup(named.e, 'k-own')).kind, 'taken', 'the pull brought another phone’s key');
 });
 
-test('a sync whose server call got no answer in time says so, not "connect to the internet"', async () => {
-  const offline = await checkKeySetup(fakeEngine({ offline: true }).e, 'k-own');
+test('a sync that got no answer says what to do: connect when the phone is offline, else try again', async (t) => {
   const slow = await checkKeySetup(fakeEngine({ slow: true }).e, 'k-own');
-  assert.ok(offline.kind === 'offline' && /Connect to the internet/.test(offline.reason));
-  assert.ok(slow.kind === 'offline' && /didn't answer in time/.test(slow.reason) && !/internet/.test(slow.reason));
+  assert.ok(slow.kind === 'offline' && /Try again in a moment/.test(slow.reason) && !/offline|server/i.test(slow.reason));
+  onlineManager.setOnline(false);
+  t.after(() => onlineManager.setOnline(true));
+  const offline = await checkKeySetup(fakeEngine({ offline: true }).e, 'k-own');
+  assert.ok(offline.kind === 'offline' && /You're offline\. Connect/.test(offline.reason));
 });
 
 test('the phone keeps the key only once a sync shows the account naming it: a race lost or a failed sync keeps nothing', async () => {
@@ -84,7 +87,7 @@ test('the phone keeps the key only once a sync shows the account naming it: a ra
   lost.e.server('k-other');
   assert.equal((await nameNewPhotoKey(lost.e, key, keep)).kind, 'taken');
   assert.deepEqual(kept, [], 'nothing kept: no photo is ever sealed with a key the account doesn’t name');
-  assert.deepEqual(lost.rejected, [], 'the screen said so: not also under "Couldn’t sync"');
+  assert.deepEqual(lost.rejected, [], 'the screen said so: not also under "Didn’t save"');
 
   // Offline: the naming waits in the queue, the key is not kept; Try again finishes it.
   const offline = fakeEngine({ offline: true });
@@ -115,7 +118,7 @@ test('Try again after an offline "I’ve saved it" keeps that key: the account n
   assert.equal(phone.calls.filter((c) => c === 'set_photo_key').length, 1, 'named once');
 });
 
-test('Try again after an offline "I’ve saved it" finds another phone’s key: the refused naming leaves "Couldn’t sync", as the screen says so', async () => {
+test('Try again after an offline "I’ve saved it" finds another phone’s key: the refused naming leaves "Didn’t save", as the screen says so', async () => {
   const key = newPhotoKey();
   let offline = true;
   const phone = fakeEngine({
@@ -127,7 +130,7 @@ test('Try again after an offline "I’ve saved it" finds another phone’s key: 
   phone.e.server('k-other');
   offline = false;
   assert.equal((await checkKeySetup(phone.e, keyIdOf(key))).kind, 'taken');
-  assert.deepEqual(phone.rejected, [], 'not also under "Couldn’t sync"');
+  assert.deepEqual(phone.rejected, [], 'not also under "Didn’t save"');
 });
 
 test('leaving the Create screen with an offline naming whose key the phone never kept takes the naming back: undone while queued, dropped once refused', async () => {
@@ -144,7 +147,7 @@ test('leaving the Create screen with an offline naming whose key the phone never
     'the server ends naming no key either',
   );
 
-  // Refused already (another phone's key): the refusal leaves "Couldn’t sync".
+  // Refused already (another phone's key): the refusal leaves "Didn’t save".
   let offline = true;
   const phone = fakeEngine({
     get offline() {

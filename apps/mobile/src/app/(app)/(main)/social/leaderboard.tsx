@@ -11,6 +11,8 @@ import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Segmented } from '../../../../ui/Segmented';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Body, Figure, Label } from '../../../../ui/Text';
+import { whyFailed } from '../../../../ui/notice/notSaved';
+import { dayDate } from '../../../../lib/dates';
 
 /**
  * This week among friends who joined (S14), ranked by sessions or by volume, as you choose. Only
@@ -28,12 +30,12 @@ export default function Leaderboard() {
 
   return (
     <SocialScreen title="This week">
-      <PageNote>{d ? `Since ${new Date(d.weekStart).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short' })}` : undefined}</PageNote>
+      <PageNote>{d ? `Since ${dayDate(d.weekStart)}` : undefined}</PageNote>
       <View style={{ marginBottom: t.space.lg }}>
         <Segmented label="Rank by" options={LEADERBOARD_BY.map((v) => ({ value: v, label: LEADERBOARD_BY_LABELS[v] }))} value={by} onChange={setBy} />
       </View>
       {d === undefined ? (
-        q.isError ? <Body tone="danger">Couldn't load the board. {q.error.message}</Body> : <UserRowsSkeleton rows={4} />
+        q.isError ? <Body tone="danger">Couldn't load the board. {whyFailed(q.error)}</Body> : <UserRowsSkeleton rows={4} />
       ) : (
         <View style={{ gap: t.space.md }}>
           {!d.joined ? (

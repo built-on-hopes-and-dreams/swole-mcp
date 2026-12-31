@@ -35,6 +35,7 @@ import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
 import { socialKeys } from './keys';
 import { waitingCount } from './present';
+import { whyFailed } from '../../ui/notice/notSaved';
 
 /**
  * Friends and sharing on the server (ADR 0029). Everything here is someone else's data or the
@@ -69,7 +70,7 @@ export function useSocialRefresh() {
 export function usePrivacy(): { data: MyPrivacyResponse | undefined; error: string | null } {
   const { engine } = useUserScope();
   const minor = useMinor();
-  const minorError = minor.data === undefined && minor.error ? minor.error.message : null;
+  const minorError = minor.data === undefined && minor.error ? whyFailed(minor.error) : null;
   return useLocal(
     engine,
     ['privacy_settings', 'privacy_audiences', 'notification_preferences', '_status'],
@@ -78,7 +79,7 @@ export function usePrivacy(): { data: MyPrivacyResponse | undefined; error: stri
       if (!p) {
         // Not on the phone yet: still syncing, or the sync failed (shown as the old load error).
         const s = engine.status();
-        return { data: undefined, error: s.snapshotting ? null : s.lastError };
+        return { data: undefined, error: s.snapshotting || !s.fault ? null : whyFailed({ status: s.fault === 'silent' ? 0 : 500 }) };
       }
       if (minor.data === undefined) return { data: undefined, error: minorError };
       const { bio, ...settings } = p;

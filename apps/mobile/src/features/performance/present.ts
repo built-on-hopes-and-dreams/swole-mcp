@@ -1,4 +1,4 @@
-import { UNITS, formatSI, fromSI, perfMetric, type PerfRank, type ResolvedUnits, type UnitId, type WorkoutExercise } from '@swole/shared';
+import { UNITS, formatSI, fromSI, perfMetric, type Medal, type PerfRank, type WorkoutRecord, type ResolvedUnits, type UnitId, type WorkoutExercise } from '@swole/shared';
 import { unitFor } from '../workout/format';
 
 type Display = Pick<WorkoutExercise, 'display'>;
@@ -35,3 +35,10 @@ export function rankWords(r: Pick<PerfRank, 'rank' | 'tie' | 'of'>): string {
 
 /** "Best ever" for gold, "2nd best ever" and "3rd best ever" for the others: a notice's words. */
 export const medalWords = (rank: 1 | 2 | 3) => (rank === 1 ? 'Best ever' : `${ordinal(rank)} best ever`);
+
+/** The best medal each set holds. */
+export function setMedals(records: readonly Pick<WorkoutRecord, 'setId' | 'rank'>[]): ReadonlyMap<string, Medal> {
+  const best = new Map<string, Medal>();
+  for (const r of records) if (r.setId && (best.get(r.setId) ?? 4) > r.rank) best.set(r.setId, r.rank as Medal);
+  return best;
+}

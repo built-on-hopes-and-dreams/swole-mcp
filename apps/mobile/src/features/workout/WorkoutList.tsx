@@ -6,6 +6,7 @@ import { useProfile } from '../profile/data';
 import { NavList, NavRow } from '../../ui/NavRow';
 import { AgentRow } from '../live/AgentRow';
 import { headlineOf, lengthOf, statContextOf, workoutStats } from './format';
+import { dayDate } from '../../lib/dates';
 
 /** Finished workouts as rows: date and length, then the name and its headline number, and its records' medal. Opens the detail. */
 export function WorkoutList({ workouts }: { workouts: readonly Workout[] }) {
@@ -21,7 +22,7 @@ export function WorkoutList({ workouts }: { workouts: readonly Workout[] }) {
         return (
           <AgentRow key={w.id} root="workouts" id={w.id}>
             <NavRow
-              detail={`${workoutDate(w.startedAt)} · ${lengthOf(w)}`}
+              badge="dumbbell" detail={`${dayDate(w.startedAt)} · ${lengthOf(w)}`}
               title={`${w.name} · ${head.id === 'sets' ? `${head.text} sets` : head.text}`}
               onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })}
               accessory={medal ? <Medal rank={medal} size={16} count={n} /> : undefined}
@@ -33,5 +34,3 @@ export function WorkoutList({ workouts }: { workouts: readonly Workout[] }) {
     </NavList>
   );
 }
-
-export const workoutDate = (iso: string) => new Date(iso).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short' });

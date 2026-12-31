@@ -9,9 +9,11 @@ import { FOOD_SOURCES, NUTRIENT_IDS, OWNED_TABLES, SCHEMA, type Order, type Tabl
 import type { Engine } from '../../data/engine';
 import { utf8 } from '../../lib/zip';
 import { readNotImported, readRuns } from '../health/link';
+import { Said } from '../../lib/said';
+import { whyFailed } from '../../ui/notice/notSaved';
 
 /** Why an export can't be made now, in the phone's words. */
-export class ExportNotReady extends Error {}
+export class ExportNotReady extends Said {}
 
 /** One CSV cell (RFC 4180): empty for no value, quoted when it holds a comma, quote or line break. */
 export function csvCell(v: unknown): string {
@@ -59,8 +61,8 @@ workout-media holds the photos and videos of your workouts, named by their id in
 export async function readyForExport(engine: Engine, photos: { run(): Promise<unknown>; pending(): readonly { photoId: string }[] }, held: () => readonly string[]): Promise<void> {
   await engine.sync();
   const s = engine.status();
-  if (s.lastError) throw new ExportNotReady(`Swole couldn't sync just now, so the export could miss something. ${s.lastError}`);
-  if (s.pending > 0) throw new ExportNotReady(`${s.pending} ${s.pending === 1 ? 'change is' : 'changes are'} still waiting to sync. Try again once they have.`);
+  if (s.fault) throw new ExportNotReady(`Not everything is backed up yet, so the export could miss something. ${whyFailed({ status: s.fault === 'silent' ? 0 : 500 })}`);
+  if (s.pending > 0) throw new ExportNotReady(`${s.pending} ${s.pending === 1 ? "change isn't" : "changes aren't"} backed up yet. Try again in a moment.`);
   await photos.run();
   // One whose delete is held for Undo isn't sent meanwhile, and isn't waited for.
   const skip = new Set(held());
@@ -68,7 +70,7 @@ export async function readyForExport(engine: Engine, photos: { run(): Promise<un
   if (waiting > 0) throw new ExportNotReady(`${waiting} progress ${waiting === 1 ? 'photo is' : 'photos are'} still waiting to upload. Try again once they have.`);
   // Recording an uploaded photo is a change of its own: it goes up too.
   await engine.sync();
-  if (engine.status().pending > 0) throw new ExportNotReady('Changes are still waiting to sync. Try again once they have.');
+  if (engine.status().pending > 0) throw new ExportNotReady("Not everything is backed up yet. Try again in a moment.");
 }
 
 /** Where the export's files go, one at a time (a zip written to a file on the phone). */

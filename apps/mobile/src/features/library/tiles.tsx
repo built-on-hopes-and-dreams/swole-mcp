@@ -8,8 +8,8 @@ import { AgentField } from '../live/AgentField';
 import type { LibraryExercise } from '../exercises/library';
 import { exerciseLine, historyLine } from '../exercises/present';
 import { planSummary } from '../templates/format';
-import { workoutDate } from '../workout/WorkoutList';
 import { Tile } from './Shelf';
+import { dayDate } from '../../lib/dates';
 
 /**
  * An exercise on the Library shelf: its photo, the name, what it
@@ -89,7 +89,7 @@ function TileHead({ glyph, says, lit, name }: { glyph: GlyphSlot; says: string; 
  */
 export function TemplateTile({ template, lastUsed, draft = false, width, onPress }: { template: { name: string; exercises: readonly Pick<WorkoutExercise, 'sets'>[] }; lastUsed: string | null; draft?: boolean; width: number; onPress: () => void }) {
   const name = template.name.trim() || 'New template';
-  const when = draft ? 'Not saved yet' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
+  const when = draft ? 'Not saved yet' : lastUsed ? `Last trained ${dayDate(lastUsed)}` : 'Not used yet';
   return (
     <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`}>
       <TileHead glyph="template" says={planSummary(template.exercises)} lit name={name} />

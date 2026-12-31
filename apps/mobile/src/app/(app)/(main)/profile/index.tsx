@@ -21,7 +21,7 @@ export default function ProfileHub() {
   const confirmSignOut = async () => {
     const yes = await dialog.confirm({
       title: 'Sign out?',
-      message: 'Workouts not yet synced stay on this phone and upload when you sign back in.',
+      message: 'Anything not backed up yet stays on this phone until you sign back in.',
       confirmLabel: 'Sign out',
       cancelLabel: 'Stay signed in',
       tone: 'danger',

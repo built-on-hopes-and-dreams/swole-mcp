@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { IconButton } from './IconButton';
@@ -18,7 +17,7 @@ interface Step {
  * ever moves: `home` ("Today") keeps its place before the arrows while there is nothing to go home from, and a long
  * name gets smaller before it gets a second line. With `onTitle` the name opens something to pick from.
  */
-export function PeriodHeader({ title, onTitle, titleHint, home, back, next, extra }: { title: string; onTitle?: () => void; titleHint?: string; home?: { label: string; shown: boolean; onPress: () => void }; back: Step; next: Step; /** Before the arrows (what waits to sync). */ extra?: ReactNode }) {
+export function PeriodHeader({ title, onTitle, titleHint, home, back, next }: { title: string; onTitle?: () => void; titleHint?: string; home?: { label: string; shown: boolean; onPress: () => void }; back: Step; next: Step }) {
   const t = useTheme();
   const name = (
     <Body accessibilityRole={onTitle ? undefined : 'header'} weight="700" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: t.type.section, lineHeight: Math.round(t.type.section * t.type.boldLeading) }}>
@@ -34,7 +33,6 @@ export function PeriodHeader({ title, onTitle, titleHint, home, back, next, extr
       ) : (
         <View style={{ flex: 1 }}>{name}</View>
       )}
-      {extra}
       {home ? (
         <View style={{ opacity: home.shown ? 1 : 0 }} pointerEvents={home.shown ? 'auto' : 'none'} importantForAccessibility={home.shown ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!home.shown}>
           <TextButton label={home.label} onPress={home.onPress} />

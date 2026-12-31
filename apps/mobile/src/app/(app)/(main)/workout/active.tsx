@@ -25,7 +25,7 @@ import { PerfProfiler } from '../../../../lib/PerfProfiler';
 import { pageCovered } from '../../../../ui/backdrop/layers';
 import { rowHeld } from '../../../../ui/heldRow';
 import { keypad } from '../../../../ui/keypad/keypadState';
-import { cardContentInset } from '../../../../features/workout/PlanCard';
+import { cardContentInset, type Reveal } from '../../../../features/workout/PlanCard';
 import { INDEX_W, ROW_GAP } from '../../../../features/workout/SetRow';
 import { CLOCK_MIN_SCALE, HEADER_TEXT_MAX } from '../../../../features/workout/headerClock';
 import { useWorkoutTimer } from '../../../../features/workout/timer';
@@ -93,14 +93,14 @@ export default function ActiveWorkout() {
   const openRef = useRef(openIds);
   openRef.current = openIds;
   const heights = useRef(new Map<string, () => number>());
-  const [reveal, setReveal] = useState<{ ids: readonly string[]; n: number }>({ ids: [], n: 0 });
+  const [reveal, setReveal] = useState<Reveal>();
   const applyRef = useRef<(a: Advance) => void>(() => {});
   applyRef.current = (a) => {
     // The card reports its height under one of its exercises.
     const height = a.collapse.map((id) => heights.current.get(id)).find((h) => h);
     if (a.collapse.some((id) => openRef.current.has(id))) reserve(height?.() ?? 0);
     setOpenIds((cur) => applyAdvance(cur, a));
-    if (a.open) setReveal((r) => ({ ids: a.open!, n: r.n + 1 }));
+    if (a.open) setReveal({ ids: a.open });
   };
   const [advance] = useState(() =>
     createAutoAdvance({

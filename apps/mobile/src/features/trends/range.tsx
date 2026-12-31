@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { addDays, weeksEnding, type Week } from '@swole/shared';
 import { Segmented } from '../../ui/Segmented';
 import { useToday } from '../diet/days';
+import { shortDate } from '../../lib/dates';
 
 /** The ranges trends show: four and twelve whole weeks, within the reads' 92-day limit. */
 const RANGES = [
@@ -28,10 +29,8 @@ export function useTrendRange(): { range: TrendRange; rangeSwitch: React.ReactEl
   };
 }
 
-const MONTH_DAY = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
-export const shortDay = (day: string) => MONTH_DAY.format(new Date(`${day}T12:00:00`));
 /** "9 Dec – 15 Dec". */
-export const weekText = (w: Week) => `${shortDay(w.from)} – ${shortDay(w.to)}`;
+export const weekText = (w: Week) => `${shortDate(w.from)} – ${shortDate(w.to)}`;
 
 /** The last answer, until the next range's is read: switching ranges keeps the page, and what is picked on it, in place. */
 export function useHeld<T>(answer: T | null): T | null {

@@ -151,7 +151,7 @@ export const VitalsPanel = memo(function VitalsPanel({ night, baselines }: { nig
     <Section title="Overnight">
       {night.vitals.map((v) => {
         const b = baselines.find((x) => x.signal === v.vitalId && x.sourceId === night.sourceId);
-        return <NavRow key={v.vitalId} title={SIGNAL_LABEL[v.vitalId] ?? v.vitalId} detail={b ? `This week ${verdictText(b.verdict)}` : undefined} value={vitalText(v.vitalId, v.value)} />;
+        return <NavRow plain key={v.vitalId} title={SIGNAL_LABEL[v.vitalId] ?? v.vitalId} detail={b ? `This week ${verdictText(b.verdict)}` : undefined} value={vitalText(v.vitalId, v.value)} />;
       })}
     </Section>
   );

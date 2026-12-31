@@ -359,7 +359,7 @@ test(`a server call that gets no answer ends after ${SERVER_CALL_TIMEOUT_MS / 10
   await syncing;
   assert.equal(signals[0]!.aborted, true);
   assert.equal(engine.status().lastError, `0 timeout: ${new ServerTimeoutError().message}`);
-  assert.equal(engine.status().timedOut, true, 'told apart from offline');
+  assert.equal(engine.status().fault, 'silent');
   assert.equal(logged.length, 1, 'logged, unlike offline');
   assert.ok(logged[0] instanceof ServerTimeoutError);
   assert.equal(engine.status().pending, 1, 'the command waits for the next sync');
@@ -402,7 +402,6 @@ test('offline is not a timeout: a call that never reached the server fails as st
   const { engine } = testEngine(ME, { log: (_m, e) => void logged.push(e), transport: { register: () => Promise.reject(Object.assign(new Error('Network request failed'), { status: 0 })) } });
   await engine.sync();
   assert.match(engine.status().lastError ?? '', /^0/);
-  assert.equal(engine.status().timedOut, false);
   assert.deepEqual(logged, []);
   await engine.stop();
 });

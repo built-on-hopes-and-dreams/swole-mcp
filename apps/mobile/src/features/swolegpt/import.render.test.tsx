@@ -110,7 +110,7 @@ test('sign in: the two things to do first, then the browser, then the review', a
 test('review: everything is shown, nothing is chosen for them, and what they chose is what is sent', async (t) => {
   const { r, s, again } = await page(t, { state: 'review', review, failure: null });
   const all = text(r);
-  for (const said of ['1,240', 'Sep 1, 2026 to Dec 20, 2026', '1 to choose', '0 of 2 on', 'What stays behind']) assert.ok(all.includes(said), said);
+  for (const said of ['1,240', '1 Sep 2026 to 20 Dec 2026', '1 to choose', '0 of 2 on', 'What stays behind']) assert.ok(all.includes(said), said);
   for (const [fold, held] of [['What changes, 2', ['Workouts that ended too late']], ['What stays behind, 7', ['Chats']], ['Progression rules, 0 of 2 on', ['It has a rule in Swole already', 'Was: 5 to 8 reps']]] as const) {
     await press(r, fold);
     for (const said of held) assert.ok(text(r).includes(said), said);

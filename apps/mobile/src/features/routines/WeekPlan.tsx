@@ -36,7 +36,7 @@ export function WeekPlan({ week, templates, onChange, error }: { week: Week; tem
         {error ? <ProblemText text={error} /> : null}
       </GroupRow>
       {rows.map((x) => (
-        <NavRow key={x.id} title={templateName(names, x.id)} detail={daysLabel(x.days)} onPress={() => pick(x.days, x.id)} />
+        <NavRow key={x.id} badge="template" title={templateName(names, x.id)} detail={daysLabel(x.days)} onPress={() => pick(x.days, x.id)} />
       ))}
     </>
   );
