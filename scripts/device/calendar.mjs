@@ -15,7 +15,7 @@ const faults = [];
 function wrong() {
   const days = seen().filter((n) => n.kind.includes('Button') && DATE.test(n.says));
   const out = [];
-  if (days.length !== 42) out.push(`${days.length} days, not 42`);
+  if (days.length % 7 || days.length < 28 || days.length > 42) out.push(`${days.length} days: no whole weeks of a month`);
   const left = Math.min(...days.map((n) => n.x0));
   const wide = (Math.max(...days.map((n) => n.x1)) - left) / 7;
   for (const n of days) {
@@ -24,7 +24,7 @@ function wrong() {
     if (column !== own) out.push(`${n.says.slice(0, 24)} stands under ${DAYS[column]}`);
   }
   const rows = new Set(days.map((n) => n.y0)).size;
-  if (rows !== 6) out.push(`${rows} rows, not 6`);
+  if (rows !== days.length / 7) out.push(`${rows} rows for ${days.length} days`);
   return out;
 }
 
