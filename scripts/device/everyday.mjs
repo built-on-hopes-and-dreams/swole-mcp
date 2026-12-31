@@ -271,6 +271,12 @@ await use(async () => {
     await saved('the deleted night', `select count(*) from app.sleep_sessions where owner_id = '${me}' and id = '${old}'`, (v) => v === '0');
     go('/sleep/log');
     await press(/^More$/);
+    // Open and left alone, a sheet over a running workout draws its clock and no more.
+    await wait(2500);
+    sh('dumpsys', 'gfxinfo', APP, 'reset');
+    await wait(5000);
+    const drawn = Number(sh('dumpsys', 'gfxinfo', APP).match(/Total frames rendered: (\d+)/)[1]);
+    if (drawn > 15) throw new Error(`a sheet left alone was drawn ${drawn} times in five seconds`);
     tap(await scrollTo(/^Awakenings$/, 0.3));
     await write(/^Awakenings$/, '3');
     await submit(/^Save$/);

@@ -12,6 +12,7 @@ import { OverlayInsetProvider, useOverlayInset } from '../overlayInset';
 import { GrabBar, useSheetMotion } from '../sheet/sheetMotion';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Display, Label } from '../Text';
+import { settled } from './settled';
 
 /**
  * Bottom drawer for a whole route (add/replace exercise, exercise info). The route is presented as
@@ -77,7 +78,7 @@ export function Drawer({ over, title, header, children, heightRatio, scroll = tr
   const [content, setContent] = useState<number | null>(null);
   const [head, setHead] = useState(0);
   const top = useRef<ComponentRef<typeof View>>(null);
-  const measureHead = useCallback(() => top.current?.measure((_x, _y, _w, height) => setHead(height)), []);
+  const measureHead = useCallback(() => top.current?.measure((_x, _y, _w, height) => setHead((was) => settled(was, height))), []);
   useLayoutEffect(measureHead, [measureHead]);
   const h = scroll === true && content !== null && head ? Math.min(most, Math.ceil(head + content + EDGE)) : most;
   const m = useSheetMotion({ fixedHeight: h, onClosed: useRemoveRoute() });
@@ -98,7 +99,8 @@ export function Drawer({ over, title, header, children, heightRatio, scroll = tr
   const covered = useCovered();
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: m.off.value - Math.min(room, covered.value) }] }), [room]);
   const inSight = useInSight();
-  const ctx = useMemo(() => ({ close, rises: room, onContent: setContent }), [close, room]);
+  const onContent = useCallback((height: number) => setContent((was) => settled(was, height)), []);
+  const ctx = useMemo(() => ({ close, rises: room, onContent }), [close, room, onContent]);
 
   return (
     <Ctx value={ctx}>
