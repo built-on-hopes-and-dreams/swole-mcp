@@ -3,15 +3,15 @@
  * wide as most (360 dp; the emulator has 411) and on a narrow one read with large text. Returns what is wrong, the words cut
  * off at the phone's edge first of all.
  */
-import { find, go, like, pastEdges, picture, seen, sh, tap, wait, words } from './phone.mjs';
+import { density, densityFor, find, go, like, pastEdges, picture, seen, sh, tap, wait, words } from './phone.mjs';
 
 const SIZES = [
-  { name: 'usual', density: '480', text: '1.0' }, // 1080 px across: 360 dp
-  { name: 'narrow', density: '540', text: '1.3' }, // 320 dp
+  { name: 'usual', dp: 360, text: '1.0' },
+  { name: 'narrow', dp: 320, text: '1.3' },
 ];
 /** Android draws the app anew at another size, from the address it was last opened with. */
-const size = async (density, text) => {
-  sh('wm', 'density', density);
+const size = async (dots, text) => {
+  sh('wm', 'density', String(dots));
   sh('settings', 'put', 'system', 'font_scale', text);
   await wait(4000);
   go('/workout/active');
@@ -21,11 +21,11 @@ const size = async (density, text) => {
 /** `then`: more to look at on each of the two phones, by its name. */
 export async function timerSheet(then) {
   const faults = [];
-  const usual = sh('wm', 'density').match(/(\d+)\s*$/)[1];
+  const usual = density();
   try {
-    for (const { name, density, text } of SIZES) {
+    for (const { name, dp, text } of SIZES) {
       const whole = (what, title, screen) => faults.push(...pastEdges(title, screen).map((w) => `${name}, ${what}: cut off or about to be: ${w}`));
-      await size(density, text);
+      await size(densityFor(dp), text);
       tap(await find(/^Start a timer$/));
       for (const mode of ['Countdown', 'Stopwatch', 'My timers']) {
         tap(await find(new RegExp(`^${mode}$`)));

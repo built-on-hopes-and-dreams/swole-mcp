@@ -20,8 +20,14 @@ case "$1" in
     node scripts/device/settings.mjs "$out/settings" || failed=1
     exit $failed
     ;;
-  # Alone: the emulator reads a screen where a timer runs so slowly that it takes most of an hour.
-  training) node scripts/device/training.mjs "$out/training" ;;
+  training)
+    # Alone, and on a screen of the same dp with half the pixels each way. A sheet blurs the running workout behind it, and that is drawn
+    # anew each second. In software, on the slower of GitHub's machines, one such drawing at full size takes longer than the second:
+    # the phone never catches up, and reading its screen once took up to three minutes instead of one second.
+    adb shell wm size 540x1200
+    adb shell wm density 210
+    node scripts/device/training.mjs "$out/training"
+    ;;
   screens)
     # Each part runs even when one before it failed, so one run shows everything.
     failed=0

@@ -7,7 +7,7 @@
 import { PLAN } from './lifter.mjs';
 import { setSheet } from './set-sheet.mjs';
 import { timerSheet } from './timer-sheet.mjs';
-import { H, W, alive, carry, drag, find, go, like, logged, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
+import { H, W, alive, carry, dp, drag, find, go, like, logged, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
 
 const faults = [];
 async function part(name, run) {
@@ -168,7 +168,7 @@ await use(async () => {
     }
     if (rows.length < 2) throw new Error(`the order sheet shows ${words()}`);
     const [first, second] = rows;
-    carry(first.x1 - 40, first.y, second.y + (second.y1 - second.y0) * 0.4);
+    carry(first.x1 - dp(15), first.y, second.y + (second.y1 - second.y0) * 0.4);
     await wait(1200);
     picture('superset-reordered');
     const after = seen().filter(like(/^[AB], .*set 1/i)).sort((a, b) => a.y - b.y);
@@ -241,7 +241,7 @@ await use(async () => {
     picture('end');
     // Until it holds: on a phone this slow a drag can lose its middle.
     for (let i = 0, slide; i < 4 && (slide = seen().find(like(/^Slide to finish$/i))); i++) {
-      drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 900 + i * 700);
+      drag(slide.x0 + dp(11), slide.y, slide.x1 - dp(4), slide.y, 900 + i * 700);
       await wait(4000);
     }
     await see(/^Continue$/i);

@@ -5,7 +5,7 @@
  *   node scripts/device/settings.mjs <folder for the pictures>
  */
 import { spawn } from 'node:child_process';
-import { H, W, alive, drag, find, go, like, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
+import { H, W, alive, density, densityFor, drag, find, go, like, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
 
 const faults = [];
 async function part(name, run) {
@@ -191,8 +191,8 @@ await use(async () => {
 
   // A small phone read by someone who needs large text: nothing may be cut off or run out of the screen.
   await part('narrow, with large text', async () => {
-    const density = sh('wm', 'density').match(/(\d+)/)[1];
-    sh('wm', 'density', '540'); // 1080 px across: 320 dp
+    const usual = density();
+    sh('wm', 'density', String(densityFor(320)));
     sh('settings', 'put', 'system', 'font_scale', '1.3');
     await wait(4000);
     try {
@@ -216,7 +216,7 @@ await use(async () => {
         await profile('small-');
         await units('small-');
       });
-      sh('wm', 'density', density);
+      sh('wm', 'density', String(usual));
       await wait(3000);
     }
   });
