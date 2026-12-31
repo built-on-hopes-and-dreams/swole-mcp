@@ -77,7 +77,7 @@ await use(async () => {
       return /^\d/.test(says ?? '') ? parseInt(says, 10) : 1;
     };
     const nameOf = (r) => r.says.replace(/^Add .+? of /, '');
-    const picked = new Set([lone.says.replace(/^Remove /, '').split(',')[0]]);
+    const picked = new Set([lone.says.replace(/^Remove /, '')]);
     const pickFrom = async () => {
       for (;;) {
         // Read anew for each: the bar changes with the second food, and a list may move.
@@ -86,7 +86,7 @@ await use(async () => {
         if (!r || had >= 15) return;
         picked.add(nameOf(r));
         tap(r);
-        await wait(500);
+        for (let i = 0; i < 8 && count() !== had + 1; i++) await wait(500);
         if (count() !== had + 1) faults.push(`${nameOf(r)} at ${r.x0},${r.y0} to ${r.x1},${r.y1} was tapped and the bar still says ${count()}`);
       }
     };

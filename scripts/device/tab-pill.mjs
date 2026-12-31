@@ -129,11 +129,18 @@ await use(async () => {
   }
   // Just back, tapped by a finger that moves a little: it opens the tab.
   for (const to of ['Progress', 'Dashboard', 'Progress']) {
-    down();
-    await wait(1200);
     const place = { Progress: 0.7, Dashboard: 0.5 }[to];
-    sh(`input swipe ${W * 0.03} ${Math.round(H * 0.4)} ${W * 0.03} ${Math.round(H * 0.5)} 700; input swipe ${Math.round(W * place)} ${bar} ${Math.round(W * place) + 6} ${bar + 5} 90`);
-    await wait(1500);
+    // A slow phone can miss the whole of a quick way up; then there was no pill to tap, and it is done again.
+    for (let i = 0; i < 4; i++) {
+      down();
+      await wait(1200);
+      sh(`input swipe ${W * 0.03} ${Math.round(H * 0.4)} ${W * 0.03} ${Math.round(H * 0.5)} ${250 + i * 150}; input swipe ${Math.round(W * place)} ${bar} ${Math.round(W * place) + 6} ${bar + 5} 90`);
+      await wait(1500);
+      if (tabs().length) break;
+      console.log(`${to}: the page did not go up, try ${i + 1}`);
+      up(0.3);
+      await wait(800);
+    }
     lit(to, 'a tap that moves a little, just as the pill is back');
   }
 
