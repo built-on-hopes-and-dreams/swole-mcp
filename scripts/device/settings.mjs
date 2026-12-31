@@ -143,7 +143,7 @@ await use(async () => {
     await show('step-target', '/diet/step-target', /^Steps a day/);
     back();
     await wait(1500);
-    await show('water-sizes', '/diet/cups', /^Glass \(ml\)/);
+    await show('water-sizes', '/diet/cups', /^Glass \((ml|fl oz)\)/);
     back();
     await wait(1500);
     await show('targets', '/diet/targets', /^Your diet/);
