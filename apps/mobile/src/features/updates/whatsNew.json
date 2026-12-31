@@ -1,5 +1,10 @@
 [
   {
+    "id": 19,
+    "date": "2026-12-31",
+    "items": ["Hold the cheer button to see who cheered", "Comments: write and send in one box, and the comment button on a post takes you straight to it", "A post shows each medal on the exercise and the set that earned it"]
+  },
+  {
     "id": 18,
     "date": "2026-12-31",
     "items": ["Your dashboard numbers meet at a line down the middle, and roll to a new number when you switch days", "The day under the calendar lists workouts alone"]

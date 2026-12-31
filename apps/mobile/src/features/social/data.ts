@@ -328,8 +328,8 @@ export function useDeleteComment(key: string) {
   });
 }
 
-export const useCheerers = (key: string, enabled: boolean) =>
-  useQuery({ queryKey: k.cheerers(key), enabled, queryFn: () => api(`/v1/social/items/${enc(key)}/cheers`, cheerersResponseSchema), select: (d) => d.users, ...fresh });
+export const useCheerers = (key: string) =>
+  useQuery({ queryKey: k.cheerers(key), queryFn: () => api(`/v1/social/items/${enc(key)}/cheers`, cheerersResponseSchema), select: (d) => d.users, ...fresh });
 
 /** The owner takes someone's cheer off their own post. */
 export function useRemoveCheer(key: string) {

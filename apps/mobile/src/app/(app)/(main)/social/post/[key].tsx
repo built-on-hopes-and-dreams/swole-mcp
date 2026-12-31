@@ -1,35 +1,33 @@
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { SOCIAL_LIMITS, parseItemKey, type Comment, type FeedItem } from '@swole/shared';
+import { parseItemKey, type Comment, type FeedItem } from '@swole/shared';
 import { useProfile } from '../../../../../features/profile/data';
 import { planFromShared } from '../../../../../features/social/copy';
-import { fetchCopySource, useAddComment, useCheer, useCheerers, useComments, useDeleteComment, useItem, useRemoveCheer, useReport } from '../../../../../features/social/data';
+import { fetchCopySource, useCheer, useItem, useReport } from '../../../../../features/social/data';
+import { Comments } from '../../../../../features/social/Comments';
 import { FeedCard, FeedSkeleton, PostSets } from '../../../../../features/social/FeedCard';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { BlockHead, RecapBlock } from '../../../../../features/workout/RecapParts';
 import { useOwnPostWorkout } from '../../../../../features/social/ownPostWorkout';
 import { ApiError } from '../../../../../api/request';
 import { AgentRow } from '../../../../../features/live/AgentRow';
-import { countOf, nameOf, sharedPlan } from '../../../../../features/social/present';
+import { nameOf, sharedPlan } from '../../../../../features/social/present';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
-import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
 import { useTheme } from '../../../../../theme/ThemeProvider';
-import { useAgo } from '../../../../../ui/Ago';
 import { useUserScope } from '../../../../../user/UserScope';
-import { GhostButton } from '../../../../../ui/Button';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
-import { Field } from '../../../../../ui/Field';
 import { PageNote } from '../../../../../ui/PageNote';
 import { SocialScreen } from '../../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../../ui/TextButton';
-import { Body, Label } from '../../../../../ui/Text';
-import { failed, whyFailed } from '../../../../../ui/notice/notSaved';
+import { Body } from '../../../../../ui/Text';
+import { failed } from '../../../../../ui/notice/notSaved';
 
 /** One post or workout (S2): cheers, comments, copy it as your template (S9), report it (S4). */
 export default function Post() {
-  const { key } = useLocalSearchParams<{ key: string }>();
+  // `write`: opened by a post's comment button, to write one.
+  const { key, write } = useLocalSearchParams<{ key: string; write?: string }>();
   const q = useItem(key);
   if (!parseItemKey(key ?? '')) return <Missing />;
   // The server saying it isn't there (or not for you) means the post is gone, even when the page
@@ -42,7 +40,7 @@ export default function Post() {
       </SocialScreen>
     );
   // While a read runs, what is on screen is older than any change that started it.
-  return <PostBodyScreen item={q.data} drawnAt={q.isFetching ? 0 : q.dataUpdatedAt} />;
+  return <PostBodyScreen item={q.data} write={!!write} drawnAt={q.isFetching ? 0 : q.dataUpdatedAt} />;
 }
 
 function Missing() {
@@ -53,29 +51,19 @@ function Missing() {
   );
 }
 
-function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) {
+function PostBodyScreen({ item, drawnAt, write }: { item: FeedItem; drawnAt: number; write: boolean }) {
   const t = useTheme();
   const dialog = useDialog();
   const { units } = useProfile();
   const { userId, shares, library, templates, engine } = useUserScope();
   const cheer = useCheer();
-  const comments = useComments(item.key);
-  const add = useAddComment(item.key);
-  const del = useDeleteComment(item.key);
   const report = useReport();
-  const [text, setText] = useState('');
   const [copy, setCopy] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const mine = item.owner.id === userId;
   // Your own post: an agent's edit to what it shows lights it up, once the new version is drawn.
   const own = useOwnPostWorkout(item.ref, mine);
   const plan = useMemo(() => sharedPlan(item.workout), [item.workout]);
   const whole = !item.share || item.share.kind === 'workout';
-
-  const send = () => {
-    const body = text.trim();
-    if (!body) return;
-    add.mutate(body, { onSuccess: () => setText('') });
-  };
 
   const copyAsTemplate = async () => {
     setCopy({ busy: true, error: null });
@@ -137,60 +125,10 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
         {!mine ? <TextButton label="Report" tone="muted" onPress={() => reportThis()} /> : null}
       </View>
       {copy.error ? <Body tone="danger">{copy.error}</Body> : null}
-      {item.cheers > 0 ? <Cheerers itemKey={item.key} count={item.cheers} owner={mine} /> : null}
 
-      <View style={{ marginTop: t.space.lg, gap: t.space.sm }}>
-        <Label>{comments.data ? countOf(comments.data.length, 'comment') : 'Comments'}</Label>
-        {comments.data === undefined
-          ? comments.isError
-            ? <Body tone="danger">Couldn't load comments.</Body>
-            : null
-          : comments.data.map((c) => (
-              <View key={c.id}>
-                <CommentAuthor author={c.author} at={c.at} />
-                <Body style={{ marginTop: t.space.xs }}>{c.body}</Body>
-                <View style={{ flexDirection: 'row', gap: t.space.md }}>
-                  {c.mine || mine ? <TextButton label="Delete" tone="muted" onPress={() => del.mutate(c.id)} /> : null}
-                  {!c.mine ? <TextButton label="Report" tone="muted" onPress={() => reportThis(c)} /> : null}
-                </View>
-              </View>
-            ))}
-        <Field label="Add a comment" value={text} onChangeText={setText} maxLength={SOCIAL_LIMITS.commentMax} multiline error={add.isError ? whyFailed(add.error) : null} />
-        <GhostButton label={add.isPending ? 'Posting…' : 'Post comment'} disabled={!text.trim() || add.isPending} onPress={send} />
+      <View style={{ marginTop: t.space.lg }}>
+        <Comments itemKey={item.key} mine={mine} write={write} onReport={reportThis} />
       </View>
     </SocialScreen>
   );
-}
-
-/**
- * Who cheered, opened on request. The owner can take a cheer off (cheers stay after unfriending
- * unless you remove them).
- */
-function Cheerers({ itemKey, count, owner }: { itemKey: string; count: number; owner: boolean }) {
-  const t = useTheme();
-  const [open, setOpen] = useState(false);
-  const q = useCheerers(itemKey, open);
-  const remove = useRemoveCheer(itemKey);
-  if (!open) return <TextButton label={`See who cheered (${count})`} glyph="cheer" onPress={() => setOpen(true)} />;
-  return (
-    <View style={{ marginTop: t.space.md }}>
-      <Label>Cheers</Label>
-      {q.data === undefined ? (
-        q.isError ? <Body tone="danger">Couldn't load cheers.</Body> : <UserRowsSkeleton rows={Math.min(count, 3)} />
-      ) : (
-        q.data.map((u) => (
-          <UserRow
-            key={u.id}
-            user={u}
-            right={owner ? <TextButton label="Remove" tone="muted" disabled={remove.isPending} onPress={() => remove.mutate(u.id)} /> : undefined}
-          />
-        ))
-      )}
-    </View>
-  );
-}
-
-/** Who wrote a comment and when; the time keeps its own clock, so the post never redraws each minute. */
-function CommentAuthor({ author, at }: { author: ComponentProps<typeof UserRow>['user']; at: string }) {
-  return <UserRow user={author} detail={useAgo(at)} />;
 }

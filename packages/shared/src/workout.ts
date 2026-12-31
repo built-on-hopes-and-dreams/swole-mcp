@@ -122,7 +122,7 @@ export type WorkoutRecord = z.infer<typeof workoutRecordSchema>;
  * lifter counts as "a PR". A set that beat e1RM, heaviest and volume at once is one, not three.
  * Also takes a viewer copy's records, whose value may be hidden (null).
  */
-type MedalRecord = Omit<WorkoutRecord, 'value'> & { value: number | null };
+export type MedalRecord = Omit<WorkoutRecord, 'value'> & { value: number | null };
 type Achievement<R> = { key: string; exerciseInstanceId: string; setId: string | null; exerciseId: string; rank: 1 | 2 | 3; records: R[] };
 export function recordAchievements<R extends MedalRecord = WorkoutRecord>(records: readonly R[]): Achievement<R>[] {
   const by = new Map<string, Achievement<R>>();

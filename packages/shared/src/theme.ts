@@ -280,6 +280,7 @@ export const GLYPH_SLOTS = [
   'note',
   'swap',
   'trash',
+  'flag',
   'close',
   'info',
   // Exercise library: search field, favourite off / on.

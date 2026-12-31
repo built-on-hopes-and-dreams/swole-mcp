@@ -198,6 +198,10 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M4 6.5h16M9 6.5V3.5h6v3M6.5 6.5l1 14h9l1-14" stroke={color} strokeWidth={2.2} fill="none" />
     </>
   )),
+  // A flag on its pole: something to report.
+  flag: drawn(24, 20, (color) => (
+    <Path d="M6 21V4h12l-3 4.5 3 4.5H6" stroke={color} strokeWidth={2.2} fill="none" />
+  )),
   close: drawn(24, 20, (color) => (
     <>
       <Path d="M5 5l14 14M19 5L5 19" stroke={color} strokeWidth={2.8} fill="none" strokeLinecap="square" />

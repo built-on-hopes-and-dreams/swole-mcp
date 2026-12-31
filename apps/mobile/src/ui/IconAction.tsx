@@ -9,7 +9,8 @@ import { haptic } from '../lib/haptics';
 /**
  * Round glyph-only action for tight rows (card actions). Holding it shows its label as a tooltip
  * above the button, on the top layer (ADR 0039), until the finger lifts; a tap just acts. `badge`
- * puts short text next to the glyph (e.g. the shared rest, "1:30"). Screen readers get `label`.
+ * puts short text next to the glyph (e.g. the shared rest, "1:30"). Screen readers get `label`. With `hold`, holding it opens
+ * something of its own instead (who cheered), which a screen reader finds as an action by its name; a hold is never a tap.
  */
 export function IconAction({
   glyph,
@@ -18,10 +19,12 @@ export function IconAction({
   tone = 'ink',
   active,
   size = 36,
+  tip: said = label,
+  hold,
   ...p
-}: Omit<PressableProps, 'style' | 'children'> & { glyph: GlyphSlot; label: string; badge?: string; tone?: 'ink' | 'danger'; active?: boolean; size?: number }) {
+}: Omit<PressableProps, 'style' | 'children'> & { glyph: GlyphSlot; label: string; badge?: string; tone?: 'ink' | 'danger'; active?: boolean; size?: number; /** What holding it says, when not its label. */ tip?: string; hold?: { label: string; open: () => void } }) {
   const t = useTheme();
-  const tip = useTooltip(label);
+  const tip = useTooltip(said);
   const press = usePressed(t, {
     onPressIn: p.onPressIn,
     onPressOut: (e) => {
@@ -37,13 +40,16 @@ export function IconAction({
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ selected: !!active }}
+        accessibilityActions={hold ? [{ name: 'hold', label: hold.label }] : undefined}
+        onAccessibilityAction={hold ? (e) => e.nativeEvent.actionName === 'hold' && hold.open() : undefined}
         hitSlop={4}
         delayLongPress={350}
         {...p}
         {...press.handlers}
         onLongPress={() => {
           haptic('card');
-          tip.show();
+          if (hold) hold.open();
+          else tip.show();
         }}
         style={[
           {

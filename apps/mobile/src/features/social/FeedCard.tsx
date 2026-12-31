@@ -2,7 +2,7 @@ import { sideStats } from '../workout/RecapParts';
 import { memo, useMemo } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout, type ShareKind } from '@swole/shared';
+import type { FeedItem, ResolvedUnits, SharedWorkout, ShareKind } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { useAgo } from '../../ui/Ago';
 import { Avatar } from '../../ui/Avatar';
@@ -17,10 +17,12 @@ import type { LibraryExercise } from '../exercises/library';
 import { durationOf, headlineOf, workoutStats } from '../workout/format';
 import { STAT_GLYPH, ScoreFace } from '../workout/RecapParts';
 import { ExerciseRail, ScorePanel } from '../workout/WorkoutSummary';
-import { medalWords, perfValueText } from '../performance/present';
+import { PrsMark } from '../performance/ExercisePrs';
+import { exercisePrs, perfValueText, setMedals } from '../performance/present';
 import { useUserScope } from '../../user/UserScope';
 import { usePostMedia } from '../media/hooks';
 import { PostMedia } from '../media/MediaStrip';
+import { useCheerersSheet } from './Cheerers';
 import { FirstExercises } from './FirstExercises';
 import { nameOf, postDid, postLine, postTitle, setLine, setTypePrefix, sharedPlan } from './present';
 
@@ -34,55 +36,59 @@ export type PostCatalog = (exerciseId: string) => LibraryExercise | undefined;
 export const usePostCatalog: () => PostCatalog = useExerciseLookup;
 
 /**
- * Every set of a shared workout, exercise by exercise, then its note, its records and what the owner
+ * Every set of a shared workout, exercise by exercise, with the medals they earned, then its note and what the owner
  * hid. Values read in the viewer's own units (S16). A post's own page shows it under the cover; a
  * shared set or exercise is small enough to show it on the cover too.
  */
 export function PostSets({ workout: w, units, named = true }: { workout: SharedWorkout; units: ResolvedUnits; /** False where the one exercise's name already stands above. */ named?: boolean }) {
   const t = useTheme();
-  const prs = recordAchievements(w.records);
+  const medals = setMedals(w.records);
   const hidden = [w.weightsHidden ? 'Weights hidden' : null, w.bodyFiguresHidden ? 'Some figures hidden' : null].filter(Boolean).join(' · ');
   return (
     <View style={{ gap: t.space.md }}>
-      {w.exercises.map((e) => (
-        <View key={e.id} style={{ gap: t.space.xs }}>
-          {named ? <Body weight="700">{e.name}</Body> : null}
-          {e.sets.length === 0 ? (
-            <Label>No sets</Label>
-          ) : (
-            e.sets.map((s, i) => (
-              <View key={s.id} style={{ flexDirection: 'row', gap: t.space.sm }}>
-                <Label style={{ width: t.type.kickerGlyph * 2, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{String(i + 1)}</Label>
-                <Label tone="ink" style={{ flex: 1 }}>
-                  {setTypePrefix(s.type)}
-                  {setLine(s.values, e.metrics, units) || 'done'}
-                </Label>
+      {w.exercises.map((e) => {
+        // The PRs the owner made visible, on the exercise and on the set that earned each.
+        const prs = exercisePrs(w.records, new Set([e.id]));
+        const whole = prs.records.find((r) => r.setId === null);
+        return (
+          <View key={e.id} style={{ gap: t.space.xs }}>
+            {named ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+                <Body weight="700" style={{ flexShrink: 1 }}>
+                  {e.name}
+                </Body>
+                {prs.best ? <PrsMark exercise={e} best={prs.best} count={prs.count} records={() => prs.records} units={units} /> : null}
               </View>
-            ))
-          )}
-        </View>
-      ))}
+            ) : null}
+            {e.sets.length === 0 ? (
+              <Label>No sets</Label>
+            ) : (
+              e.sets.map((s, i) => {
+                const medal = medals.get(s.id);
+                return (
+                  <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+                    <Label style={{ width: t.type.kickerGlyph * 2, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{String(i + 1)}</Label>
+                    <Label tone="ink" style={{ flexShrink: 1 }}>
+                      {setTypePrefix(s.type)}
+                      {setLine(s.values, e.metrics, units) || 'done'}
+                    </Label>
+                    {medal ? <Medal rank={medal} size={16} /> : null}
+                  </View>
+                );
+              })
+            )}
+            {whole ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+                <View style={{ width: t.type.kickerGlyph * 2, alignItems: 'flex-end' }}>
+                  <Medal rank={whole.rank as 1 | 2 | 3} size={16} />
+                </View>
+                <Label tone="ink" style={{ flexShrink: 1 }}>{['All sets together', whole.value === null ? null : perfValueText(whole.kind, whole.value, units)].filter(Boolean).join(' ')}</Label>
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
       {w.note ? <Body tone="muted">{w.note}</Body> : null}
-      {prs.length ? (
-        <View style={{ gap: t.space.xs }}>
-          {prs.map((a) => {
-            // The PRs the owner made visible. A figure that carries body weight the viewer may not
-            // see keeps its medal without its number.
-            const ex = w.exercises.find((e) => e.id === a.exerciseInstanceId);
-            const top = a.records[0]!;
-            const def = perfMetric(top.kind);
-            return (
-              <View key={a.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                <Medal rank={a.rank} size={16} />
-                <Label tone="ink" style={{ flex: 1 }}>
-                  {medalWords(a.rank)} · {ex?.name ?? 'Exercise'} · {def?.label ?? top.kind}
-                  {top.value != null ? `: ${perfValueText(top.kind, top.value, units)}` : ''}
-                </Label>
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
       {hidden ? <Label>{hidden}</Label> : null}
     </View>
   );
@@ -151,10 +157,12 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, opened = 
   const ago = useAgo(item.at);
   const t = useTheme();
   const go = () => router.push({ pathname: '/social/post/[key]', params: { key: item.key } });
+  const write = () => router.push({ pathname: '/social/post/[key]', params: { key: item.key, write: '1' } });
   const catalog = usePostCatalog();
   const when = `${ago}${item.edited ? ' · edited' : ''}`;
   const did = postDid(item.share, item.workout);
-  const { engine } = useUserScope();
+  const { engine, userId } = useUserScope();
+  const whoCheered = useCheerersSheet(item.key, item.cheers, item.owner.id === userId);
   const media = usePostMedia(engine, item.owner.id, item.media);
   return (
     <View style={{ padding: t.space.md, gap: t.space.md, ...cardLook(t) }}>
@@ -196,8 +204,11 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, opened = 
           badge={item.cheers ? String(item.cheers) : undefined}
           active={item.cheered}
           onPress={() => onCheer(!item.cheered)}
+          tip={item.cheers ? undefined : 'No cheers yet'}
+          hold={item.cheers ? { label: 'See who cheered', open: whoCheered } : undefined}
         />
-        <IconAction glyph="comment" label="Comments" badge={item.comments ? String(item.comments) : undefined} onPress={go} />
+        {/* On its own page the comments are right below. */}
+        {opened ? null : <IconAction glyph="comment" label="Comment" badge={item.comments ? String(item.comments) : undefined} onPress={write} />}
         {opened ? null : (
           <Pressable onPress={go} accessibilityRole="button" hitSlop={8} style={({ pressed }) => ({ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: t.space.xs, opacity: pressed ? 0.6 : 1 })}>
             <Label tone="accent">View post</Label>
