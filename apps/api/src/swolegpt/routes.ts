@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync, FastifyReply } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import {
   CommandError,
   SWOLEGPT_APP_LINK,
@@ -9,18 +9,23 @@ import {
   swoleGptSaveSchema,
   swoleGptStartSchema,
   type ApiError,
+  type SwoleGptAccess,
 } from '@swole/shared';
 import { z } from 'zod';
 import { STATUS_OF_ERROR, bodyOf } from '../commands/runner.js';
+import { isAllowed, type Allowed } from './allowed.js';
 import type { SwoleGptImport } from './import.js';
 import { SourceError, type Source } from './source.js';
 
-/** While the import is closed (no address for SwoleGPT) every one of its doors says so. */
-const closed: FastifyPluginAsync = async (app) => {
-  app.addHook('onRequest', async (_req, reply) =>
-    reply.code(403).send({ error: 'forbidden', code: SWOLEGPT_CLOSED, message: 'Bringing records over from SwoleGPT isn’t open yet.' } satisfies ApiError),
-  );
-};
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** A door of the import that someone who isn't let in can still use, to take back what they brought over. */
+    forUndo?: true;
+  }
+}
+
+/** To whoever the import isn't open to, every one of its doors says the same. */
+const refuse = (reply: FastifyReply) => reply.code(403).send({ error: 'forbidden', code: SWOLEGPT_CLOSED, message: 'Bringing records over from SwoleGPT isn’t open yet.' } satisfies ApiError);
 
 const bad = (reply: FastifyReply, e: z.ZodError) => reply.code(400).send({ error: 'bad_request', code: 'invalid', message: e.issues[0]?.message ?? 'Invalid request' } satisfies ApiError);
 
@@ -28,7 +33,7 @@ const bad = (reply: FastifyReply, e: z.ZodError) => reply.code(400).send({ error
 export const swoleGptPublicRoutes =
   (source: Source | null): FastifyPluginAsync =>
   async (app) => {
-    if (!source) await closed(app, {});
+    if (!source) app.addHook('onRequest', async (_req, reply) => refuse(reply));
     app.get('/swolegpt/client.json', async (_req, reply) => reply.type('application/json').header('cache-control', 'public, max-age=300').send(source!.client));
     // Back from the browser: the app gets the code. Only the person who began can use it (it is told by the state, on their sign-in).
     app.get<{ Querystring: Record<string, string> }>(`/${SWOLEGPT_RETURN_PATH}`, { logLevel: 'silent' }, async (req, reply) => {
@@ -37,12 +42,30 @@ export const swoleGptPublicRoutes =
     });
   };
 
-/** The app's import screens (registered in the person's own scope). */
+/**
+ * The app's import screens (registered in the person's own scope). Who may is decided here for every door at once, so a
+ * new one is shut until it says otherwise (ADR 0117): those let in use all of them; someone taken off the list keeps
+ * the two that show and undo what they brought over, while there is any.
+ */
 export const swoleGptRoutes =
-  (imports: SwoleGptImport | null): FastifyPluginAsync =>
+  (imports: SwoleGptImport | null, allowed: Allowed): FastifyPluginAsync =>
   async (app) => {
-    if (!imports) await closed(app, {});
-    const it = imports!;
+    const accessOf = async (person: string): Promise<SwoleGptAccess> => {
+      if (!imports) return 'none';
+      if (isAllowed(allowed, person)) return 'open';
+      return (await imports.undoable(person)) ? 'undo' : 'none';
+    };
+    app.get('/v1/swolegpt/access', async (req) => ({ access: await accessOf(req.auth.claims.sub) }));
+    await app.register(doors(imports!, accessOf));
+  };
+
+const doors =
+  (it: SwoleGptImport, accessOf: (person: string) => Promise<SwoleGptAccess>): FastifyPluginAsync =>
+  async (app) => {
+    app.addHook('onRequest', async (req: FastifyRequest, reply) => {
+      const access = await accessOf(req.auth.claims.sub);
+      if (access === 'none' || (access === 'undo' && !req.routeOptions.config.forUndo)) return refuse(reply);
+    });
     app.setErrorHandler((e, req, reply) => {
       if (e instanceof CommandError) return reply.code(STATUS_OF_ERROR[e.code]).send(bodyOf(e));
       if (e instanceof SourceError) {
@@ -53,7 +76,7 @@ export const swoleGptRoutes =
       throw e;
     });
 
-    app.get('/v1/swolegpt', async (req) => it.view(req.auth.claims.sub));
+    app.get('/v1/swolegpt', { config: { forUndo: true } }, async (req) => it.view(req.auth.claims.sub, (await accessOf(req.auth.claims.sub)) === 'open'));
     app.post('/v1/swolegpt/start', async (req, reply) => {
       const p = swoleGptStartSchema.safeParse(req.body);
       return p.success ? it.start(req.auth.claims.sub, p.data.timeZone) : bad(reply, p.error);
@@ -62,13 +85,13 @@ export const swoleGptRoutes =
       const p = swoleGptFinishSchema.safeParse(req.body);
       if (!p.success) return bad(reply, p.error);
       await it.finish(req.auth.claims.sub, p.data.state, p.data.code);
-      return it.view(req.auth.claims.sub);
+      return it.view(req.auth.claims.sub, true);
     });
     app.put('/v1/swolegpt/meals', async (req, reply) => {
       const p = swoleGptMealsSchema.safeParse(req.body);
       if (!p.success) return bad(reply, p.error);
       await it.meals(req.auth.claims.sub, p.data.meals);
-      return it.view(req.auth.claims.sub);
+      return it.view(req.auth.claims.sub, true);
     });
     const page = z.object({ rule: z.string().min(1).max(100), from: z.coerce.number().int().min(0).default(0) });
     app.get('/v1/swolegpt/changes', async (req, reply) => {
@@ -82,12 +105,12 @@ export const swoleGptRoutes =
       await it.save(req.auth.claims.sub, p.data);
       return reply.code(202).send({ state: 'saving' });
     });
-    app.post('/v1/swolegpt/undo', async (req, reply) => {
+    app.post('/v1/swolegpt/undo', { config: { forUndo: true } }, async (req, reply) => {
       await it.undo(req.auth.claims.sub);
       return reply.code(202).send({ state: 'saving' });
     });
     app.delete('/v1/swolegpt', async (req) => {
       await it.cancel(req.auth.claims.sub);
-      return it.view(req.auth.claims.sub);
+      return it.view(req.auth.claims.sub, true);
     });
   };

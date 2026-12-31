@@ -5,8 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
-import { SWOLEGPT_CLOSED, SWOLEGPT_OPEN, SYNC_PROTOCOL, PROTOCOL_HEADER, defaultMealSlots, swoleGptChangesSchema, swoleGptViewSchema, type SwoleGptReview, type SwoleGptSave, type SwoleGptView } from '@swole/shared';
-import { readFileSync } from 'node:fs';
+import { SWOLEGPT_CLOSED, SYNC_PROTOCOL, PROTOCOL_HEADER, defaultMealSlots, swoleGptChangesSchema, swoleGptViewSchema, type SwoleGptReview, type SwoleGptSave, type SwoleGptView } from '@swole/shared';
 import { buildApp } from '../app.js';
 import { PG_BIN } from '../db/pg-harness.js';
 import { u } from '../db/sql-fixtures.js';
@@ -22,11 +21,6 @@ const NOW = Date.now();
 const user = (owner: string) => ({ owner, kind: 'app' as const, changeSet: randomUUID() });
 
 const settled = (r: SwoleGptReview): SwoleGptSave => ({ review: r.id, overlaps: Object.fromEntries(r.overlaps.map((o) => [o.id, 'both'])), foodDays: Object.fromEntries(r.foodDays.map((d) => [d.day, 'both'])), offers: [], countAll: r.countsAll });
-
-test('the switch, the server and the app’s way in are closed or open together', () => {
-  const render = readFileSync(new URL('../../../../render.yaml', import.meta.url), 'utf8');
-  assert.equal(/key: SWOLEGPT_URL/.test(render), SWOLEGPT_OPEN);
-});
 
 describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
   let kit: Kit;
@@ -86,7 +80,7 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     await new Promise<void>((r) => old.listen(0, '127.0.0.1', r));
     const address = `http://127.0.0.1:${(old.address() as AddressInfo).port}`;
     const source = swoleGptSource({ address, publicUrl: 'https://swole.test', fetch: (async (url: string, init: RequestInit) => (asked.push(new URL(url).pathname), fetch(url, init))) as typeof fetch });
-    app = buildApp({ verifyToken: kit.verify, db: () => kit.db, profiles: pgProfileStore(() => kit.db, SUPABASE_URL), swoleGpt: source });
+    app = buildApp({ verifyToken: kit.verify, db: () => kit.db, profiles: pgProfileStore(() => kit.db, SUPABASE_URL), swoleGpt: source, swoleGptAllowed: 'everyone' });
   });
   after(async () => {
     await app?.close();
@@ -95,13 +89,15 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
   });
 
   test('closed, every door says so and nothing is written', async () => {
-    const shut = buildApp({ verifyToken: kit.verify, db: () => kit.db, profiles: pgProfileStore(() => kit.db, SUPABASE_URL), swoleGpt: null });
+    const shut = buildApp({ verifyToken: kit.verify, db: () => kit.db, profiles: pgProfileStore(() => kit.db, SUPABASE_URL), swoleGpt: null, swoleGptAllowed: new Set() });
     const headers = { authorization: `Bearer ${await kit.token(ME)}`, [PROTOCOL_HEADER]: String(SYNC_PROTOCOL) };
     for (const [method, url] of [['GET', '/v1/swolegpt'], ['POST', '/v1/swolegpt/start'], ['POST', '/v1/swolegpt/finish'], ['PUT', '/v1/swolegpt/meals'], ['GET', '/v1/swolegpt/changes'], ['POST', '/v1/swolegpt/save'], ['POST', '/v1/swolegpt/undo'], ['DELETE', '/v1/swolegpt'], ['GET', '/swolegpt/client.json'], ['GET', '/swolegpt/return?code=1&state=2']] as const) {
       const res = await shut.inject({ method, url, headers, ...(method === 'POST' || method === 'PUT' ? { payload: {} } : {}) });
       assert.equal(res.statusCode, 403, `${method} ${url}`);
       assert.equal(res.json().code, SWOLEGPT_CLOSED);
     }
+    const access = await shut.inject({ method: 'GET', url: '/v1/swolegpt/access', headers });
+    assert.deepEqual([access.statusCode, access.json()], [200, { access: 'none' }]);
     await shut.close();
     assert.equal(rows('swolegpt_imports'), 0);
   });

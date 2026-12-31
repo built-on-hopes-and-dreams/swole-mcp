@@ -13,6 +13,7 @@ services:
     dockerContext: .
     healthCheckPath: /health
     autoDeployTrigger: 'off'
+    # SWOLEGPT_URL and SWOLEGPT_ALLOWED are not here: the owner sets them in the Render Dashboard, and the pipeline leaves them alone (ADR 0117)
     envVars:
       - key: SUPABASE_URL
         value: https://sjkksxssjrkdbgrjtots.supabase.co

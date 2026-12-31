@@ -1,3 +1,5 @@
+import { requireSwoleGpt } from './swolegpt/allowed.js';
+
 export const env = {
   /** Local default 3000; a set value must be a port number (`requireEnv`). */
   port: Number(process.env.PORT ?? 3000),
@@ -23,8 +25,10 @@ export const env = {
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? '',
   /** Accounts that may review reports (comma-separated user ids). Empty: nobody (ADR 0029). */
   adminUserIds: new Set<string>(String(process.env.ADMIN_USER_IDS ?? '').split(',').map((s: string) => s.trim()).filter(Boolean)),
-  /** SwoleGPT's API (no trailing slash), to bring accounts over from. Unset: that is closed (packages/shared SWOLEGPT_OPEN). */
+  /** SwoleGPT's API (no trailing slash), to bring accounts over from. Unset: that is closed for everybody. */
   swoleGptUrl: (process.env.SWOLEGPT_URL ?? '').replace(/\/+$/, ''),
+  /** Who may bring one over, as it was given: swolegpt/allowed.ts reads it (ADR 0117). Unset: nobody. */
+  swoleGptAllowed: process.env.SWOLEGPT_ALLOWED ?? '',
   /** What the newest Android build is (`latest.json`, ADR 0085): an invite's page sends people to its file. Required (`requireEnv`). */
   releaseUrl: process.env.RELEASE_URL ?? '',
   /** Optional: only if push security is turned on for the Expo project. */
@@ -48,4 +52,5 @@ export function requireEnv(): void {
     .map(([k]) => k);
   if (!Number.isInteger(env.port) || env.port <= 0) throw new Error(`PORT must be a port number (got "${process.env.PORT}")`);
   if (missing.length) throw new Error(`Missing environment: ${missing.join(', ')}. Local: see apps/api/.env.example; the secret is printed by \`npm run db:status\` as "Secret".`);
+  requireSwoleGpt(env.swoleGptAllowed, env.swoleGptUrl);
 }

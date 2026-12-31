@@ -28,7 +28,7 @@ export function Saving() {
 }
 
 /** What came over, bringing over what was logged since, and taking it all back. */
-export function Saved({ view, onAgain }: { view: Extract<SwoleGptView, { state: 'saved' }>; onAgain: () => void }) {
+export function Saved({ view, onAgain }: { view: Extract<SwoleGptView, { state: 'saved' }>; /** Null: the import isn't open to them any more, and undoing is all there is. */ onAgain: (() => void) | null }) {
   const t = useTheme();
   const when = useMoment();
   const dialog = useDialog();
@@ -47,7 +47,7 @@ export function Saved({ view, onAgain }: { view: Extract<SwoleGptView, { state: 
           ))}
         </Section>
         <NavList>
-          <NavRow glyph="download" title="Bring over what’s new" tone="accent" onPress={onAgain} />
+          {onAgain ? <NavRow glyph="download" title="Bring over what’s new" tone="accent" onPress={onAgain} /> : null}
           <NavRow glyph="undo" title="Undo the import" tone="danger" onPress={undo.isPending ? undefined : () => void ask()} />
         </NavList>
         <ProblemText text={back.why ?? view.failure} style={{ paddingHorizontal: t.space.md }} />

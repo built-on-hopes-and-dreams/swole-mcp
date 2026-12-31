@@ -23,6 +23,7 @@ import { pgCatalogStore, type CatalogStore } from './catalog/store.js';
 import { syncRoutes } from './sync/routes.js';
 import { database, type Db } from './db/client.js';
 import { accountRoutes, type AccountAdmin } from './account/routes.js';
+import { allowedFrom, isAnyoneAllowed, type Allowed } from './swolegpt/allowed.js';
 import { swoleGptImport } from './swolegpt/import.js';
 import { swoleGptPublicRoutes, swoleGptRoutes } from './swolegpt/routes.js';
 import { swoleGptSource, type Source } from './swolegpt/source.js';
@@ -46,6 +47,8 @@ export interface AppDeps {
   admins: ReadonlySet<string>;
   /** SwoleGPT, to bring an account over from; null while that is closed. */
   swoleGpt: Source | null;
+  /** Who may (ADR 0117). */
+  swoleGptAllowed: Allowed;
   /** Where the newest Android build can be downloaded. */
   newestApp: () => Promise<string>;
   inviteSite: string | null;
@@ -69,6 +72,7 @@ export const defaultDeps = (db: () => Db = () => database(env.databaseUrl)): App
   accounts: supabaseAccountAdmin(),
   admins: env.adminUserIds,
   swoleGpt: env.swoleGptUrl ? swoleGptSource({ address: env.swoleGptUrl, publicUrl: env.publicUrl, fetch }) : null,
+  swoleGptAllowed: allowedFrom(env.swoleGptAllowed),
   newestApp: newestApp(env.releaseUrl, fetch),
   inviteSite: INVITE_SITE,
   publicUrl: env.publicUrl,
@@ -92,7 +96,7 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
   app.register(mcpRoutes({ verify: d.verifyToken, resolve, db: d.db, publicUrl: d.publicUrl, supabaseUrl: d.supabaseUrl }));
   app.register(oauthRoutes({ verify: d.verifyToken, gateway: d.oauth, store: d.access, supabaseUrl: d.supabaseUrl, publishableKey: d.publishableKey, publicUrl: d.publicUrl }));
 
-  app.register(swoleGptPublicRoutes(d.swoleGpt));
+  app.register(swoleGptPublicRoutes(isAnyoneAllowed(d.swoleGptAllowed) ? d.swoleGpt : null));
 
   // Protected by default: add new user-facing routes here. Agents' tokens are refused.
   const userRoutes: FastifyPluginAsync = async (scope) => {
@@ -108,7 +112,7 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
     await scope.register(syncRoutes(d.db, { report }));
     await scope.register(agentRoutes(d.db, d.access, d.oauth));
     await scope.register(socialRoutes({ store: d.social, admins: d.admins }));
-    await scope.register(swoleGptRoutes(d.swoleGpt && swoleGptImport(d.db, d.swoleGpt, { report: (err) => app.log.error({ err }, 'a SwoleGPT import failed') })));
+    await scope.register(swoleGptRoutes(d.swoleGpt && swoleGptImport(d.db, d.swoleGpt, { report: (err) => app.log.error({ err }, 'a SwoleGPT import failed') }), d.swoleGptAllowed));
   };
   app.register(protectedScope(d.verifyToken, userRoutes));
 

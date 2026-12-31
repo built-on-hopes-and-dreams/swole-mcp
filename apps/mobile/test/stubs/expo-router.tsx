@@ -23,6 +23,8 @@ export const Stack = Object.assign(StackView, {
   Screen: (props: Record<string, unknown>) => createElement('Stack.Screen', props),
 });
 
+export const Redirect = (props: { href: string }) => createElement('Redirect', props);
+
 /**
  * One stack of screens for tests of what opens over what: its state changes by expo-router's own StackRouter, and
  * the phone's Back button pops it when no screen dealt with it, as in the app.

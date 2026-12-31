@@ -75,8 +75,8 @@ interface Row {
   saved_at: Date | null;
 }
 /** What the person sees: the import they are looking at, else the last one saved. Without its export, which only a look at it needs. */
-const current = async (sql: Sql, owner: string) =>
-  (await sql<Row[]>`select id, state, time_zone, null as export, exported_at, meals, failure, adds, change_set_id, saved_at from app.swolegpt_imports where owner_id = ${owner} and state in ('review','saved') order by state = 'review' desc, saved_at desc limit 1`)[0];
+const current = async (sql: Sql, owner: string, open: boolean) =>
+  (await sql<Row[]>`select id, state, time_zone, null as export, exported_at, meals, failure, adds, change_set_id, saved_at from app.swolegpt_imports where owner_id = ${owner} and state = any(${open ? ['review', 'saved'] : ['saved']}) order by state = 'review' desc, saved_at desc limit 1`)[0];
 async function underReview(sql: Sql, owner: string, held = false): Promise<Row & { export: string; exported_at: Date }> {
   const [row] = await sql<Row[]>`select id, state, time_zone, export, exported_at, meals, failure, adds, change_set_id, saved_at from app.swolegpt_imports where owner_id = ${owner} and state = 'review' ${held ? sql`for update` : sql``}`;
   if (!row) throw new CommandError('not_found', 'There is nothing from SwoleGPT to look at. Sign in to it first.');
@@ -273,7 +273,10 @@ const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
 // ── the import ────────────────────────────────────────────────────────────────
 
 export interface SwoleGptImport {
-  view(owner: string): Promise<SwoleGptView>;
+  /** Where it is. Not `open` to them, it is the last one saved: one they were still looking at can't go on. */
+  view(owner: string, open: boolean): Promise<SwoleGptView>;
+  /** Whether something they brought over is there to take back, or is being saved or taken back now. */
+  undoable(owner: string): Promise<boolean>;
   start(owner: string, timeZone: string): Promise<{ url: string }>;
   finish(owner: string, state: string, code: string): Promise<void>;
   meals(owner: string, picked: Partial<Record<SwoleGptMeal, string>>): Promise<void>;
@@ -371,11 +374,16 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
   };
 
   return {
-    async view(owner) {
+    async undoable(owner) {
+      // The lock first, as in `view`: what it was held for shows once it is free.
+      return reading(owner, async (_tx, sql) => (await underWayFor(sql, owner)) || (await current(sql, owner, false)) !== undefined);
+    },
+
+    async view(owner, open) {
       // Asked before the read below begins: what was saved shows there by the time its lock is free.
       if (await reading(owner, (_tx, sql) => underWayFor(sql, owner))) return { state: 'saving' };
       const at = await reading(owner, async (tx, sql): Promise<SwoleGptView | 'look'> => {
-        const row = await current(sql, owner);
+        const row = await current(sql, owner, open);
         if (row?.state === 'saved') return { state: 'saved', savedAt: row.saved_at!.toISOString(), adds: row.adds!, timeZone: row.time_zone, zones: timeZones(), failure: row.failure };
         if (row?.state === 'review') return 'look';
         const [link] = await linkOf(sql, owner);
@@ -385,7 +393,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
       const looked = await inTurn(() =>
         reading(owner, async (tx, sql): Promise<SwoleGptView | null> => {
           // Saved or given up while this waited its turn: where it is now is read again.
-          if ((await current(sql, owner))?.state !== 'review') return null;
+          if ((await current(sql, owner, open))?.state !== 'review') return null;
           const row = await underReview(sql, owner);
           const l = await look(tx, row);
           if (l.kind === 'meals') return l.view;
@@ -393,7 +401,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
           return { state: 'review', review: l.review, failure: row.failure };
         }),
       );
-      return looked ?? this.view(owner);
+      return looked ?? this.view(owner, open);
     },
 
     async start(owner, timeZone) {

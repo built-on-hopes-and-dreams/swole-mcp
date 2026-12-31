@@ -183,6 +183,15 @@ test('saved: what came over, and an undo that says when it can’t', async (t) =
   assert.match(text(r), /You can leave this page/);
 });
 
+test('taken off the list, what came over can be undone and nothing more brought over', async (t) => {
+  const view: SwoleGptView = { state: 'saved', adds: review.adds, savedAt: '2026-12-30T10:00:00.000Z', failure: null, timeZone: 'Asia/Kolkata', zones: [] };
+  const { r } = await page(t, view);
+  assert.ok(find(r, 'Bring over what’s new'));
+  await act(async () => r.update(<QueryClientProvider client={new QueryClient()}><Saved view={view} onAgain={null} /></QueryClientProvider>));
+  assert.equal(find(r, 'Bring over what’s new'), undefined);
+  assert.ok(find(r, 'Undo the import'));
+});
+
 test('records that can’t be read are named', async (t) => {
   const { r } = await page(t, { state: 'refused', problems: [{ path: 'workouts.3.title', message: 'It has no name' }], more: 4 });
   for (const said of ['It has no name', 'workouts.3.title', '4 more']) assert.ok(text(r).includes(said), said);

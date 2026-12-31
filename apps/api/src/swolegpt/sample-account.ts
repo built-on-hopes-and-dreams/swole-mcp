@@ -90,3 +90,51 @@ export function everydayAccount(now: number, weeks: number): OldAccount {
     weights: Array.from({ length: weeks }, (_, n) => ({ id: `b${n}`, metricId: 'body-mass' as const, value: 80 - n * 0.02, recordedAt: start + n * 7 * DAY + 2 * 3_600_000, updatedAt: start })),
   };
 }
+
+const LIVE_EXERCISES = [
+  ['cat-bench', 'Barbell Bench Press', [['weight', 'weight'], ['reps', 'count']], []],
+  ['cat-incline-db', 'Incline Dumbbell Press', [['weight', 'weight'], ['reps', 'count']], ['left', 'right']],
+  ['cat-plank', 'Weighted Plank', [['weight', 'weight', true], ['duration', 'duration']], []],
+  ['cat-treadmill', 'Incline Treadmill Walk', [['duration', 'duration'], ['distance', 'distance'], ['incline', 'degree']], []],
+  ['cat-pushups', 'Push-Ups', [['reps', 'count']], []],
+] as const;
+
+/**
+ * An account as the SwoleGPT that is live now exports it (its branch `claude/swole-export-small`: `routes/export.ts` and
+ * `live-account.ts`): workouts and templates alone, the other lists empty, each set with the records it held then.
+ */
+export function liveAccount(now: number, count: number, account: string): OldAccount {
+  const exercise = (at: string, n: number, done: ((j: number) => object) | null) => {
+    const [id, name, metrics, sides] = LIVE_EXERCISES[n % LIVE_EXERCISES.length]!;
+    const setTypes = ['warmup', 'main', ...sides, 'cooldown'];
+    const value = (kind: string, j: number) => ({ weight: 20 + (n % 30) * 2.5, count: 5 + ((n + j) % 8), duration: 30 + (n % 600), distance: 1000 + n, degree: n % 5 })[kind]!;
+    return {
+      id: at,
+      // One that is in no list any more.
+      ...(n % 125 === 24 ? { name: 'My own thing' } : { catalogExerciseId: id, name }),
+      metrics: metrics.map(([key, kind, optional]) => ({ key, kind, ...(optional ? { optional } : {}) })),
+      setTypes,
+      sets: Array.from({ length: 4 }, (_, j) => ({ id: `${at}s${j}`, typeId: setTypes[j % setTypes.length], values: Object.fromEntries(metrics.map(([key, kind, optional]) => [key, optional ? null : value(kind, j)])), ...done?.(j) })),
+    };
+  };
+  const workouts = Array.from({ length: count }, (_, n) => {
+    const startedAt = now - (count - n) * DAY;
+    return {
+      id: `w${n}`,
+      title: n % 7 === 0 ? '' : `Workout ${n}`,
+      status: 'completed',
+      startedAt,
+      endedAt: n % 50 === 3 ? null : startedAt + 3_600_000,
+      ...(n % 2 === 0 ? { templateId: n % 10 === 0 ? 'deleted' : 't0' } : {}),
+      idempotencyKey: `w${n}`,
+      exercises: Array.from({ length: 5 }, (_, i) =>
+        exercise(`w${n}e${i}`, n * 5 + i, (j) => {
+          const completed = !(n % 9 === 2 && j === 3);
+          return { completed, completedAt: completed ? startedAt + (i * 4 + j + 1) * 120_000 : null, performance: { metrics: [{ id: 'duration', value: 84, facets: [{ id: 'personal_best_rank', value: 2 }] }] } };
+        }),
+      ),
+    };
+  });
+  const templates = Array.from({ length: Math.min(count, 12) }, (_, n) => ({ id: `t${n}`, title: `Template ${n}`, updatedAt: now - n * DAY, exercises: Array.from({ length: 5 }, (_, i) => exercise(`t${n}e${i}`, n * 5 + i, null)) }));
+  return { account, workouts, templates, routines: [], exercises: [], foodLog: [], meals: [], weights: [] } as unknown as OldAccount;
+}

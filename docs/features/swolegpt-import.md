@@ -1,6 +1,6 @@
 # Import from SwoleGPT
 
-**Status:** built, switched off (`SWOLEGPT_OPEN` in `packages/shared/src/swolegpt.ts`)
+**Status:** built, closed for everybody until the server's `SWOLEGPT_ALLOWED` names someone (ADR 0117)
 **Owner area:** api, app
 
 ## What
@@ -8,11 +8,11 @@ A person brings their SwoleGPT workouts, templates, routines, own exercises, foo
 
 ## Where
 - api: `apps/api/src/swolegpt/`: `input.ts` (every record that moves, and each field's outcome), `common.ts` (`RULES`, ids, text, times), `exercises.ts`, `training.ts`, `food.ts`, `convert.ts` (the whole).
-  `source.ts` signs in to SwoleGPT and reads the export; `import.ts` is the import itself (look, save, undo); `routes.ts` its doors; `words.ts` says each change; `zones.ts` the time zones to pick from.
-- shared: `swolegpt.ts`: the switch and everything the app and the API say to each other.
-- app: `app/(app)/(main)/profile/swolegpt/` (the page is whatever the import is at; `zone`, `changes`), `features/swolegpt/`.
+  `source.ts` signs in to SwoleGPT and reads the export; `import.ts` is the import itself (look, save, undo); `routes.ts` its doors; `allowed.ts` who may use them; `words.ts` says each change; `zones.ts` the time zones to pick from.
+- shared: `swolegpt.ts`: everything the app and the API say to each other.
+- app: `app/(app)/(main)/profile/swolegpt/` (the page is whatever the import is at; `zone`, `changes`), `features/swolegpt/` (`access.tsx`: the tile on Profile and the page, only when the server says so).
 - database: `swolegpt_links`, `swolegpt_imports`, `swolegpt_records`: the server's own, never on a phone.
-- tests: `import-sql.test.ts` (through the API's doors, against `stand-in.ts`), `import.render.test.tsx` (the screens), `sample.ts` draws accounts from the schemas, `proof.ts` checks a conversion; `convert.test.ts`, `convert-sql.test.ts` (real database), `every-version.ts` (by hand, against a clone of SwoleGPT).
+- tests: `allowed.test.ts`, `allowed-sql.test.ts` (who may, and accounts as the live SwoleGPT exports them), `access.render.test.tsx`; `import-sql.test.ts` (through the API's doors, against `stand-in.ts`), `import.render.test.tsx` (the screens), `sample.ts` draws accounts from the schemas, `proof.ts` checks a conversion; `convert.test.ts`, `convert-sql.test.ts` (real database), `every-version.ts` (by hand, against a clone of SwoleGPT).
 
 ## Decisions
 - ADR 0097: proved by its input. A new rule goes in `RULES`, and the test fails until a made-up account meets it.
@@ -21,12 +21,16 @@ A person brings their SwoleGPT workouts, templates, routines, own exercises, foo
 - ADR 0100: signing in, looking, saving and undoing whole.
 
 ## Opening it
-1. SwoleGPT releases its sign-in page and `GET /v1/export` (branch `claude/swole-export` there).
-2. Here, in one change: `SWOLEGPT_OPEN` to true, `SWOLEGPT_URL` in render.yaml, a line in whatsNew.json.
+First SwoleGPT releases its sign-in page and `GET /v1/export`. Then, with no release of Swole: Render Dashboard → `swole-mcp` → **Environment** → set the two, → **Save and deploy** (the server restarts with the same code).
+1. `SWOLEGPT_URL`: SwoleGPT's API, `https://…` with nothing after the host. Leave it set from then on: an undo needs it.
+2. `SWOLEGPT_ALLOWED`: one account's id (Supabase → **Authentication** → **Users** → the person → **User UID**); more ids with commas between; `*` for everyone; empty to close it again.
 
-To see it before that: `node --conditions=@swole/source --import tsx apps/api/src/swolegpt/stand-in.ts <port>` answers as SwoleGPT with a made-up account; start the API with `SWOLEGPT_URL` set to it.
+Anything else, an email address too, and the server doesn't start: its log says which entry is wrong, and Render keeps the one before running. The app shows the tile the next time Profile is opened online. Opening it to everyone deserves a line in whatsNew.json.
+
+To see it before that: `node --conditions=@swole/source --import tsx apps/api/src/swolegpt/stand-in.ts <port>` answers as SwoleGPT with a made-up account; start the API with `SWOLEGPT_URL` set to it and `SWOLEGPT_ALLOWED=*`.
 
 ## Gotchas
+- Off the list with something brought over: the page shows it and its undo, nothing else. An undo refuses once something in it was changed, as for anyone.
 - The lock is read in its own transaction before the view: read inside it, a save that ends meanwhile would show as unsaved.
 - A template exercise carries no columns, so its numbers go by the name of the column (`LISTED_COLUMNS`); on the person's own exercise by that exercise's columns.
 - `upper-back` meant more muscles in SwoleGPT than Swole's group of that name; `OLD_REGIONS` splits the old one.

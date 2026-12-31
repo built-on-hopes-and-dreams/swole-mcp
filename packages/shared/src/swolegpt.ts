@@ -7,10 +7,13 @@ import { dateKeySchema, timeZoneSchema } from './calendar.ts';
 import { progressionSchema } from './progression.ts';
 
 /**
- * Whether anyone can bring an account over. Closed, the app shows no way in, and the server refuses unless
- * it was started with SwoleGPT's address (render.yaml), which a test keeps in step with this.
+ * GET /v1/swolegpt/access: what this person may do, which only the server knows (ADR 0117). `none`: the app shows
+ * nothing of the import. `undo`: they are not let in (any more), but something they brought over can be taken back.
  */
-export const SWOLEGPT_OPEN: boolean = false;
+export const SWOLEGPT_ACCESS = ['none', 'undo', 'open'] as const;
+export const swoleGptAccessSchema = z.object({ access: z.enum(SWOLEGPT_ACCESS) });
+export type SwoleGptAccess = z.infer<typeof swoleGptAccessSchema>['access'];
+/** The code every other door refuses with, to someone it isn't open to. */
 export const SWOLEGPT_CLOSED = 'swolegpt_closed';
 /** Where SwoleGPT's sign-in comes back to: a page of the API that hands over to the app at the link. */
 export const SWOLEGPT_RETURN_PATH = 'swolegpt/return';

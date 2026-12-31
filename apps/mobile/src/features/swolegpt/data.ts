@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { z } from 'zod';
-import { SWOLEGPT_APP_LINK, swoleGptChangesSchema, swoleGptStartedSchema, swoleGptViewSchema, type SwoleGptMeal, type SwoleGptSave, type SwoleGptView } from '@swole/shared';
+import { SWOLEGPT_APP_LINK, SWOLEGPT_CLOSED, swoleGptAccessSchema, swoleGptChangesSchema, swoleGptStartedSchema, swoleGptViewSchema, type SwoleGptMeal, type SwoleGptSave, type SwoleGptView } from '@swole/shared';
 import { api, json } from '../../api/client';
 import { ApiError } from '../../api/request';
 import { useUserScope } from '../../user/UserScope';
@@ -14,12 +14,17 @@ import { useUserScope } from '../../user/UserScope';
  */
 const KEY = ['swolegpt'] as const;
 const CHANGES = ['swolegpt-changes'] as const;
+const ACCESS = ['swolegpt-access'] as const;
 const SAVING_MS = 2000;
 /** What a save or an undo answers: it goes on, and the view tells when it is over. */
 const underWay = z.object({ state: z.literal('saving') });
 
+/** What they may do here, as the server last said: it is kept with what the app has read, and nothing until it has answered once. */
+export const useImportAccess = () => useQuery({ queryKey: ACCESS, queryFn: async () => (await api('/v1/swolegpt/access', swoleGptAccessSchema)).access, refetchOnMount: 'always' });
+
 export function useSwoleGpt() {
   const { engine } = useUserScope();
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: KEY, queryFn: () => api('/v1/swolegpt', swoleGptViewSchema), refetchOnMount: 'always', refetchInterval: (query) => (query.state.data?.state === 'saving' ? SAVING_MS : false) });
   // Saved or undone: their training and food are read again at once.
   const state = q.data?.state;
@@ -28,6 +33,11 @@ export function useSwoleGpt() {
     if (was.current === 'saving' && state !== 'saving') void engine.sync();
     was.current = state;
   }, [state, engine]);
+  // No longer open to them, or nothing left to undo: what they may do is asked again, and the page goes by it.
+  const shut = q.error instanceof ApiError && q.error.code === SWOLEGPT_CLOSED;
+  useEffect(() => {
+    if (shut) void qc.invalidateQueries({ queryKey: ACCESS });
+  }, [shut, qc]);
   return q;
 }
 
@@ -62,7 +72,7 @@ const useStep = <V>(run: (v: V) => Promise<SwoleGptView | null>) => {
       qc.setQueryData<SwoleGptView>(KEY, next);
     },
     // A refusal can mean that it moved on elsewhere (another phone, a save under way).
-    onError: () => qc.invalidateQueries({ queryKey: KEY }),
+    onError: () => Promise.all([KEY, ACCESS].map((queryKey) => qc.invalidateQueries({ queryKey }))),
   });
 };
 
