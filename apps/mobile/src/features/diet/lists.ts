@@ -7,7 +7,7 @@
  * the food pack.
  */
 import { grouped } from '../../lib/grouped';
-import { CATALOGUE_ACCOUNT, DIET, type BasisUnit, type FoodKind } from '@swole/shared';
+import { CATALOGUE_ACCOUNT, DIET, type BasisUnit, type FoodKind, type GlyphSlot } from '@swole/shared';
 import type { SqlDb } from '../../data/sqlite';
 
 /** A food as a list row shows it. */
@@ -25,6 +25,10 @@ export interface FoodBrief {
   /** The first household portion (portions come household measures first), else none. */
   portion: { id: string; label: string; basisAmount: number } | null;
 }
+
+/** What kind of food a row holds; none: energy typed in with no food. */
+export const foodGlyph = (f: Pick<FoodBrief, 'kind' | 'basisUnit'> | null): GlyphSlot =>
+  !f ? 'energy' : f.kind === 'supplement' ? 'pill' : f.kind === 'recipe' ? 'pot' : f.basisUnit === 'ml' ? 'glass' : 'food';
 
 /** How the food was logged last time: re-logging takes the same. */
 export interface LastUse {

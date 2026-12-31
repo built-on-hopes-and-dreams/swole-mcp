@@ -195,13 +195,13 @@ export const BodyFatPanel = memo(function BodyFatPanel({
       )}
       {body.navyEstimate ? (
         <NavList>
-          <NavRow plain title="US Navy estimate" detail={percentText(body.navyEstimate.fraction, hide)} endFilled end={<Chip label="Save" accessibilityLabel="Save the estimate" onPress={() => onSaveEstimate(body.navyEstimate!.fraction)} />} />
+          <NavRow plain="reading" title="US Navy estimate" detail={percentText(body.navyEstimate.fraction, hide)} endFilled end={<Chip label="Save" accessibilityLabel="Save the estimate" onPress={() => onSaveEstimate(body.navyEstimate!.fraction)} />} />
         </NavList>
       ) : null}
       {imported.length ? (
         <Section title="From your scale">
           {imported.map(({ kind, last }) => (
-            <NavRow plain key={kind.id} title={COMPOSITION_LABEL[kind.id]!} value={kind.quantity === 'power' ? (hide ? HIDDEN : `${formatSI(units.energy, (last!.value * DAY_MS) / 1000)} a day`) : weightText(units, last!.value, hide)} />
+            <NavRow plain="reading" key={kind.id} title={COMPOSITION_LABEL[kind.id]!} value={kind.quantity === 'power' ? (hide ? HIDDEN : `${formatSI(units.energy, (last!.value * DAY_MS) / 1000)} a day`) : weightText(units, last!.value, hide)} />
           ))}
         </Section>
       ) : null}
@@ -245,7 +245,7 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
         const moved = last && prev && last.value !== prev.value && !(hide && s.kind === 'weight') ? movedText(units, s.kind, last.value - prev.value) : null;
         return (
           <AgentRow key={seriesKey(s)} root="body_measurements" id={last?.id ?? null}>
-            <NavRow plain
+            <NavRow plain="reading"
               title={siteLabel(s)}
               detail={moved ?? undefined}
               onPress={last ? () => onOpen(last.id) : undefined}

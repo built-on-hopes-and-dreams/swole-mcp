@@ -43,7 +43,7 @@ export function Saved({ view, onAgain }: { view: Extract<SwoleGptView, { state: 
       <View style={{ gap: t.space.lg }}>
         <Section title={`Brought over ${when(view.savedAt)}`}>
           {amountRows(view.adds).map((a) => (
-            <NavRow plain key={a.key} title={a.name} value={a.count} />
+            <NavRow plain="reading" key={a.key} title={a.name} value={a.count} />
           ))}
         </Section>
         <NavList>
@@ -69,7 +69,7 @@ export function Refused({ view }: { view: Extract<SwoleGptView, { state: 'refuse
             <Label>{p.path}</Label>
           </GroupRow>
         ))}
-        {view.more ? <NavRow plain title={`${view.more.toLocaleString('en')} more`} /> : null}
+        {view.more ? <NavRow plain="reading" title={`${view.more.toLocaleString('en')} more`} /> : null}
       </Section>
     </Screen>
   );

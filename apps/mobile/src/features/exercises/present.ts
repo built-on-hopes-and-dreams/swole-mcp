@@ -4,7 +4,9 @@ import {
   mainMuscleGroup,
   metric,
   muscleGroup,
+  type EquipmentId,
   type ExerciseSummary,
+  type GlyphSlot,
   type MuscleGroupId,
   type ResolvedUnits,
 } from '@swole/shared';
@@ -19,6 +21,44 @@ export function exerciseLine(e: LibraryExercise, owner = true): string {
   const g = mainGroup(e);
   return [e.equipment[0] ? equipmentLabel(e.equipment[0]) : null, g ? muscleGroup(g).label : null, owner && e.custom ? 'Yours' : null].filter(Boolean).join(' · ');
 }
+
+/** What each kind of equipment is drawn as. Every one has its picture: a new one without doesn't compile. */
+const DONE_WITH: Record<EquipmentId, GlyphSlot> = {
+  barbell: 'barbell',
+  'ez-bar': 'barbell',
+  'trap-bar': 'barbell',
+  dumbbell: 'dumbbell',
+  kettlebell: 'kettlebell',
+  cable: 'cable',
+  rope: 'cable',
+  machine: 'machine',
+  sled: 'machine',
+  bodyweight: 'bodyweight',
+  'pull-up-bar': 'bodyweight',
+  'dip-bars': 'bodyweight',
+  bench: 'bodyweight',
+  box: 'bodyweight',
+  bands: 'band',
+  suspension: 'band',
+  'medicine-ball': 'ball',
+  'exercise-ball': 'ball',
+  'foam-roller': 'ball',
+  'ab-wheel': 'ball',
+  treadmill: 'cardio',
+  bike: 'cardio',
+  rower: 'cardio',
+  elliptical: 'cardio',
+  'stair-climber': 'cardio',
+  'jump-rope': 'cardio',
+  plate: 'plate',
+  belt: 'plate',
+  chains: 'plate',
+  strongman: 'plate',
+  other: 'dumbbell',
+};
+
+/** An exercise in a list, by what it is done with, the same thing its line names first. */
+export const exerciseGlyph = (e: Pick<LibraryExercise, 'equipment'> | null | undefined): GlyphSlot => DONE_WITH[e?.equipment[0] ?? 'other'];
 
 const PROGRESS_LABEL: Partial<Record<string, string>> = {
   e1rm: 'Best estimated 1RM',

@@ -2,9 +2,8 @@ import { FeedItems } from '../../../../../features/social/FeedItems';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { SEX_LABELS, VIEW_AS, VIEW_AS_LABELS, formatSI, measurementUnit, fromSI, perfMetric, UNITS, type ProfileView, type Sex, type ViewAs } from '@swole/shared';
+import { SEX_LABELS, VIEW_AS, VIEW_AS_LABELS, formatSI, measurementUnit, fromSI, UNITS, type ProfileView, type Sex, type ViewAs } from '@swole/shared';
 import { useProfile } from '../../../../../features/profile/data';
-import { perfValueText } from '../../../../../features/performance/present';
 import {
   useBlock,
   useFriendsOf,
@@ -17,6 +16,7 @@ import {
   useReport,
 } from '../../../../../features/social/data';
 import { FeedSkeleton } from '../../../../../features/social/FeedCard';
+import { RecordRows } from '../../../../../features/social/RecordRows';
 import { RelationButton } from '../../../../../features/social/RelationButton';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
 import { AccountMark, ShareStatus } from '../../../../../features/social/ShareStatus';
@@ -31,9 +31,10 @@ import { Skeleton } from '../../../../../ui/Skeleton';
 import { Tabs } from '../../../../../ui/Tabs';
 import { IconButton } from '../../../../../ui/IconButton';
 import { TextButton } from '../../../../../ui/TextButton';
-import { NavList, NavRow } from '../../../../../ui/NavRow';
+import { NavList } from '../../../../../ui/NavRow';
 import { Body, Display, Label } from '../../../../../ui/Text';
 import { whyFailed } from '../../../../../ui/notice/notSaved';
+import { useUserScope } from '../../../../../user/UserScope';
 
 type Tab = 'activity' | 'records' | 'achievements' | 'friends';
 
@@ -250,28 +251,18 @@ function Activity({ username, as }: { username: string; as: ViewAs | null }) {
 
 function Records({ p, as }: { p: ProfileView; as: ViewAs | null }) {
   const { units } = useProfile();
+  const { library } = useUserScope();
   const r = useProfileRecords(p.user.username, true, as);
   if (r.data === undefined) return r.isError ? <Body tone="danger">Couldn't load PRs. {whyFailed(r.error)}</Body> : <UserRowsSkeleton />;
   if (!r.data.length) return <Body tone="muted">No PRs to show yet.</Body>;
-  // One row per exercise, its records on a line; tap to compare with yours (S10) when you're friends.
-  const byExercise = new Map<string, { name: string; lines: string[] }>();
-  for (const b of r.data) {
-    const row = byExercise.get(b.exerciseId) ?? byExercise.set(b.exerciseId, { name: b.exerciseName, lines: [] }).get(b.exerciseId)!;
-    row.lines.push(`${perfMetric(b.kind)?.short ?? b.kind} ${perfValueText(b.kind, b.value, units)}`);
-  }
   const compare = p.user.relationship === 'friends' && as === null;
   return (
-    <NavList>
-      {[...byExercise].map(([id, row]) => (
-        <NavRow plain
-          key={id}
-          title={row.name}
-          detail={row.lines.join(' · ')}
-          hint={compare ? 'Compare with yours' : undefined}
-          onPress={compare ? () => router.push({ pathname: '/social/compare', params: { username: p.user.username, exerciseId: id } }) : undefined}
-        />
-      ))}
-    </NavList>
+    <RecordRows
+      records={r.data}
+      library={library}
+      units={units}
+      onCompare={compare ? (exerciseId) => router.push({ pathname: '/social/compare', params: { username: p.user.username, exerciseId } }) : undefined}
+    />
   );
 }
 

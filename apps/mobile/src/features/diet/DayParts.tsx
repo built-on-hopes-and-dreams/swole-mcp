@@ -22,6 +22,7 @@ import { Body, Label } from '../../ui/Text';
 import { AgentRow } from '../live/AgentRow';
 import { IntakeChart, type FoodDay } from './IntakeChart';
 import { atLeast, energyText, grams, portionText, type DietUnits } from './format';
+import { foodGlyph, type FoodBrief } from './lists';
 import { NutrientGroups } from './NutrientGroups';
 import { dayTitle } from './days';
 import { LockedField } from '../../ui/LockedField';
@@ -71,16 +72,18 @@ export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: 
   );
 }
 
+type EntryFood = Pick<FoodBrief, 'kind' | 'basisUnit'>;
+
 /** One entry: name, portion, energy and protein; tap to change it, hold for move, copy and delete. */
-export const EntryRow = memo(function EntryRow({ e, basisUnit, units, hide, onPress, onMenu }: { e: DayEntry; basisUnit: 'g' | 'ml' | 'unit' | null; units: DietUnits; hide: boolean; onPress: () => void; onMenu: () => void }) {
+export const EntryRow = memo(function EntryRow({ e, food, units, hide, onPress, onMenu }: { e: DayEntry; /** Null: a quick add, or a food that is gone. */ food: EntryFood | null; units: DietUnits; hide: boolean; onPress: () => void; onMenu: () => void }) {
   const clock = useClock();
   const energy = e.values.energy_j;
   const protein = e.values.protein_g;
   return (
     <AgentRow root="food_entries" id={e.id}>
-      <NavRow plain
+      <NavRow badge={foodGlyph(food)}
         title={e.name}
-        detail={`${clock(clockOf(e.at))} · ${e.foodId ? portionText(e, basisUnit, units) : 'Quick add'}${e.note ? ` · ${e.note}` : ''}`}
+        detail={`${clock(clockOf(e.at))} · ${e.foodId ? portionText(e, food?.basisUnit ?? null, units) : 'Quick add'}${e.note ? ` · ${e.note}` : ''}`}
         onPress={onPress}
         onLongPress={onMenu}
         hint="Hold for move, copy and delete"
@@ -99,7 +102,7 @@ export function MealSection({
   entries,
   units,
   hide,
-  basisUnit,
+  food,
   onEntry,
   onEntryMenu,
   onMealMenu,
@@ -110,7 +113,7 @@ export function MealSection({
   entries: readonly DayEntry[];
   units: DietUnits;
   hide: boolean;
-  basisUnit: (foodId: string | null) => 'g' | 'ml' | 'unit' | null;
+  food: (foodId: string | null) => EntryFood | null;
   onEntry: (e: DayEntry) => void;
   onEntryMenu: (e: DayEntry) => void;
   onMealMenu: (() => void) | null;
@@ -133,7 +136,7 @@ export function MealSection({
       />
       <NavList>
         {entries.map((e) => (
-          <EntryRow key={e.id} e={e} basisUnit={basisUnit(e.foodId)} units={units} hide={hide} onPress={() => onEntry(e)} onMenu={() => onEntryMenu(e)} />
+          <EntryRow key={e.id} e={e} food={food(e.foodId)} units={units} hide={hide} onPress={() => onEntry(e)} onMenu={() => onEntryMenu(e)} />
         ))}
         <NavRow title={entries.length ? 'Add' : `Add to ${name.toLowerCase()}`} glyph="plus" tone="accent" onPress={onAdd} />
       </NavList>

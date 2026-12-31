@@ -7,7 +7,7 @@ import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { KindSwitch, MealSection, TotalsCard, WorkoutMarker, timeline, type DayEntry } from '../../../../features/diet/DayParts';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useShownFood } from '../../../../features/diet/hooks';
-import { foodBriefs } from '../../../../features/diet/lists';
+import { foodBriefs, type FoodBrief } from '../../../../features/diet/lists';
 import { EntryMenu, LiveNutrientsSheet, MealMenu, copyDaySheet, type Then } from '../../../../features/diet/menus';
 import { StackPicker } from '../../../../features/diet/StackPicker';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
@@ -33,7 +33,7 @@ export default function FoodDayScreen() {
   const dialog = useDialog();
   const { day, units, hide, food, plans } = useShownFood();
   const ids = food ? [...new Set(food.entries.flatMap((e) => (e.foodId ? [e.foodId] : [])))] : [];
-  const basis = useLocal(engine, FOOD_TABLES, () => new Map(foodBriefs(engine.sql, engine.owner, ids).map((b) => [b.id, b.basisUnit])), [ids.join(',')]);
+  const foods = useLocal(engine, FOOD_TABLES, () => new Map(foodBriefs(engine.sql, engine.owner, ids).map((b) => [b.id, b])), [ids.join(',')]);
   const then: Then = (render) => dialog.sheet(render);
   const offset = offsetOf(localIsoTime(engine.now()));
   const setStatus = (x: { kind?: DayKind; complete?: boolean }) => void quiet(engine, 'set_day_status', { day, utcOffsetMin: offset, ...x });
@@ -59,7 +59,7 @@ export default function FoodDayScreen() {
               <Chip label="Copy day" glyph="calendar" disabled={!food.entries.length} onPress={() => copyDaySheet(engine, day, then)} />
             </ChipWrap>
             <AgentAdding root="food_entries" thing="food" />
-            <Meals day={food} basis={basis} units={units} hide={hide} then={then} onLog={log} />
+            <Meals day={food} foods={foods} units={units} hide={hide} then={then} onLog={log} />
           </>
         ) : (
           <View style={{ gap: t.space.md }}>
@@ -74,7 +74,7 @@ export default function FoodDayScreen() {
   );
 }
 
-function Meals({ day, basis, units, hide, then, onLog }: { day: NonNullable<ReturnType<typeof useFoodDay>['data']>; basis: Map<string, 'g' | 'ml' | 'unit'>; units: ReturnType<typeof useDietUnits>; hide: boolean; then: Then; onLog: (slot?: string) => void }) {
+function Meals({ day, foods, units, hide, then, onLog }: { day: NonNullable<ReturnType<typeof useFoodDay>['data']>; foods: Map<string, FoodBrief>; units: ReturnType<typeof useDietUnits>; hide: boolean; then: Then; onLog: (slot?: string) => void }) {
   const t = useTheme();
   const { engine } = useUserScope();
   const bySlot = grouped(day.entries, (e) => e.mealSlotId);
@@ -96,7 +96,7 @@ function Meals({ day, basis, units, hide, then, onLog }: { day: NonNullable<Retu
             entries={x.slot.id ? (bySlot.get(x.slot.id) ?? []) : other}
             units={units}
             hide={hide}
-            basisUnit={(id) => (id ? (basis.get(id) ?? null) : null)}
+            food={(id) => (id ? (foods.get(id) ?? null) : null)}
             onEntry={edit}
             onEntryMenu={(e) => then((close) => <EntryMenu engine={engine} entryId={e.id} day={day.day} close={close} then={then} onEdit={() => edit(e)} />)}
             onMealMenu={

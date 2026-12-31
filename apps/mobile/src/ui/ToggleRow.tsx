@@ -1,7 +1,9 @@
 import { AboutName } from './AboutName';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import type { GlyphSlot } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
+import { Badge } from './Badge';
 import { CHECKBOX, Checkbox } from './Checkbox';
 import { RowLine, usePlace } from './FormGroup';
 import { Lock } from './LockedField';
@@ -15,6 +17,8 @@ interface Named {
   detail?: string;
   /** What it means, behind an ⓘ. */
   about?: string;
+  /** A thing of theirs to tick (a lift): its icon, as in its other lists. */
+  badge?: GlyphSlot;
 }
 
 /**
@@ -47,13 +51,14 @@ export function CheckRow({ checked, onToggle, ...named }: Named & { checked: boo
 }
 
 /** The row under both. With a role it is the one control a screen reader gets, and `end` its mark, `tucked` high. */
-function Row({ label, detail, about, role, checked, onPress, tucked, end }: Named & { role?: 'switch' | 'checkbox'; checked?: boolean; onPress?: () => void; tucked?: number; end: ReactNode }) {
+function Row({ label, detail, about, badge, role, checked, onPress, tucked, end }: Named & { role?: 'switch' | 'checkbox'; checked?: boolean; onPress?: () => void; tucked?: number; end: ReactNode }) {
   const t = useTheme();
   const grouped = usePlace() === 'group';
   const row = { flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: grouped ? rowHeight(t) : 48, paddingHorizontal: grouped ? t.space.md : 0 } as const;
   const inside = (
     <>
       {grouped ? <RowLine /> : null}
+      {badge ? <Badge glyph={badge} /> : null}
       <View style={{ flex: 1, gap: t.space.xxs, paddingVertical: grouped ? textPad(t) : t.space.sm }}>
         <AboutName name={label} about={about}>
           <Body weight={grouped ? '500' : '700'} style={{ flexShrink: 1 }}>{label}</Body>

@@ -26,7 +26,7 @@ export default function LiftsPage() {
           {chosen.length ? null : <Label>Until you pick, the lifts you train most are shown</Label>}
           <NavList>
             {candidates.map((c) => (
-              <CheckRow key={c.id} label={c.name} checked={chosen.includes(c.id)} onToggle={() => toggleLift(engine, c.id, !chosen.includes(c.id))} />
+              <CheckRow key={c.id} badge={c.glyph} label={c.name} checked={chosen.includes(c.id)} onToggle={() => toggleLift(engine, c.id, !chosen.includes(c.id))} />
             ))}
           </NavList>
         </View>

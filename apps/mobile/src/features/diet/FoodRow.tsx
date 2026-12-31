@@ -3,7 +3,7 @@ import { scaled } from '@swole/shared';
 import { NavRow } from '../../ui/NavRow';
 import { IconButton } from '../../ui/IconButton';
 import { basisAmountText, energyText, SOURCE_BADGE, type DietUnits } from './format';
-import { defaultAmount, type FoodBrief, type LastUse } from './lists';
+import { defaultAmount, foodGlyph, type FoodBrief, type LastUse } from './lists';
 
 /** The amount a row adds in one tap, and how it reads: the last use, else the first portion, else the basis amount. */
 export function rowAmount(b: FoodBrief, last: LastUse | null, units: DietUnits): { basisAmount: number; text: string; portionId: string | null; quantity: number | null } {
@@ -25,7 +25,7 @@ export const FoodRow = memo(function FoodRow({ food, last, units, hide, onOpen, 
   const a = rowAmount(food, last, units);
   const energy = food.energyJ == null ? null : scaled({ energy_j: food.energyJ }, food, a.basisAmount).energy_j!;
   return (
-    <NavRow plain
+    <NavRow badge={foodGlyph(food)}
       title={food.name}
       detail={[SOURCE_BADGE[food.sourceId] ?? food.sourceId, food.brand, a.text, energy == null ? 'energy not listed' : energyText(energy, units.energy, hide)].filter(Boolean).join(' · ')}
       hint="Choose how much"

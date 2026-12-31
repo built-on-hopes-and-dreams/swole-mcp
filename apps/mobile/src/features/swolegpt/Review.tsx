@@ -55,7 +55,7 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
       <View style={{ gap: t.space.lg }}>
         <Section title="Coming over">
           {adds.map((a) => (
-            <NavRow plain key={a.key} title={a.name} value={a.count} />
+            <NavRow plain="reading" key={a.key} title={a.name} value={a.count} />
           ))}
         </Section>
         <FoldGroups demand={save.tried ? open : null} asked={save.presses} folds={foldsOf(r, c, setC, units, when)} />
@@ -117,7 +117,7 @@ function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Cho
               return o.rule ? (
                 <ToggleRow key={o.id} label={name} detail={`${ruleLine(o.rule, { metrics: o.metrics as never }, units)}${o.why === 'without_deload' ? ', with no lighter workout' : ''}\nWas: ${o.was}`} checked={c.offers.includes(o.id)} onToggle={() => setC((x) => ({ ...x, offers: withOffer(r, x.offers, o.id) }))} />
               ) : (
-                <NavRow plain key={o.id} title={name} detail={`${NO_RULE[o.why === 'has_rule' ? 'has_rule' : 'none']}\nWas: ${o.was}`} />
+                <NavRow plain="reading" key={o.id} title={name} detail={`${NO_RULE[o.why === 'has_rule' ? 'has_rule' : 'none']}\nWas: ${o.was}`} />
               );
             }),
         }]
@@ -137,6 +137,6 @@ const rules = (id: string, title: string, used: readonly SwoleGptRule[]): Fold[]
         id,
         title,
         summary: used.reduce((n, x) => n + x.count, 0).toLocaleString('en'),
-        render: () => used.map((x) => <NavRow plain key={x.rule} title={x.title} value={x.count.toLocaleString('en')} onPress={() => router.push({ pathname: '/profile/swolegpt/changes', params: { rule: x.rule, title: x.title, list: title } })} />),
+        render: () => used.map((x) => <NavRow plain="reading" key={x.rule} title={x.title} value={x.count.toLocaleString('en')} onPress={() => router.push({ pathname: '/profile/swolegpt/changes', params: { rule: x.rule, title: x.title, list: title } })} />),
       }]
     : [];

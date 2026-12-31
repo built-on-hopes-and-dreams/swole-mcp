@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 import { DIET, foodOwner, type Food } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { today } from './days';
+import { foodGlyph } from './lists';
+import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../ui/NavRow';
 import { SearchField } from '../../ui/SearchField';
 import { findFoods } from './search';
@@ -14,6 +16,7 @@ type Found = ReturnType<typeof findFoods>[number];
 
 /** Search for a food and add it with a tap: a recipe's ingredients, a saved meal's and a stack's items. */
 export function FoodAdder({ engine, placeholder, label, detail, onAdd }: { engine: Engine; placeholder: string; label: string; detail: (f: Found) => string | undefined; onAdd: (f: Found) => void }) {
+  const t = useTheme();
   const [typed, setTyped] = useState('');
   const q = typed.trim().length >= DIET.pickerMinChars ? typed.trim() : '';
   const meaning = useFoodMeaning(q);
@@ -28,8 +31,8 @@ export function FoodAdder({ engine, placeholder, label, detail, onAdd }: { engin
               key={f.id}
               title={f.name}
               detail={detail(f)}
-              glyph="plus"
-              end={null}
+              badge={foodGlyph(f)}
+              end={<Glyph name="plus" size={20} color={t.colors.accent} />}
               onPress={() => {
                 onAdd(f);
                 setTyped('');

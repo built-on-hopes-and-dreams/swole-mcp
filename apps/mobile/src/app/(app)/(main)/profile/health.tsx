@@ -165,14 +165,14 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
       {notImported.length ? (
         <Section title="Not imported">
           {notImported.map((n) => (
-            <NavRow plain key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} title={`${READ_LABEL[n.kind].split(',')[0]} · ${shortDate(n.when.slice(0, 10))}`} detail={`Its values don't add up · from ${n.origin}`} end={null} />
+            <NavRow plain="reading" key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} title={`${READ_LABEL[n.kind].split(',')[0]} · ${shortDate(n.when.slice(0, 10))}`} detail={`Its values don't add up · from ${n.origin}`} end={null} />
           ))}
         </Section>
       ) : null}
       {runs.length ? (
         <Section title="History">
           {runs.map((r) => (
-            <NavRow plain
+            <NavRow plain="reading"
               key={r.at}
               title={`${when(r.at)}${r.background ? ' · background' : ''}`}
               detail={`${r.inserted} new, ${r.updated} changed, ${r.deleted} removed${r.notImported ? `, ${r.notImported} not imported` : ''}${r.error ? ' · stopped before the end' : ''}`}

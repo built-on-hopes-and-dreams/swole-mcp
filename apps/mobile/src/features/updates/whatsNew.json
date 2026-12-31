@@ -1,5 +1,10 @@
 [
   {
+    "id": 13,
+    "date": "2026-12-31",
+    "items": ["Every exercise, lift and food has an icon for what it is: a barbell, a cable, a drink, a recipe", "PRs on a profile show each record by its name, with its medal"]
+  },
+  {
     "id": 12,
     "date": "2026-12-31",
     "items": ["Lifestyle is calmer: smaller numbers, shorter cards, and water logged right there", "Tap a session in an exercise's history to open that workout at that exercise; sets that hold a PR show their medal", "Workouts, meals, timers and stacks have their icons in every list", "What isn't backed up yet is in Your data, not over your calendar"]

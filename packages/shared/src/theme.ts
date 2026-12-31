@@ -295,6 +295,15 @@ export const GLYPH_SLOTS = [
   'layers',
   'plate',
   'dumbbell',
+  // What an exercise is done with (features/exercises/present.ts): the rest of its kinds.
+  'barbell',
+  'kettlebell',
+  'cable',
+  'machine',
+  'band',
+  'ball',
+  'bodyweight',
+  'cardio',
   'muscle',
   'distance',
   // Library shelves (ADR 0040): a saved plan, a calendar month (routines).
@@ -310,6 +319,9 @@ export const GLYPH_SLOTS = [
   'thermometer',
   'drop',
   'food',
+  // What kind of food it is, beside a plain one: a supplement, something cooked from a recipe.
+  'pill',
+  'pot',
   // A night's sleep.
   'sleep',
   'heart',

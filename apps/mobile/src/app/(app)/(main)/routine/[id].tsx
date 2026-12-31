@@ -132,4 +132,4 @@ export default function RoutineOverviewScreen() {
   );
 }
 
-const Detail = ({ label, value }: { label: string; value: string }) => <NavRow plain title={label} value={value} />;
+const Detail = ({ label, value }: { label: string; value: string }) => <NavRow plain="reading" title={label} value={value} />;

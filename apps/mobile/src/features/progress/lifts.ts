@@ -4,10 +4,11 @@
  * Each has its estimated 1-rep max per session from the same performance series the exercise page draws, in the unit
  * that exercise shows, and the body weight each workout used.
  */
-import { addDays, compareInstants, dayNumber, exerciseSeries, progressKind, relativeSeries, type LiftPoint, type ResolvedUnits, type Week, type Workout, type WorkoutExercise } from '@swole/shared';
+import { addDays, compareInstants, dayNumber, exerciseSeries, progressKind, relativeSeries, type GlyphSlot, type LiftPoint, type ResolvedUnits, type Week, type Workout, type WorkoutExercise } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { dayOfAt } from '../body/format';
 import type { ExerciseLibrary } from '../exercises/library';
+import { exerciseGlyph } from '../exercises/present';
 import { perfValueText } from '../performance/present';
 import { lookupFacts, type FactsLibrary } from '../performance/records';
 import { workoutsWith } from '../workout/read';
@@ -23,7 +24,7 @@ export function toggleLift(engine: Engine, exerciseId: string, on: boolean): voi
 }
 
 /** Exercises with an estimated 1-rep max that the user has finished at least once, by name. */
-export function liftCandidates(engine: Engine, library: Pick<ExerciseLibrary, 'get'>): { id: string; name: string }[] {
+export function liftCandidates(engine: Engine, library: Pick<ExerciseLibrary, 'get'>): { id: string; name: string; glyph: GlyphSlot }[] {
   const ids = engine.sql
     .getAllSync<{ exercise_id: string }>(
       `SELECT DISTINCT e.exercise_id FROM workout_exercises e JOIN workouts w ON w.owner_id = e.owner_id AND w.id = e.workout_id
@@ -34,7 +35,7 @@ export function liftCandidates(engine: Engine, library: Pick<ExerciseLibrary, 'g
   return ids
     .flatMap((id) => {
       const e = library.get(id);
-      return e && progressKind(e) === 'e1rm' ? [{ id, name: e.name }] : [];
+      return e && progressKind(e) === 'e1rm' ? [{ id, name: e.name, glyph: exerciseGlyph(e) }] : [];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -62,6 +63,8 @@ export function mostTrained(engine: Engine, library: Pick<ExerciseLibrary, 'get'
 export interface LiftView {
   id: string;
   name: string;
+  /** Its picture in a list. */
+  glyph: GlyphSlot;
   /** The units this exercise was last shown in (its own kg or lb). */
   display: WorkoutExercise['display'];
   /** Each session's best e1RM, kg, oldest first. */
@@ -76,7 +79,7 @@ export function liftView(id: string, workouts: readonly Workout[], library: Fact
   const points = (e1rm?.points ?? []).map((p) => ({ workoutId: p.workoutId, at: p.at, value: p.value }));
   const mass = new Map(workouts.map((w) => [w.id, w.bodyMassKg ?? null]));
   const logged = [...workouts].sort((a, b) => compareInstants(b.startedAt, a.startedAt))[0]!.exercises.find((e) => e.exerciseId === id)!;
-  return { id, name: library.get(id)?.name ?? logged.name, display: logged.display, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
+  return { id, name: library.get(id)?.name ?? logged.name, glyph: exerciseGlyph(library.get(id)), display: logged.display, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
 }
 
 /** The views of the lifts that have a finished workout, and every session that had one of them (its day for the night before). */

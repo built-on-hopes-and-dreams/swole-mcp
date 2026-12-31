@@ -118,7 +118,7 @@ test('Training counts a workout as its card does: a bodyweight set at the latest
 });
 
 const at = (d: number) => `${dayBefore(d)}T10:00:00.000Z`;
-const bench: LiftView = { id: 'cat-bench', name: 'Bench', display: {}, points: [{ workoutId: 'z', at: at(40), value: 80 }, { workoutId: 'a', at: at(8), value: 100 }, { workoutId: 'b', at: at(1), value: 104 }], relative: [{ workoutId: 'a', at: at(8), value: 1.25 }, { workoutId: 'b', at: at(1), value: 1.3 }] };
+const bench: LiftView = { id: 'cat-bench', name: 'Bench', glyph: 'barbell', display: {}, points: [{ workoutId: 'z', at: at(40), value: 80 }, { workoutId: 'a', at: at(8), value: 100 }, { workoutId: 'b', at: at(1), value: 104 }], relative: [{ workoutId: 'a', at: at(8), value: 1.25 }, { workoutId: 'b', at: at(1), value: 1.3 }] };
 
 test('Strength: one row a lift, now and how far it moved in the range; body weight only when numbers show', async (t) => {
   let opened = '';

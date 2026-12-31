@@ -37,7 +37,7 @@ import { useModel } from '../models/registry';
 import { useAssistantChips } from './AssistantSearch';
 import { useAssistant } from './useAssistant';
 import type { LibraryExercise } from './library';
-import { exerciseLine, historyLine } from './present';
+import { exerciseGlyph, exerciseLine, historyLine } from './present';
 import {
   NO_FILTERS,
   NO_SESSION,
@@ -299,7 +299,7 @@ const ExerciseRow = memo(function ExerciseRow({
   const starField = { root: 'exercise_preferences', id: ex.id, field: { tbl: 'exercise_preferences', col: 'favorite' }, what: 'exercise' } as const;
   const starred = favorite && !onStar;
   return (
-    <NavRow plain
+    <NavRow badge={exerciseGlyph(ex)}
       title={ex.name}
       detail={[exerciseLine(ex), history].filter(Boolean).join(' · ')}
       onPress={() => onPress(ex)}

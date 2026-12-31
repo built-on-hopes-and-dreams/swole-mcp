@@ -108,9 +108,9 @@ export default function SleepDayScreen() {
                 <TagChips tags={main.tags} onToggle={(tag, on) => toggleTag(main, tag, on)} />
               </Section>
               <Section title="Source">
-                <NavRow plain title={source(main.sourceId)} detail={main.manual ? 'Entered by hand' : undefined} onPress={() => router.push({ pathname: '/sleep/log', params: { id: main.id } })} />
+                <NavRow plain="reading" title={source(main.sourceId)} detail={main.manual ? 'Entered by hand' : undefined} onPress={() => router.push({ pathname: '/sleep/log', params: { id: main.id } })} />
                 {others.map((o) => (
-                  <NavRow plain
+                  <NavRow plain="reading"
                     key={o.id}
                     title={source(o.sourceId)}
                     detail={o.metrics.totalSleepS != null ? durationText(o.metrics.totalSleepS) : undefined}

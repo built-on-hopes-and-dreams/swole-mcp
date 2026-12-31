@@ -246,6 +246,64 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M8.5 12h7" stroke={color} strokeWidth={2.6} fill="none" />
     </>
   )),
+  // A long bar with a round plate at each end.
+  barbell: drawn(24, 20, (color) => (
+    <>
+      <Path d="M1 12h22" stroke={color} strokeWidth={2} fill="none" />
+      <Circle cx="5.5" cy="12" r="4.2" fill={color} />
+      <Circle cx="18.5" cy="12" r="4.2" fill={color} />
+    </>
+  )),
+  // A bell with its handle over it.
+  kettlebell: drawn(24, 20, (color) => (
+    <>
+      <Path d="M8 10.2C6.6 7.2 7.6 3.2 12 3.2s5.4 4 4 7" stroke={color} strokeWidth={2.4} fill="none" />
+      <Circle cx="12" cy="15" r="6.2" fill={color} />
+    </>
+  )),
+  // A pulley, its cable and the handle on it.
+  cable: drawn(24, 20, (color) => (
+    <>
+      <Circle cx="9" cy="5.6" r="3.1" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M12.1 5.6v7.6" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M12.1 13.2L6.6 20.4h11z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="round" />
+    </>
+  )),
+  // A frame with its stack of weights and the pin's cable.
+  machine: drawn(24, 20, (color) => (
+    <>
+      <Path d="M4 21.5V3h16v18.5M12 3v7" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M7.8 12.2h8.4M7.8 16h8.4M7.8 19.8h8.4" stroke={color} strokeWidth={2.6} fill="none" />
+    </>
+  )),
+  // A loop pulled wide between two hands.
+  band: drawn(24, 20, (color) => (
+    <>
+      <Path d="M3 7.5c5.5 3.6 12.5 3.6 18 0M3 16.5c5.5-3.6 12.5-3.6 18 0" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M3 5.5v13M21 5.5v13" stroke={color} strokeWidth={2.8} fill="none" />
+    </>
+  )),
+  // A ball with its seams.
+  ball: drawn(24, 20, (color) => (
+    <>
+      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M5.6 5.8c3.6 3.4 3.6 9 0 12.4M18.4 5.8c-3.6 3.4-3.6 9 0 12.4" stroke={color} strokeWidth={2.2} fill="none" />
+    </>
+  )),
+  // Someone with their arms up: nothing but yourself.
+  bodyweight: drawn(24, 20, (color) => (
+    <>
+      <Circle cx="12" cy="5" r="2.6" fill={color} />
+      <Path d="M4 6.5l5 5h6l5-5M12 11.5V16M12 15.5l-4 6M12 15.5l4 6" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="round" />
+    </>
+  )),
+  // Someone running.
+  cardio: drawn(24, 20, (color) => (
+    <>
+      <Circle cx="15.5" cy="4.3" r="2.4" fill={color} />
+      <Path d="M6.5 10.2l3.8-2.7 3.9 1.5-2.6 5 4 2.6-1.1 5M11.4 14.2l-2 3.6H4.6M14.2 9l2.1 2.8h3.6" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="round" />
+    </>
+  )),
   // Muscles worked: a flexed arm.
   // A route from where you set off to a flag's ring at its end.
   distance: drawn(24, 20, (color) => (
@@ -399,6 +457,20 @@ export const voltGlyphs: GlyphSet = {
     <>
       <Path d="M3 11.5h18a9 9 0 01-18 0z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
       <Path d="M8.5 8c0-2 1.6-2 1.6-4M13.9 8c0-2 1.6-2 1.6-4" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </>
+  )),
+  // A capsule in two halves.
+  pill: drawn(24, 20, (color) => (
+    <>
+      <Path d="M5 13l8-8a4.24 4.24 0 016 6l-8 8a4.24 4.24 0 01-6-6z" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M9 9l6 6" stroke={color} strokeWidth={2.2} fill="none" />
+    </>
+  )),
+  // A pot under its lid.
+  pot: drawn(24, 20, (color) => (
+    <>
+      <Path d="M4.8 10.5h14.4V16a4 4 0 01-4 4H8.8a4 4 0 01-4-4zM2 12.5h2.8M19.2 12.5H22" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M5.5 7.2h13M12 3.4v3.4" stroke={color} strokeWidth={2.2} fill="none" />
     </>
   )),
   // A heart with its beat: the health store.

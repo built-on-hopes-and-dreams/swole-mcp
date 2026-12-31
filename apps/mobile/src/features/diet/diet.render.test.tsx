@@ -136,7 +136,7 @@ test('meals in order with the workout between them; entries show name, portion, 
   const order = timeline(slots, [{ id: 'w', startedAt: `${DAY}T11:00:00.000+05:30`, endedAt: `${DAY}T12:00:00.000+05:30` }]);
   assert.deepEqual(order.map((x) => (x.kind === 'workout' ? 'workout' : x.slot.name)), ['Breakfast', 'workout', 'Lunch', 'Snacks', 'Dinner']);
   const breakfast = day.entries.filter((e) => e.mealSlotId === slots[0]!.id);
-  const r = await render(t, <MealSection name="Breakfast" usualTime="08:00" entries={breakfast} units={UNITS} hide={false} basisUnit={() => 'g'} onEntry={noop} onEntryMenu={noop} onMealMenu={noop} onAdd={noop} />);
+  const r = await render(t, <MealSection name="Breakfast" usualTime="08:00" entries={breakfast} units={UNITS} hide={false} food={() => ({ kind: 'food', basisUnit: 'g' })} onEntry={noop} onEntryMenu={noop} onMealMenu={noop} onAdd={noop} />);
   const s = text(r);
   assert.match(s, /Breakfast · 08:00/);
   assert.match(s, /80 g/);
@@ -170,7 +170,7 @@ test('an open Nutrients sheet and entry and meal menus follow what an agent logs
 test('an agent editing an entry shows on its row', async (t) => {
   const { engine, day } = await aDay();
   const e = day.entries[0]!;
-  const r = await render(t, <MealSection name="Breakfast" usualTime="08:00" entries={[e]} units={UNITS} hide={false} basisUnit={() => 'g'} onEntry={noop} onEntryMenu={noop} onMealMenu={null} onAdd={noop} />);
+  const r = await render(t, <MealSection name="Breakfast" usualTime="08:00" entries={[e]} units={UNITS} hide={false} food={() => ({ kind: 'food', basisUnit: 'g' })} onEntry={noop} onEntryMenu={noop} onMealMenu={null} onAdd={noop} />);
   const version = String(engine.read('food_entries', { id: e.id }, [], 1)[0]!.version);
   await act(async () => scope.marks!.hint({ by: 'Claude', docs: [{ entity: 'food_entries', id: e.id, base: version }] }));
   assert.match(text(r), /Claude is editing/);
