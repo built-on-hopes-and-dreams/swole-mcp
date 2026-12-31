@@ -7,6 +7,9 @@ import { density, densityFor, drag, find, go, H, picture, seen, sh, sized, use, 
 import { emptyEnd, wrong } from './shape.mjs';
 
 const TABS = ['/', '/lifestyle', '/progress', '/library', '/network'];
+const TABS_OF = /^(Network|Lifestyle|Dashboard|Progress|Library)$/;
+/** A profile's parts stand in a row that slides sideways, its last one half off the screen. */
+const SLIDES = /^(cut: )?"(Friends|PRs|Posts|Achievements|About)"/;
 const PAGES = [
   '/sleep/day', '/sleep/trends', '/sleep/target', '/diet/day', '/diet/log', '/diet/targets', '/diet/trends', '/diet/steps', '/diet/meals', '/diet/stacks', '/diet/cups',
   '/body', '/body/fat', '/body/sites', '/progress/workouts', '/progress/lifts', '/exercise/cat-bench', '/library/exercises', '/library/templates', '/library/routines',
@@ -27,13 +30,13 @@ await use(async () => {
   const own = density();
   const look = async (name, page, at) => {
     let now = seen();
-    // The tabs alone say nothing: a page that is still empty after ten seconds would stay so.
-    const says = () => now.filter((n) => n.text.trim()).length > 6;
+    // The tabs, and a page's title, alone say nothing: a page that is still empty after ten seconds would stay so.
+    const says = () => now.filter((n) => n.text.trim() && !TABS_OF.test(n.text)).length > 1;
     for (let i = 0; i < 5 && !says(); i++) {
       await wait(2000);
       now = seen();
     }
-    const found = [...(says() ? [] : ['nearly nothing on it']), ...wrong(now), ...(at === 'end' ? emptyEnd(now) : [])];
+    const found = [...(says() ? [] : ['nearly nothing on it']), ...wrong(now).filter((f) => !(page.startsWith('/social/u/') && SLIDES.test(f))), ...(at === 'end' ? emptyEnd(now) : [])];
     for (const f of found) {
       faults.add(`${name}, ${page}: ${f}`);
       console.log(`FAULT ${name}, ${page}, ${at}: ${f}`);

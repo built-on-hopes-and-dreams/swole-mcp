@@ -67,8 +67,8 @@ export function offCentre(screen) {
   const out = [];
   const near = dp(1.5);
   for (const b of all.filter((n) => n.press && !n.text && n.x1 - n.x0 <= dp(64) && Math.abs(n.x1 - n.x0 - (n.y1 - n.y0)) < near)) {
-    // Half off the screen: a row that slides sideways.
-    if (b.x0 <= 0 || b.x1 >= W - 1) continue;
+    // Half off the screen: a row that slides sideways, or the page's next thing.
+    if (b.x0 <= 0 || b.x1 >= W - 1 || b.y1 >= H - 2) continue;
     const parts = all.filter((n) => inside(n, b) && n.x1 > n.x0 && n.y1 > n.y0 && !all.some((c) => c.in === n.i));
     // A count on its corner is meant to stand there.
     if (parts.length !== 1) continue;
