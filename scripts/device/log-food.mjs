@@ -4,7 +4,7 @@
  * and the phone's keyboard, and one food is as easy to take out as one of many. Leaves the day as it was.
  *   node scripts/device/log-food.mjs <folder for the pictures>
  */
-import { H, W, density, densityFor, dp, drag, find, go, like, picture, seen, sh, showsThrough, sized, tap, type, use, wait, words } from './phone.mjs';
+import { H, W, carry, density, densityFor, dp, drag, find, go, like, picture, seen, sh, showsThrough, sized, tap, type, use, wait, words } from './phone.mjs';
 
 const LOG = /^Log to /;
 const ADD = /^Add .+ of .+/;
@@ -130,7 +130,7 @@ await use(async () => {
         let within = reach(top).length;
         // With large text on a narrow phone there is room for part of a row: a slide of the finger brings one between.
         if (!within && slides) {
-          slide(0.485, 0.41);
+          carry(W * 0.1, H * 0.485, H * 0.41);
           await wait(1200);
           picture(`${picked}-slid`);
           within = reach((await bar(/^\d+ foods, /)).top).length;
