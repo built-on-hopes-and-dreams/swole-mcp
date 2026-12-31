@@ -1,5 +1,5 @@
 import { useIsFocused, useNavigation, useRoute } from 'expo-router';
-import { createContext, use, useCallback, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -26,6 +26,9 @@ export const DRAWER_SCREEN = { presentation: 'transparentModal', animation: 'non
 /** Every route that is a drawer. */
 export const DRAWERS = ['workout/add', 'exercise/[id]', 'diet/portion', 'diet/entry', 'diet/quick', 'body/weigh', 'body/fat', 'sleep/log', 'sleep/checkin', 'sleep/target', 'diet/step-target', 'diet/cups'] as const;
 
+/** The lit line along its top. */
+const EDGE = 3;
+
 /** Whether this drawer can be seen: nothing over it, or only other drawers. */
 function useInSight(): boolean {
   const navigation = useNavigation();
@@ -48,7 +51,7 @@ function useRemoveRoute(): () => void {
   }, [navigation, key]);
 }
 
-const Ctx = createContext<{ close: (after?: () => void) => void; rises: number } | null>(null);
+const Ctx = createContext<{ close: (after?: () => void) => void; rises: number; /** How tall its scrolled content is, told before the first frame. */ onContent: (height: number) => void } | null>(null);
 
 /** Close the drawer this content is in (slides down, then pops the route, then runs `after`). */
 export function useDrawer() {
@@ -58,7 +61,7 @@ export function useDrawer() {
 }
 
 /**
- * `heightRatio`: a share of the screen, one of the theme's `size.drawer` steps (default `xl`).
+ * `heightRatio`: the most of the screen it takes, one of the theme's `size.drawer` steps (default `xl`). One that holds less is as tall as what it holds.
  *
  * Its content scrolls, and either keyboard lifts the drawer as far as there is room, then scrolls the
  * focused field (and what follows it, a Save button) clear. `scroll={false}` for content that is a list
@@ -70,7 +73,13 @@ export function Drawer({ over, title, header, children, heightRatio, scroll = tr
   const insets = useSafeAreaInsets();
   const overlay = useOverlayInset();
   const { height: screenH } = useWindowDimensions();
-  const h = Math.min(screenH * (heightRatio ?? t.size.drawer.xl), screenH - insets.top - t.space.md);
+  const most = Math.min(screenH * (heightRatio ?? t.size.drawer.xl), screenH - insets.top - t.space.md);
+  const [content, setContent] = useState<number | null>(null);
+  const [head, setHead] = useState(0);
+  const top = useRef<ComponentRef<typeof View>>(null);
+  const measureHead = useCallback(() => top.current?.measure((_x, _y, _w, height) => setHead(height)), []);
+  useLayoutEffect(measureHead, [measureHead]);
+  const h = scroll === true && content !== null && head ? Math.min(most, Math.ceil(head + content + EDGE)) : most;
   const m = useSheetMotion({ fixedHeight: h, onClosed: useRemoveRoute() });
   const { close } = m;
 
@@ -89,7 +98,7 @@ export function Drawer({ over, title, header, children, heightRatio, scroll = tr
   const covered = useCovered();
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: m.off.value - Math.min(room, covered.value) }] }), [room]);
   const inSight = useInSight();
-  const ctx = useMemo(() => ({ close, rises: room }), [close, room]);
+  const ctx = useMemo(() => ({ close, rises: room, onContent: setContent }), [close, room]);
 
   return (
     <Ctx value={ctx}>
@@ -105,7 +114,7 @@ export function Drawer({ over, title, header, children, heightRatio, scroll = tr
               bottom: 0,
               height: h,
               backgroundColor: t.colors.canvas,
-              borderTopWidth: 3,
+              borderTopWidth: EDGE,
               borderColor: t.colors.accent,
               borderTopLeftRadius: t.radius.lg,
               borderTopRightRadius: t.radius.lg,
@@ -115,7 +124,7 @@ export function Drawer({ over, title, header, children, heightRatio, scroll = tr
           ]}
         >
           <GestureDetector gesture={m.drag}>
-            <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.sm }}>
+            <View ref={top} collapsable={false} onLayout={measureHead} style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.sm }}>
               <GrabBar />
               {title === undefined ? (
                 header
@@ -147,9 +156,16 @@ export function DrawerScroll({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const c = use(Ctx);
   if (!c) throw new Error('DrawerScroll must be inside a Drawer');
+  const { onContent } = c;
+  const all = useRef<ComponentRef<typeof View>>(null);
+  const measure = useCallback(() => all.current?.measure((_x, _y, _w, height) => onContent(height)), [onContent]);
+  useLayoutEffect(measure, [measure]);
   return (
-    <KeypadScrollView rises={c.rises} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + t.space.lg }}>
-      {children}
+    <KeypadScrollView rises={c.rises} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+      {/* The page's foot is part of what is measured, so the drawer ends where its content does. */}
+      <View ref={all} collapsable={false} onLayout={measure} style={{ paddingBottom: insets.bottom + t.space.lg }}>
+        {children}
+      </View>
     </KeypadScrollView>
   );
 }

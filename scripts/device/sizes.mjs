@@ -1,7 +1,7 @@
 /**
  * Every screen at the phone's own settings, screen zoom, text size and bold text, at its top and at its end: no words cut, on each other or
  * crowded, no icon or field's button off its middle, and no empty stretch at a page's end (shape.mjs). A new screen goes in the list here.
- *   node scripts/device/sizes.mjs <folder for the pictures>
+ *   node scripts/device/sizes.mjs <folder for the pictures> [the sizes to look at, by name: all of them when left out]
  */
 import { density, densityFor, drag, find, go, H, picture, seen, sh, sized, use, W, wait } from './phone.mjs';
 import { emptyEnd, wrong } from './shape.mjs';
@@ -20,7 +20,7 @@ const SIZES = [
   { name: 'small', dp: 432, text: '0.85', bold: 0 },
   { name: 'large', dp: 320, text: '1.3', bold: 300 },
   { name: 'text', dp: 360, text: '1.5', bold: 0 },
-];
+].filter((x) => !process.argv[3] || process.argv[3].split(',').includes(x.name));
 
 await use(async () => {
   const faults = new Set();
@@ -52,9 +52,16 @@ await use(async () => {
         go(page);
         await wait(2500);
         await look(name, page, 'top');
-        for (let i = 0; i < 6; i++) drag(W * 0.02, H * 0.8, W * 0.02, H * 0.15, 200);
-        await wait(1300);
-        await look(name, page, 'end');
+        const places = () => seen().filter((n) => n.text.trim()).map((n) => `${n.text} ${n.y0}`).join();
+        const first = places();
+        for (let before = '', now = first, i = 0; i < 14 && now !== before; i++) {
+          before = now;
+          for (let k = 0; k < 3; k++) drag(W * 0.02, H * 0.8, W * 0.02, H * 0.15, 200);
+          await wait(1300);
+          now = places();
+        }
+        // A page that didn't move is shorter than the screen: it just ends.
+        await look(name, page, places() === first ? 'whole' : 'end');
         if (!TABS.includes(page)) sh('input', 'keyevent', '4');
       }
       for (const page of SHEETS) {
