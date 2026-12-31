@@ -40,3 +40,6 @@ export const MEASURES = {
     pressScale: 0.96,
   },
 } satisfies Omit<ThemeSource, 'id' | 'name' | 'scheme' | 'colors' | 'tint'>;
+
+/** The effects of a dark theme whose accent is soft: less glow, and more of the accent's colours on the card a page opens on. */
+export const MILD_LIGHT = { ...MEASURES.effects, aura: { ...MEASURES.effects.aura, wash: 0.14, corner: 0.2 }, glow: { sm: 6, md: 11, lg: 18 } };
