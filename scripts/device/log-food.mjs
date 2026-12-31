@@ -65,15 +65,28 @@ await use(async () => {
     const under = inBar().filter((n) => !first.has(place(n)));
     expect(!under.length, `the list ends under the bar: ${under.map((n) => n.text).join(', ')}`);
 
-    for (let n = 1; n < 15; ) {
-      const rows = reach(one.top);
-      expect(rows.length, 'no food can be reached above the bar');
-      for (const r of rows)
-        if (n < 15) {
-          tap(r);
-          n++;
-          await wait(400);
-        }
+    // Fifteen different ones: those the list has, then what is found. The same one again is more of it, not one more.
+    const picked = new Set([lone.says.replace(/^Remove /, '').split(',')[0]]);
+    const nameOf = (r) => r.says.replace(/^Add .+? of /, '');
+    const pickFrom = async () => {
+      for (const r of reach(one.top)) {
+        if (picked.size >= 15) return;
+        if (picked.has(nameOf(r))) continue;
+        tap(r);
+        picked.add(nameOf(r));
+        await wait(400);
+      }
+    };
+    await pickFrom();
+    for (const what of ['rice', 'chicken', 'milk', 'bread']) {
+      if (picked.size >= 15) break;
+      await type(0, what);
+      await wait(4000);
+      for (let i = 0; i < 3 && picked.size < 15; i++) {
+        await pickFrom();
+        slide(0.6, 0.35);
+        await wait(1200);
+      }
     }
     await find(/^15 foods, /);
     await wait(800);
