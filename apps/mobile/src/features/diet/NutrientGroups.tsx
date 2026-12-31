@@ -10,7 +10,7 @@ import { usePlace } from '../../ui/FormGroup';
 import { NumberCell } from '../../ui/NumberCell';
 import { StatStrip } from '../../ui/StatStrip';
 import { Body, Label } from '../../ui/Text';
-import { energyText, grams, nutrientAmount, type DietUnits } from './format';
+import { energyText, grams, nutrientAmount, PARTLY_LISTED, type DietUnits } from './format';
 
 const ORDER = new Map(groupNutrients().flatMap((g) => g.nutrients).map((n, i) => [n.id, i]));
 
@@ -27,6 +27,7 @@ export interface Eaten {
 
 /** On a group's line the group is named already and there is room for two or three. */
 const short = (label: string) => label.replace(/ \(.*\)$| fatty acids$/, '').replace(/^Vitamin /, '');
+const NOT_KNOWN = 'not known';
 /** Nothing is known of it: no food lists it, or those that do list none and the others don't say. */
 const unknown = (e: Eaten) => e.listed === 'none' || (e.listed === 'some' && e.amount === 0);
 
@@ -44,28 +45,26 @@ export function NutrientGroups(p: { units: DietUnits; hide?: boolean; only?: rea
   const list = (of: readonly Nutrient[], text: (n: Nutrient) => string) => of.map((n) => `${short(n.label)} ${text(n)}`.trim()).join(' · ');
 
   if ('eaten' in p) {
-    const plus = (e: Eaten) => (e.listed === 'some' ? '+' : '');
     const hidden = (n: Nutrient) => hide && n.unit === 'J';
-    const amount = (n: Nutrient, e = p.eaten(n.id)) => (unknown(e) ? '–' : nutrientAmount(n.id, e.amount, units, hide).replace(/ |$/, `${hidden(n) ? '' : plus(e)}$&`));
+    const amount = (n: Nutrient, e = p.eaten(n.id)) => (unknown(e) ? NOT_KNOWN : nutrientAmount(n.id, e.amount, units, hide));
     const share = (n: Nutrient, e = p.eaten(n.id)) => (unknown(e) || hidden(n) || !e.reference ? null : `${Math.round((e.amount / e.reference) * 100)}%`);
     const says = (n: Nutrient, e = p.eaten(n.id)) =>
-      `${n.label}, ${unknown(e) ? 'not known' : `${e.listed === 'some' ? 'at least ' : ''}${nutrientAmount(n.id, e.amount, units, hide)}${share(n, e) ? `, ${share(n, e)} of the reference` : ''}`}`;
+      `${n.label}, ${unknown(e) ? NOT_KNOWN : `${e.listed === 'some' ? 'at least ' : ''}${nutrientAmount(n.id, e.amount, units, hide)}${share(n, e) ? `, ${share(n, e)} of the reference` : ''}`}`;
     const leads = (g: NutrientGroup) => {
       const pins = g.nutrients.filter((n) => p.pinned?.includes(n.id));
       const lead = g.nutrients.filter((n) => g.lead.includes(n.id));
       return pins.length ? (g.id === 'macros' ? g.nutrients.filter((n) => lead.includes(n) || pins.includes(n)) : pins) : lead;
     };
     const brief = (n: Nutrient) => (n.unit === 'J' ? amount(n) : `${short(n.label)} ${g(n)}`);
-    const g = (n: Nutrient) => (share(n) ? `${share(n)}${plus(p.eaten(n.id))}` : amount(n));
+    const g = (n: Nutrient) => share(n) ?? amount(n);
     // What isn't known of a line's own is said in words, once, not dash by dash.
     const line = (of: readonly Nutrient[]) => {
       const missing = of.filter((n) => unknown(p.eaten(n.id)));
-      return [...of.filter((n) => !missing.includes(n)).map(brief), ...(missing.length ? [`${missing.map((n) => short(n.label)).join(', ')} not known`] : [])].join(' · ');
+      return [...of.filter((n) => !missing.includes(n)).map(brief), ...(missing.length ? [`${missing.map((n) => short(n.label)).join(', ')} ${NOT_KNOWN}`] : [])].join(' · ');
     };
     const all = groups.flatMap((x) => x.nutrients).map((n) => p.eaten(n.id));
     const notes = [
-      all.some((e) => e.listed === 'some' && !unknown(e)) ? '+ at least' : null,
-      all.some(unknown) ? '– not known' : null,
+      all.some((e) => e.listed === 'some' && !unknown(e)) ? PARTLY_LISTED : null,
       all.some((e) => e.reference && !unknown(e)) ? '% of a day’s reference' : null,
     ].filter(Boolean);
     return (
@@ -136,7 +135,7 @@ function Amounts({ rows }: { rows: { n: Nutrient; amount: string; share: string 
       {rows.map(({ n, amount, share, says, strong, over }) => (
         <View key={n.id} accessible accessibilityLabel={says} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: t.size.readRow }}>
           <Body weight={strong ? '700' : '400'} style={{ flex: 1 }}>{n.label}</Body>
-          <Body tone={amount === '–' ? 'muted' : 'ink'}>{amount}</Body>
+          <Body tone={amount === NOT_KNOWN ? 'muted' : 'ink'}>{amount}</Body>
           {shares ? <Label tone={over ? 'accent' : 'muted'} style={{ minWidth: t.size.readShare, textAlign: 'right' }}>{share ?? ''}</Label> : null}
         </View>
       ))}

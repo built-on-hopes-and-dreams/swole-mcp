@@ -59,9 +59,9 @@ test('read: closed groups that say what matters; one opens at a time; what is no
   ]);
   const closed = shown(r).join(' ');
   assert.match(closed, /2,000 kcal · Protein 198%/);
-  assert.match(closed, /Iron 31%\+/);
+  assert.match(closed, /Iron 31%/);
   assert.match(closed, /D 0% · B12 not known/);
-  assert.match(closed, /\+ at least · – not known · % of a day’s reference/);
+  assert.match(closed, /Some foods don’t list every nutrient · % of a day’s reference/);
   assert.deepEqual(lines(r), []);
   await open(r, 'Minerals');
   assert.equal(lines(r).length, groupNutrients().find((g) => g.id === 'minerals')!.nutrients.length);
@@ -112,7 +112,7 @@ test('the day and the weeks both read through it', async (t) => {
   const day = { day: '2026-12-19', entries: [{}, {}], totals: NUTRIENTS.map((n) => ({ nutrient: n.id, total: n.id === 'iron_mg' ? 3 : 0, missing: n.id === 'iron_mg' ? 1 : 2, reference: 19 })) } as unknown as FoodDay;
   const d = await render(t, <NutrientsSheet day={day} pinned={['iron_mg']} units={UNITS} hide={false} />);
   assert.equal(d.root.findAllByType(NutrientGroups).length, 1);
-  assert.match(shown(d).join(' '), /Iron 16%\+/);
+  assert.match(shown(d).join(' '), /Iron 16%/);
   const whole = { from: '2026-12-01', to: '2026-12-28', completeDays: 3, intakeJ: 9e6, targetJ: null, proteinG: 100, proteinPerKg: null } as unknown as DietWeek;
   const nutrients = [{ nutrient: 'iron_mg', unit: 'mg', meanTotal: 9.5, reference: 19, missingShare: 0.4 }];
   const w = await render(t, <FoodTrends weeks={[whole]} whole={whole} summary={{ nutrients, weeks: null }} units={UNITS} hide={false} pinned={['iron_mg']} />);

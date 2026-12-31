@@ -4,7 +4,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { TargetBar } from '../../ui/TargetBar';
 import { TargetRing } from '../../ui/TargetRing';
 import { Display, Label } from '../../ui/Text';
-import { atLeast, atLeastShort, energyNumber, grams, HIDDEN, type DietUnits } from './format';
+import { atLeast, energyNumber, grams, HIDDEN, PARTLY_LISTED, type DietUnits } from './format';
 
 export type FoodDay = CommandOutput<'get_day'>;
 
@@ -18,7 +18,7 @@ const BARS = [
 /**
  * What a day's food comes to, drawn (the Lifestyle card and the Food day): energy as a ring, protein, carbs, fat and
  * fibre as bars, each against the day's target. Without targets the ring is an empty track and the bars compare the
- * amounts with each other. A total with entries that list no value carries a "+", said once under them all (principle 3),
+ * amounts with each other. That a food listed no value for one of them is said once, in words, under them all (principle 3),
  * as in the nutrient groups; hide numbers hides energy (X-6).
  */
 export function IntakeChart({ day, units, hide }: { day: FoodDay; units: DietUnits; hide: boolean }) {
@@ -29,7 +29,7 @@ export function IntakeChart({ day, units, hide }: { day: FoodDay; units: DietUni
   const share = target && target.energyJ > 0 ? energy.total / target.energyJ : null;
   const unit = UNITS[units.energy].symbol;
   const eaten = energyNumber(energy.total, units.energy, false);
-  const shown = hide ? HIDDEN : atLeastShort(eaten, energy.missing);
+  const shown = hide ? HIDDEN : eaten;
   const partly = (!hide && energy.missing > 0) || BARS.some((b) => of(b.id).missing > 0);
   const goal = target ? energyNumber(target.energyJ, units.energy, false) : null;
   const above = !hide && share != null && share > 1;
@@ -49,11 +49,11 @@ export function IntakeChart({ day, units, hide }: { day: FoodDay; units: DietUni
           const aim = target?.[b.goal] || null;
           const amount = grams(x.total).replace(' g', '');
           const rest = aim ? ` / ${grams(aim)}` : ' g';
-          return <TargetBar key={b.id} label={b.label} value={x.total} target={aim} most={most} text={`${atLeastShort(amount, x.missing)}${rest}`} says={atLeast(`${amount}${rest}`, x.missing)} />;
+          return <TargetBar key={b.id} label={b.label} value={x.total} target={aim} most={most} text={`${amount}${rest}`} says={atLeast(`${amount}${rest}`, x.missing)} />;
         })}
       </View>
     </View>
-    {partly ? <Label style={{ textAlign: 'right' }}>+ at least</Label> : null}
+    {partly ? <Label>{PARTLY_LISTED}</Label> : null}
     </View>
   );
 }

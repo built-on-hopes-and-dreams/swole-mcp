@@ -85,13 +85,14 @@ test('Food card: with no glass yet, the first water is picked by size in place, 
   assert.equal(picked, 0.0003);
 });
 
-test('a total with unlisted values carries a plus, said once, and in words to a screen reader', async (t) => {
+test('a total with unlisted values is a plain number; that some foods list less is said once, and "at least" to a screen reader', async (t) => {
   const { day } = await aDay();
   const some = { ...day, totals: day.totals.map((x) => (x.nutrient === 'protein_g' ? { ...x, total: 4, missing: 1 } : { ...x, missing: 0 })) };
   const s = text(await render(t, <FoodCard day={some} units={UNITS} hide={false} glassM3={null} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} onGlass={noop} />));
-  assert.match(s, /"4\+ g"/);
+  assert.match(s, /"4 g"/);
   assert.match(s, /Protein, at least 4 g/);
-  assert.equal(s.match(/\+ at least/g)?.length, 1);
+  assert.equal(s.match(/Some foods don’t list every nutrient/g)?.length, 1);
+  assert.doesNotMatch(s, /\d\+/);
 });
 
 test('Food card: past the target reads "above target", in the accent, never the danger tone', async (t) => {
