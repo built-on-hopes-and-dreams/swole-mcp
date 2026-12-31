@@ -58,7 +58,15 @@ const submit = async (what = /^Save$/) => {
     await wait(900);
   }
   await find(what);
-  tap(seen().filter(like(what)).filter((n) => n.y1 > n.y0).at(-1));
+  // The panel moves down after the keypad: tapped where the button was, it would be the page behind that is tapped, which closes it unsaved.
+  const button = () => seen().filter(like(what)).filter((n) => n.y1 > n.y0).at(-1);
+  let at = button();
+  for (let i = 0, was = null; i < 10 && at?.y !== was; i++) {
+    was = at?.y;
+    await wait(300);
+    at = button();
+  }
+  tap(at);
 };
 /** The words are on the screen and not behind its edges. */
 async function shows(what, why) {
@@ -321,6 +329,9 @@ await use(async () => {
     tap(await scrollTo(/^Save targets$/, 0.5));
     await saved('the targets', `select count(*) from app.nutrition_plans p where p.owner_id = '${me}' and p.created_at > now() - interval '10 minutes'`, (v) => Number(v) > 0);
     await find(/^Edit$/);
+    // It stands above the button that Save was tapped at.
+    for (let i = 0; i < 4; i++) drag(W * 0.06, H * 0.3, W * 0.06, H * 0.8, 250);
+    await wait(1200);
     await shows(/^Training day: 2,?800 kcal/, 'the new targets are not shown');
     picture('targets-saved');
   });
@@ -369,7 +380,8 @@ await use(async () => {
     await saved('the request sent', `select count(*) from app.friend_requests where from_id = '${me}' and to_id = '${idOfUser('inesv')}' and status = 'pending'`, (v) => v === '1');
     go('/network');
     await find(/Heavy lower/);
-    tap(await scrollTo(/^Comments$/, 0.3));
+    tap(await scrollTo(/^Comment(, \d+)?$/, 0.3));
+    await find(/^Post$/);
     await wait(1500);
     tap(await scrollTo(/^Add a comment$/, 0.4));
     await write(/^Add a comment$/, 'Nice work');
@@ -378,7 +390,7 @@ await use(async () => {
       drag(W * 0.1, H * 0.6, W * 0.1, H * 0.2, 500);
       await wait(700);
     }
-    await press(/^Post comment$/);
+    await press(/^Send comment$/);
     await saved('the comment', `select count(*) from app.comments where user_id = '${me}' and body = 'Nice work'`, (v) => v === '1');
     picture('comment-posted');
     back();
