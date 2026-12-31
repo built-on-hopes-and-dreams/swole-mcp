@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `training`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12`, `updates`, `install` or `media`.
 out="$RUNNER_TEMP/device"
+# A screen of the same dp with half the pixels each way, for what finishes a workout. A sheet blurs the running workout behind it, and that
+# is drawn anew each second. In software, on the slower of GitHub's machines, one such drawing at full size takes longer than the second:
+# the phone never catches up, and reading its screen once took up to three minutes instead of one second.
+small() {
+  adb shell wm size 540x1200
+  adb shell wm density 210
+}
 case "$1" in
   away) node scripts/device/away.mjs "$out/away" ;;
   everyday | everyday-12)
@@ -9,7 +16,10 @@ case "$1" in
     node scripts/device/update.mjs "$out/update" || exit 1
     node scripts/device/everyday.mjs "$out/everyday"
     ;;
-  updates) node scripts/device/updates.mjs "$out/updates" "$NEXT" ;;
+  updates)
+    small
+    node scripts/device/updates.mjs "$out/updates" "$NEXT"
+    ;;
   install) node scripts/device/install.mjs "$out/install" app-2.apk ;;
   media) node --conditions=@swole/source --import tsx scripts/device/media.mjs "$out/media" ;;
   settings)
@@ -21,11 +31,7 @@ case "$1" in
     exit $failed
     ;;
   training)
-    # Alone, and on a screen of the same dp with half the pixels each way. A sheet blurs the running workout behind it, and that is drawn
-    # anew each second. In software, on the slower of GitHub's machines, one such drawing at full size takes longer than the second:
-    # the phone never catches up, and reading its screen once took up to three minutes instead of one second.
-    adb shell wm size 540x1200
-    adb shell wm density 210
+    small
     node scripts/device/training.mjs "$out/training"
     ;;
   screens)
