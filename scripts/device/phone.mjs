@@ -262,6 +262,9 @@ export async function use(round, who = LIFTER) {
     // From here on the phone shows no such windows; if the app itself freezes, its log says so.
     sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
     setUp();
+    // Android's own sampled memory check loses its way in the UI runtime on an x86_64 emulator and ends the app at its start (docs/ci-cd.md):
+    // one process in a hundred million is sampled here. Every other fault still ends the round.
+    for (const of of ['app_default', APP]) sh('su', '0', 'setprop', `libc.debug.gwp_asan.process_sampling.${of}`, '100000000');
     adb(['logcat', '-c']);
     // Every round begins with the app opened anew, at Home.
     sh('am', 'force-stop', APP);

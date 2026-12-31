@@ -15,7 +15,8 @@ All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and w
 **A crash that is the emulator's, not the app's.** About one start in a hundred on an x86_64 emulator ends with `Fatal signal 11 (SIGSEGV), code 2
 (SEGV_ACCERR)` on the main thread, its frames in `libhermesvm.so` down to `hoost_make_fcontext`: Android's own memory check (GWP-ASan) loses its way
 while the UI runtime compiles JavaScript ([reanimated#10960](https://github.com/software-mansion/react-native-reanimated/issues/10960); not seen on
-arm64). Run that round again. Any other fatal signal is a fault of the app.
+arm64). The phone checks turn that sampling down before they open the app (`phone.mjs`); if it still happens, run that round again. Any other fatal
+signal is a fault of the app.
 
 | Step | Script | Does |
 |---|---|---|
