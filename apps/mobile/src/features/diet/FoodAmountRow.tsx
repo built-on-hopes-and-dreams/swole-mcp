@@ -20,7 +20,10 @@ export function FoodAmountRow({ name, glyph, detail, onCommit, onRemove, ...cell
           {detail ? <Label>{detail}</Label> : null}
         </View>
         <ValueCell wide>
-          <NumberCell {...cell} locked={false} label={`${name} amount`} onCommit={(si) => si != null && si > 0 && onCommit(si)} />
+          {/* In a row, as a set's cells stand, so it keeps its own height beside a name of two lines. */}
+          <View style={{ flexDirection: 'row' }}>
+            <NumberCell {...cell} locked={false} label={`${name} amount`} onCommit={(si) => si != null && si > 0 && onCommit(si)} />
+          </View>
         </ValueCell>
         <IconButton glyph="trash" accessibilityLabel={`Remove ${name}`} onPress={onRemove} />
       </View>

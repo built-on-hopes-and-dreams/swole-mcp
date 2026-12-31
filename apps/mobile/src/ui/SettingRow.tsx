@@ -34,7 +34,7 @@ export function SettingRow({ label, about, hint, error, children }: { label: str
   );
 }
 
-/** The width of one value in a SettingRow: every cell of a form lines up. A row, as a set's cells stand in, so a cell takes the width and keeps its own height beside a name of two lines. */
+/** The width of one value in a SettingRow: every cell of a form lines up. */
 export function ValueCell({ wide, children }: { wide?: boolean; children: ReactNode }) {
-  return <View style={{ flexDirection: 'row', width: wide ? VALUE_W_WIDE : VALUE_W }}>{children}</View>;
+  return <View style={{ width: wide ? VALUE_W_WIDE : VALUE_W }}>{children}</View>;
 }
