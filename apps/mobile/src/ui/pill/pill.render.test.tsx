@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { TABS } from '../../navigation/tabs';
-import { hasTop, pageAt as page, pillAway, showPill, tabOpened, tooShort, wayDown } from './pill';
+import { hasTop, pageAt as page, pillAway, pillRests, showPill, tabOpened, tooShort } from './pill';
 import { Pill } from './TabPill';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -64,10 +64,10 @@ test('only the open tab’s page moves it, however long another one goes on scro
   await soon();
   for (let y = 0; y < 400; y += 5) pageAt(y, 2000);
   await soon();
-  assert.equal(pillAway.value, 1);
+  assert.deepEqual([pillAway.value, pillRests.getState().away], [1, true], 'and React is told where it rests');
   tabOpened('index');
   await soon();
-  assert.equal(pillAway.value, 0);
+  assert.deepEqual([pillAway.value, pillRests.getState().away], [0, false]);
   for (let y = 400; y < 900; y += 5) pageAt(y, 2000);
   assert.equal(pillAway.value, 0, 'the page left behind');
   for (let y = 0; y < 100; y += 5) page('index', y, 2000);
@@ -95,13 +95,4 @@ test('gone with the page, back when asked, and only a new way down sends it away
   assert.equal(pillAway.value, 1);
   pageAt(0, 2000);
   assert.equal(pillAway.value, 0);
-});
-
-test('a slide starts and ends in the layout tree, where taps and later drawings find it', () => {
-  const at = (away: number) => {
-    pillAway.value = away;
-    return wayDown(100);
-  };
-  assert.deepEqual([at(0), at(0.5), at(1)].map((x) => [x.transform[0]!.translateY, x.zIndex]), [[0, 0], [50, 1], [100, 0]]);
-  pillAway.value = 0;
 });
