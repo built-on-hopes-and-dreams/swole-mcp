@@ -18,8 +18,13 @@ const bar = async (of) => {
   expect(says, `the bar doesn't say ${of}`);
   return { button, says, top: Math.min(button.y0, says.y0) - dp(16) };
 };
-/** Foods whose plus a finger reaches: the phone also names those the bar hides. */
-const reach = (top) => seen().filter((n) => like(ADD)(n) && n.y1 < top && n.y0 > H * 0.2);
+/** Foods whose plus a finger reaches: the phone also names those the bar hides, and those gone up behind the search. */
+const reach = (top) => {
+  const now = seen();
+  // The list starts under what stands above it: the chips, or while something is typed the search alone.
+  const head = Math.max(...now.filter((n) => n.kind.includes('EditText') || /^(Scan|Describe|Quick add)$/.test(n.says || n.text)).map((n) => n.y1));
+  return now.filter((n) => like(ADD)(n) && n.y1 < top && n.y0 > head);
+};
 const slide = (from, to) => drag(W * 0.1, H * from, W * 0.1, H * to, 700);
 const back = async () => {
   sh('input', 'keyevent', '4');
@@ -84,7 +89,7 @@ await use(async () => {
       await wait(4000);
       for (let i = 0; i < 3 && picked.size < 15; i++) {
         await pickFrom();
-        slide(0.6, 0.35);
+        slide(0.62, 0.42);
         await wait(1200);
       }
     }
