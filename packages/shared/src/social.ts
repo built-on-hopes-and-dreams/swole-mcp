@@ -426,6 +426,12 @@ export function weeklyTotals(workouts: readonly Pick<Workout, 'startedAt' | 'end
   return out;
 }
 
+/** The totals of the week `now` lies in, by its date and never by its place in the list; null when the list doesn't reach it. */
+export function weekOf(weeks: readonly WeekTotals[], now: Date, offsetMinutes: number): WeekTotals | null {
+  const start = weekStart(now, offsetMinutes).getTime();
+  return weeks.find((w) => Date.parse(w.weekStart) === start) ?? null;
+}
+
 // ── API contracts ─────────────────────────────────────────────────────────────
 
 export const RELATIONSHIPS = ['self', 'friends', 'requested', 'incoming', 'none'] as const;

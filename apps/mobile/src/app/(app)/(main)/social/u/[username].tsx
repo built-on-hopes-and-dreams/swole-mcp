@@ -2,7 +2,7 @@ import { FeedItems } from '../../../../../features/social/FeedItems';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { SEX_LABELS, VIEW_AS, VIEW_AS_LABELS, formatSI, measurementUnit, fromSI, perfMetric, UNITS, type ProfileView, type Sex, type ViewAs } from '@swole/shared';
+import { SEX_LABELS, VIEW_AS, VIEW_AS_LABELS, formatSI, measurementUnit, perfMetric, type ProfileView, type Sex, type ViewAs } from '@swole/shared';
 import { useProfile } from '../../../../../features/profile/data';
 import { perfValueText } from '../../../../../features/performance/present';
 import {
@@ -21,6 +21,7 @@ import { RelationButton } from '../../../../../features/social/RelationButton';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
 import { AccountMark, ShareStatus } from '../../../../../features/social/ShareStatus';
 import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
+import { WeekLine } from '../../../../../features/social/WeekLine';
 import { AUDIENCE_GLYPHS, VIEW_AS_GLYPHS, nameOf } from '../../../../../features/social/present';
 import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
 import { Avatar, PersonName } from '../../../../../ui/Avatar';
@@ -199,7 +200,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
               .join(' · ')}
           </Label>
         ) : null}
-        {p.stats?.length ? <WeekStats stats={p.stats} /> : null}
+        {p.stats ? <WeekLine stats={p.stats} units={units} now={new Date()} /> : null}
       </View>
 
       {!p.open ? (
@@ -221,16 +222,6 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
       )}
     </SocialScreen>
   );
-
-  function WeekStats({ stats }: { stats: NonNullable<ProfileView['stats']> }) {
-    const last = stats[stats.length - 1]!;
-    const loadUnit = units.load;
-    return (
-      <Label>
-        This week: {last.sessions} {last.sessions === 1 ? 'workout' : 'workouts'} · {last.sets} sets · {Math.round(fromSI(loadUnit, last.volumeKg)).toLocaleString('en')} {UNITS[loadUnit].symbol}
-      </Label>
-    );
-  }
 }
 
 function Activity({ username, as }: { username: string; as: ViewAs | null }) {
