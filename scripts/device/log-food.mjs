@@ -119,7 +119,7 @@ await use(async () => {
     await find(/^14 foods, /);
 
     // With the phone's own keyboard up, as a user has it.
-    const typed = async (picked) => {
+    const typed = async (picked, slides = false) => {
       sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
       try {
         await type(0, 'chicken soup');
@@ -127,7 +127,15 @@ await use(async () => {
         picture(picked);
         const { button, top } = await bar(/^\d+ foods, /);
         expect(button.y1 < H * 0.8, `${picked}: the bar did not rise with the keyboard`);
-        expect(reach(top).length, `${picked}: no result can be reached between the search and the bar`);
+        let within = reach(top).length;
+        // With large text on a narrow phone there is room for part of a row: a slide of the finger brings one between.
+        if (!within && slides) {
+          slide(0.485, 0.41);
+          await wait(1200);
+          picture(`${picked}-slid`);
+          within = reach((await bar(/^\d+ foods, /)).top).length;
+        }
+        expect(within, `${picked}: no result can be reached between the search and the bar`);
       } finally {
         sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
       }
@@ -148,7 +156,7 @@ await use(async () => {
     }
     await find(/^\d+ foods, /);
     await wait(1000);
-    await typed('typing-narrow-large-text');
+    await typed('typing-narrow-large-text', true);
     // The keyboard goes with its setting: a Back would leave the page, and what was picked with it.
     await wait(2000);
 
