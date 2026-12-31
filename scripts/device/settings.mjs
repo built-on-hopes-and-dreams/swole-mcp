@@ -5,7 +5,7 @@
  *   node scripts/device/settings.mjs <folder for the pictures>
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { H, W, alive, density, densityFor, drag, find, go, like, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
+import { alive, density, densityFor, drag, find, go, H, like, picture, scrollTo, seen, sh, sized, tap, type, use, W, wait, words } from './phone.mjs';
 import { routineWeek } from './routine-week.mjs';
 
 const faults = [];
@@ -202,9 +202,7 @@ await use(async () => {
   // A small phone read by someone who needs large text: nothing may be cut off or run out of the screen.
   await part('narrow, with large text', async () => {
     const usual = density();
-    sh('wm', 'density', String(densityFor(320)));
-    sh('settings', 'put', 'system', 'font_scale', '1.3');
-    await wait(4000);
+    await sized(densityFor(320), '1.3');
     try {
       await profile('narrow-');
       await down('narrow-account-2', 0.4);
@@ -221,14 +219,12 @@ await use(async () => {
       await show('narrow-privacy', '/social/privacy', /^Private$/);
       faults.push(...(await routineWeek('narrow-week')));
     } finally {
-      sh('settings', 'put', 'system', 'font_scale', '1.0');
-      await wait(2500);
+      await sized(densityFor(320), '1.0');
       await part('narrow, at the usual text size', async () => {
         await profile('small-');
         await units('small-');
       });
-      sh('wm', 'density', String(usual));
-      await wait(3000);
+      await sized(usual, '1.0');
     }
   });
 
