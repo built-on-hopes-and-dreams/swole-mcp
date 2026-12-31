@@ -166,7 +166,9 @@ await use(async () => {
     await find(/^Remove .+, .+/);
     await wait(1200);
     for (let n = parseInt(left.says, 10); n > 0; n--) {
-      tap(await find(/^Remove .+, .+/, { once: true }));
+      await find(/^Remove .+, .+/, { once: true });
+      // The sheet's own, not the bar's behind it, which with one food left has a Remove too: the last one drawn.
+      tap(seen().filter(like(/^Remove .+, .+/)).at(-1));
       await wait(500);
     }
     await wait(1500);
