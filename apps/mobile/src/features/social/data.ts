@@ -231,7 +231,8 @@ function useRelation<V, R>(name: string, call: (v: V, signal: AbortSignal) => Pr
       const now = landed?.(v, r);
       if (now) show(now);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' }),
+    // Not waited for: the change is over once the server answered or could not be reached, however long the lists then take.
+    onSettled: () => void qc.invalidateQueries({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' }),
   });
 }
 
