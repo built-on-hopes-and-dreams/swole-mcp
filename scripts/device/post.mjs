@@ -34,21 +34,31 @@ const there = (what) => seen().find(like(what));
 const hold = (n) => sh('input', 'swipe', ...[n.x, n.y, n.x, n.y, 900].map((v) => String(Math.round(v))));
 const says = (what, ms = 15_000) => find(what, { ms }).catch(() => null);
 
+/** The button of that post, not of another one on the screen: the first under its title. */
+const ofIt = async (what) => {
+  const { y0 } = await scrollTo(/^Chest day$/, 0.3, 0.6);
+  const n = seen().find((x) => like(what)(x) && x.y0 > y0);
+  if (!n) throw new Error(`no ${what} under Chest day. On the screen: ${words()}`);
+  return n;
+};
+
 await use(async () => {
   go('/network');
-  await find(/^Chest day$/, { ms: 60_000 });
+  await find(/^Search friends$/, { ms: 60_000 });
+  await wait(3000);
+  // Under what this phone's own person did since.
+  await scrollTo(/^Chest day$/, 0.3, 0.6);
   const { items } = await sam.api('GET', '/v1/social/users/zoeposts/items').catch(() => ({ items: [] }));
   const key = items?.find((i) => i.workout.name === 'Chest day')?.key;
   if (key) await sam.api('PUT', `/v1/social/items/${encodeURIComponent(key)}/cheer`).catch((e) => console.log(`Sam could not cheer: ${e.message.slice(0, 200)}`));
-  let cheer = await scrollTo(/^Cheer$/);
-  hold(cheer);
+  hold(await ofIt(/^Cheer$/));
   const none = await says(/^(No cheers yet|\d+ cheers?)$/, 6000);
   await wait(800);
   picture('held-first');
   check(!there(/^Take back your cheer$/), 'a hold does not cheer');
   if (none && /cheers?$/.test(none.text) && !/^No/.test(none.text)) sh('input', 'keyevent', '4');
   await wait(1500);
-  tap(await find(/^Cheer$/));
+  tap(await ofIt(/^Cheer$/));
   const own = await says(/^Take back your cheer$/);
   check(!!own, 'a tap cheers');
   await wait(1500);
@@ -62,7 +72,7 @@ await use(async () => {
 
   // With the phone's own keyboard up, as a user has it: the box stands above it.
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
-  tap(await scrollTo(/^Comment$/));
+  tap(await ofIt(/^Comment(, \d+)?$/));
   const box = await says(/^Add a comment$/);
   await wait(2500);
   picture('to-write');

@@ -139,10 +139,13 @@ await use(async () => {
     await show('lifestyle-settings', '/profile/lifestyle', /^Hide numbers/);
     await show('sleep-target', '/sleep/target', /^Work days$/);
     back();
+    await wait(1500);
     await show('step-target', '/diet/step-target', /^Steps a day/);
     back();
+    await wait(1500);
     await show('water-sizes', '/diet/cups', /^Glass \(ml\)/);
     back();
+    await wait(1500);
     await show('targets', '/diet/targets', /^Your diet/);
     await show('training-settings', '/profile/training', /^Warm-up$/);
     await hold(await find(/^Working is locked/), 'training-held');
@@ -213,7 +216,7 @@ await use(async () => {
       await units('narrow-');
       await down('narrow-units-2', 0.4);
       await show('narrow-measure', '/body/measure', /^Weight \(/);
-      await show('narrow-lifestyle-settings', '/profile/lifestyle', /^Meal slots$/);
+      await show('narrow-lifestyle-settings', '/profile/lifestyle', /^Hide numbers/);
       await show('narrow-timer', '/workout/timer-edit', /^Mode$/);
       tap(await scrollTo(/^Add checkpoint$/, 0.4));
       await wait(1200);
