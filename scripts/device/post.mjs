@@ -74,10 +74,15 @@ await use(async () => {
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   tap(await ofIt(/^Comment(, \d+)?$/));
   const box = await says(/^Add a comment$/);
-  await wait(2500);
+  // The phone's keyboard takes its time on a slow one.
+  const up = () => {
+    const at = there(/^Add a comment$/);
+    return at && at.focused && at.y1 < H * 0.65 ? at : null;
+  };
+  for (const until = Date.now() + 15_000; !up() && Date.now() < until; ) await wait(500);
+  await wait(800);
   picture('to-write');
-  const at = there(/^Add a comment$/);
-  check(!!box && !!at && at.focused && at.y1 < H * 0.65, 'the comment button opens the post with its box ready to write in');
+  check(!!box && !!up(), 'the comment button opens the post with its box ready to write in');
   sh('input', 'text', 'Strong%sset!');
   await wait(800);
   picture('written');
