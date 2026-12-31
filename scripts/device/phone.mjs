@@ -48,7 +48,7 @@ export function seen() {
       const nodes = [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
         const of = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`)) ?? [])[1] ?? '';
         const [x0, y0, x1, y1] = (of('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
-        return { text: of('text'), says: of('content-desc'), kind: of('class'), focused: of('focused') === 'true', selected: of('selected') === 'true', press: of('press') === 'true', in: Number(of('in')), out: Number(of('out')), x0, y0, x1, y1, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+        return { text: of('text'), says: of('content-desc'), kind: of('class'), focused: of('focused') === 'true', selected: of('selected') === 'true', checked: of('checked') === 'true', press: of('press') === 'true', in: Number(of('in')), out: Number(of('out')), x0, y0, x1, y1, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
       });
       // The emulator's own launcher is slow to wake, and its "isn't responding" window covers the app.
       const stuck = nodes.find((n) => /isn.t responding/.test(n.text));

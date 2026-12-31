@@ -1,10 +1,11 @@
 import type { ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
 import { useProblemInView } from './keypad/KeypadScrollView';
-import { View, type TextStyle, type ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
-import { GroupRow, useNameColumn, usePlace } from './FormGroup';
+import { FieldLine } from './FieldLine';
+import { GroupRow, usePlace } from './FormGroup';
 import { InfoButton, type AboutItem } from './InfoButton';
-import { controlHeight, controlRadius, tuck } from './nest';
+import { controlHeight, controlRadius } from './nest';
 import { Body, Label } from './Text';
 
 /** What a field's ⓘ says: a line, or a sheet of its own with several things named. */
@@ -13,7 +14,7 @@ export type About = string | { title: string; about: readonly AboutItem[] };
 /**
  * The one look every form input shares: label on top, a value box in the color behind it with a soft outline,
  * then a hint or error line. The outline turns to the accent while it is being edited, to danger while it is
- * wrong. In a FormGroup it is a row, the label beside the box. Field, SelectField, DateField, DurationField
+ * wrong. In a FormGroup it is a row (ui/FieldLine): the name, and the value at the row's end. Field, SelectField, DateField, DurationField
  * and TimeField all render through this; a number is a cell, not a box (ui/CellField).
  */
 export function FieldFrame({
@@ -24,7 +25,6 @@ export function FieldFrame({
   hint,
   error,
   right,
-  trailing,
   labelRef,
   boxRef,
   children,
@@ -39,16 +39,13 @@ export function FieldFrame({
   error?: string | null;
   /** Shown at the end of the label row (a counter, an age). */
   right?: ReactNode;
-  /** In a group: the name takes the row and a short value (a time) stands at its end, for names longer than the names' column. */
-  trailing?: boolean;
   labelRef?: Ref<ComponentRef<typeof View>>;
   boxRef?: Ref<ComponentRef<typeof View>>;
 }>) {
   const t = useTheme();
   const problem = useProblemInView(error);
   const place = usePlace();
-  const column = useNameColumn();
-  const beside = place === 'group' && column !== null;
+  const beside = place === 'group';
   const look: BoxLook = place === 'none' ? 'outlined' : place === 'group' ? 'plain' : 'sunk';
   const tone = error ? 'danger' : active || covered ? 'accent' : beside ? 'ink' : 'muted';
   const name = (
@@ -60,7 +57,7 @@ export function FieldFrame({
     </View>
   );
   const box = (
-    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), covered && { borderColor: 'transparent' }, beside ? { flex: trailing ? undefined : 1, marginRight: tuck(t), marginVertical: t.space.nest - t.space.sm } : look === 'plain' ? { marginHorizontal: -FIELD_PAD, marginBottom: error || hint ? 0 : -t.space.sm } : null]}>
+    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), covered && { borderColor: 'transparent' }, beside ? { paddingHorizontal: ROW_PAD, marginHorizontal: -ROW_PAD, marginVertical: t.space.nest - t.space.sm } : null]}>
       {children}
     </View>
   );
@@ -72,14 +69,8 @@ export function FieldFrame({
   if (beside)
     return (
       <GroupRow control>
-        <View ref={problem} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-          <View style={trailing ? { flex: 1 } : about ? { minWidth: column, maxWidth: column + ABOUT_W } : { width: column }}>
-            <View style={{ paddingVertical: t.space.sm }}>
-              {name}
-              {right}
-            </View>
-          </View>
-          {box}
+        <View ref={problem} collapsable={false}>
+          <FieldLine name={right ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>{name}{right}</View> : name}>{box}</FieldLine>
         </View>
         {below ? <View style={{ paddingBottom: t.space.sm }}>{below}</View> : null}
       </GroupRow>
@@ -111,8 +102,8 @@ interface BoxState {
 /** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else what its look has at rest. */
 export const outline = (t: Theme, { active, error, look = 'outlined' }: BoxState) => (error ? t.colors.danger : active ? t.colors.accent : look === 'outlined' ? t.colors.line : 'transparent');
 
-/** How far a name with an ⓘ may run past the names' column, so its longest word stays whole; a short one keeps to the column. */
-const ABOUT_W = 32;
+/** The same in a row of a group: its words and marks end where the row's do, and the outline of the one being edited stands around them. */
+const ROW_PAD = 8;
 
 /** From a box's outer edge to its text. */
 export const FIELD_PAD = 16;
@@ -153,14 +144,3 @@ export const fieldBoxStyle = (t: Theme, s: BoxState): ViewStyle => {
     backgroundColor: s.look === 'filled' ? t.colors.raised : s.look === 'sunk' ? t.colors.well : 'transparent',
   };
 };
-
-/** `grouped`: in a row of a FormGroup, where its name beside it is the same size. */
-export const fieldTextStyle = (t: Theme, grouped = false): TextStyle => ({
-  fontFamily: t.fonts.body,
-  fontWeight: grouped ? '500' : '700',
-  fontSize: t.type.body,
-  color: t.colors.ink,
-  paddingVertical: t.space.sm,
-  // Android gives a text input side padding of its own; the box has it.
-  paddingHorizontal: 0,
-});

@@ -204,7 +204,7 @@ test('the last nights: a bar each, a tapped one says its hours, the average only
   const chart = r.root.findAll((n) => n.props.accessibilityLabel === 'Sleep by night' && !!n.props.onPress)[0]!;
   await act(async () => chart.props.onPress({ nativeEvent: { locationX: 100_000 } }));
   assert.match(text(r), /7 h 30 min/);
-  assert.match(text(r), /Line: your target/);
+  assert.match(text(r), /Target 8 h/);
 });
 
 test('the steps line: the count against the target, Link steps when none and a health store can be linked, else None imported', async (t) => {

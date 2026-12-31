@@ -3,7 +3,8 @@ import { Pressable, View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { GhostButton } from './Button';
 import { useDialog } from './dialog/DialogHost';
-import { FieldFrame, fieldTextStyle, type About } from './FieldFrame';
+import { FieldFrame, type About } from './FieldFrame';
+import { FieldText, VALUE_FILLS } from './FieldLine';
 import { usePlace } from './FormGroup';
 import { IconButton } from './IconButton';
 import { useKeyboardsGone } from './keyboard/useKeyboardsGone';
@@ -60,7 +61,6 @@ export function MultiSelectField<V extends string>({
 }) {
   const t = useTheme();
   const open = useChoices();
-  const grouped = usePlace() !== 'none';
   // In the list's order, not the order they were ticked in.
   const chosen = options.flatMap((o) => [o, ...(o.parts ?? [])]).filter((o) => value.includes(o.value)).map((o) => o.label);
   return (
@@ -72,11 +72,9 @@ export function MultiSelectField<V extends string>({
         }}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${chosen.join(', ') || placeholder}`}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
+        style={{ ...VALUE_FILLS, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
-        <Body style={[fieldTextStyle(t, grouped), { flex: 1 }, !chosen.length && { color: t.colors.inkMuted }]} numberOfLines={2}>
-          {chosen.join(', ') || placeholder}
-        </Body>
+        <FieldText quiet={!chosen.length}>{chosen.join(', ') || placeholder}</FieldText>
         <Glyph name="chevron.down" size={18} color={t.colors.inkMuted} />
       </Pressable>
     </FieldFrame>

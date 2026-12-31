@@ -38,8 +38,8 @@ export interface PickerRequest<V extends string = string> {
    * there (an icon, a chip, a mark, a tile): the list then shows only itself.
    */
   labelRect?: Rect;
-  /** The field's name stands beside it (a row of a group), as body text. */
-  beside?: boolean;
+  /** The field is a row of a group, its name as large as its value. */
+  bodyName?: boolean;
   /** The field's value box: the list opens over it, wider where its words need it. */
   anchor: Rect;
   options: readonly PickerOption<V>[];
@@ -282,10 +282,10 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
 function FieldName({ request, rect, listTop, listLeft }: { request: PickerRequest; rect: Rect; listTop: number; listLeft: number }) {
   const t = useTheme();
   const top = listTop - (request.anchor.y - rect.y);
-  if (request.beside && listLeft < rect.x + rect.width) return null;
+  if (listTop < rect.y + rect.height && listLeft < rect.x + rect.width && request.bodyName) return null;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: rect.x, top, width: Math.ceil(rect.width) + 1, borderRadius: t.radius.sm, backgroundColor: top === rect.y ? 'transparent' : t.colors.canvas }}>
-      {request.beside ? <Body tone="accent">{request.label}</Body> : <Label tone="accent">{request.label}</Label>}
+      {request.bodyName ? <Body tone="accent">{request.label}</Body> : <Label tone="accent">{request.label}</Label>}
     </View>
   );
 }

@@ -1,11 +1,14 @@
 /**
  * A new Android build installed from inside the app on a connected emulator (.github/workflows/device.yml, ADR 0086): Android's
- * question whether Swole may install apps, a No, then a Yes, the notification, and the new build with everything still in it.
+ * question whether Swole may install apps, a No, then a Yes, the notification, and the new build with everything still in it. The phone
+ * starts on the app that is live now, with a theme of its own and a workout the server hasn't got; the first try finds too little room.
  *   node scripts/device/install.mjs <folder for the pictures> <the build after the installed one>
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { APP, find, go, like, logged, open, picture, restarted, seen, sh, tap, use, wait, words } from './phone.mjs';
+import { LIFTER } from './lifter.mjs';
+import { APP, find, go, like, logged, open, picture, reached, restarted, seen, sh, since, tap, use, wait, words } from './phone.mjs';
 import { releases } from './releases.mjs';
 
 const FILE = process.argv[3];
@@ -23,6 +26,13 @@ const YES = /^(Update|Install)$/;
 const build = () => sh('dumpsys', 'package', APP).match(/versionCode=(\d+)/)?.[1];
 const protocol = Number(readFileSync('packages/shared/src/sync.ts', 'utf8').match(/^export const SYNC_PROTOCOL = (\d+);/m)[1]);
 const apk = readFileSync(FILE);
+const server = (on) => [3000, 54321].forEach((port) => reached(port, on));
+const sent = () => Number(execFileSync('psql', [process.env.DB_URL, '-At', '-c', `select count(*) from app.workouts w join auth.users u on u.id = w.owner_id where u.email = '${LIFTER.email}'`], { encoding: 'utf8' }));
+/** Free space on the phone, and a file that takes all of it but `leave` MB. */
+const FILL = '/data/local/tmp/fill';
+const free = () => Number(sh('df', '-k', '/data').trim().split('\n').at(-1).trim().split(/\s+/)[3]) / 1024;
+const fill = (leave) => sh('fallocate', '-l', `${Math.floor(free() - leave)}M`, FILL);
+const THEME = 'Ronin';
 
 const store = await releases();
 await use(async () => {
@@ -34,9 +44,27 @@ await use(async () => {
       whatsNew: [{ id: 90, date: '2027-01-06', items: ['Updates install from inside the app', 'The timer keeps running behind other apps'] }],
     },
   });
+  go('/profile/themes');
+  await press(new RegExp(`^${THEME}$`));
+  await wait(3000);
+  // From here on only the new app can be fetched: what is done now waits on the phone for the server.
+  const before = sent();
+  server(false);
+  go('/workout/start');
+  await press(/Empty workout/i);
+  await wait(4000);
+  go('/');
+  await find(/^Resume workout$/i, { ms: 60_000 });
+  if (sent() !== before) fault('the workout reached the server, so nothing was left to lose');
+
   go('/profile/updates');
   await press(/^Check for updates$/);
   await find(/^Build 2 is out$/, { ms: 60_000 });
+  fill(apk.length / 1e6 / 2);
+  await press(INSTALL);
+  await find(/not enough free space|out of space/i, { ms: 180_000 });
+  picture('too-little-room');
+  sh('rm', '-f', FILL);
   await press(INSTALL);
   // The first time, Android asks whether Swole may install apps at all.
   await find(/^Settings$/, { ms: 180_000 });
@@ -69,15 +97,27 @@ await use(async () => {
   await wait(2500);
   picture('android-says-it-is-updated');
   sh('cmd', 'statusbar', 'collapse');
+  const began = since();
   open();
   restarted();
-  await find(/^Start workout$/, { ms: 120_000 });
+  await find(/^Resume workout$/i, { ms: 120_000 });
+  console.log(`the new build opened ${since() - began} s after it was started`);
+  picture('opened-after-installing');
   const workouts = (s) => s.match(/Workouts, (\d+)/)?.[1];
   if (workouts(words()) !== workouts(had)) fault(`${workouts(words())} workouts after installing, ${workouts(had)} before`);
   go('/profile/updates');
   await find(/^This version: 1\.0\.0 \(2\)$/, { ms: 60_000 });
   picture('the-new-build');
+  go('/profile/themes');
+  const card = await find(new RegExp(`^${THEME}$`), { ms: 30_000 });
+  if (!card.checked) fault(`${THEME} is no longer the theme`);
+  picture('its-theme');
+  server(true);
+  for (const until = Date.now() + 120_000; Date.now() < until && sent() === before; ) await wait(3000);
+  if (sent() !== before + 1) fault(`the server has ${sent()} workouts, ${before} before the one made offline`);
 }).catch((e) => fault(e.message));
+server(true);
+sh('rm', '-f', FILL);
 store.stop();
 console.log(logged(/ReactNativeJS|AndroidRuntime|PackageInstaller|AppInstaller|ActivityTaskManager: (START|Displayed)/).slice(-80).map((l) => l.slice(0, 420)).join('\n'));
 if (faults.length) {

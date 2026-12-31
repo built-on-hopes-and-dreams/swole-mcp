@@ -1,9 +1,8 @@
-import { Pressable, View } from 'react-native';
-import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { View } from 'react-native';
+import { useTheme } from '../../theme/ThemeProvider';
 import { useDialog } from '../../ui/dialog/DialogHost';
-import { FieldFrame, fieldTextStyle } from '../../ui/FieldFrame';
+import { PickField } from '../../ui/PickField';
 import { SheetTitle } from '../../ui/SheetTitle';
-import { Body } from '../../ui/Text';
 import { DayGrid } from './DayGrid';
 import { dayLabel } from '../routines/format';
 
@@ -23,13 +22,6 @@ export function DayField({ label, value, onChange, today, min, error }: { label:
       </View>
     ));
   return (
-    <FieldFrame label={label} error={error}>
-      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${label}: ${shown}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <Body numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[fieldTextStyle(t), { flex: 1, lineHeight: 22 }, !value && { color: t.colors.inkMuted }]}>
-          {shown}
-        </Body>
-        <Glyph name="calendar" size={18} color={t.colors.inkMuted} />
-      </Pressable>
-    </FieldFrame>
+    <PickField label={label} error={error} glyph="calendar" shown={shown} empty={!value} onOpen={open} />
   );
 }

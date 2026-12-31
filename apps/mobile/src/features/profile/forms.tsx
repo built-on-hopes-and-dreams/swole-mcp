@@ -128,7 +128,7 @@ export function BasicsFields({ form, email, avatar = true }: { form: BasicsForm;
           placeholder="your_handle"
           error={form.errors.username}
           hint={<UsernameHint status={form.status} />}
-          leading={<Body tone="muted" style={{ fontSize: t.type.cardValue }}>@</Body>}
+          leading={<Body tone="muted">@</Body>}
         />
       )}
       {email ? <LockedField label="Email" value={email} why="It comes from the account you sign in with." /> : null}
@@ -239,21 +239,18 @@ export function UnitsFields({ form }: { form: UnitsForm }) {
 
 const SEX_OPTIONS = SEXES.map((s) => ({ value: s, label: SEX_LABELS[s] }));
 
+const birthDateProblem = (iso: string) => firstError(birthDateSchema.safeParse(iso));
+
 export function useAboutYouForm(profile: Profile) {
   const [birthDate, setBirthDate] = useState<string | null>(profile.birthDate);
-  const [birthComplete, setBirthComplete] = useState(profile.birthDate !== null);
   const [sex, setSex] = useState<Sex | null>(profile.sex);
   const [submitted, setSubmitted] = useState(false);
   const errors = {
-    birthDate:
-      birthDate === null
-        ? submitted || birthComplete ? (birthComplete ? 'That date does not exist' : 'Add your date of birth') : null
-        : firstError(birthDateSchema.safeParse(birthDate)),
+    birthDate: birthDate === null ? (submitted ? 'Add your date of birth' : null) : birthDateProblem(birthDate),
     sex: sex === null && submitted ? 'Choose one' : null,
   };
   return {
-    birthDate, sex, setSex, errors,
-    setBirthDate: (iso: string | null, complete: boolean) => { setBirthDate(iso); setBirthComplete(complete); },
+    birthDate, setBirthDate, sex, setSex, errors,
     values: birthDate !== null && sex !== null && !errors.birthDate ? { birthDate, sex } : null,
     dirty: birthDate !== profile.birthDate || sex !== profile.sex,
     submit: () => setSubmitted(true),
@@ -265,7 +262,7 @@ export function AboutYouFields({ form }: { form: AboutYouForm }) {
   const age = form.birthDate && !form.errors.birthDate ? ageOnDay(form.birthDate, deviceDay(new Date())) : null;
   return (
     <FieldStack>
-      <DateField label="Date of birth" value={form.birthDate} onChange={form.setBirthDate} error={form.errors.birthDate} right={age === null ? null : <Label tone="ink">{`${age} years`}</Label>} />
+      <DateField label="Date of birth" value={form.birthDate} onChange={form.setBirthDate} problem={birthDateProblem} error={form.errors.birthDate} aside={age === null ? undefined : `${age} years`} />
       <SelectField label="Sex" about="Used for calorie and strength estimates." value={form.sex} options={SEX_OPTIONS} onChange={form.setSex} error={form.errors.sex} />
     </FieldStack>
   );

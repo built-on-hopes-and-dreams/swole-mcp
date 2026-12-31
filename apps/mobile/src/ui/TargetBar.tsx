@@ -16,7 +16,7 @@ export function TargetBar({ label, value, target, most = 0, text, says = text }:
   const reached = full > 0 ? (above ? target : value) / full : 0;
   return (
     <View style={{ gap: t.space.xs }} accessible accessibilityLabel={`${label}, ${says}${above ? ', above target' : ''}`}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: t.space.xs }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: t.space.xs }}>
         <Label numberOfLines={1}>{label}</Label>
         <Label tone={above ? 'accent' : 'muted'} numberOfLines={1}>
           {text}

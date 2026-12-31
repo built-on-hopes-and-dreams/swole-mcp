@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { FieldFrame, fieldBoxStyle, fieldTextStyle } from './FieldFrame';
+import { FieldFrame, fieldBoxStyle } from './FieldFrame';
+import { fieldTextStyle } from './fieldText';
 import { usePlace } from './FormGroup';
 import { Body, Label } from './Text';
 import { useTextSpotlight } from './focus/textSpotlight';

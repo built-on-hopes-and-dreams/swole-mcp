@@ -5,7 +5,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { InfoButton } from '../../ui/InfoButton';
 import { useCardWidth } from '../../ui/page';
-import { StatGrid } from '../../ui/StatGrid';
+import { StatStrip } from '../../ui/StatStrip';
 import { Label } from '../../ui/Text';
 import { WeekBars, type WeekBar } from '../../ui/WeekBars';
 import { weekText } from './range';
@@ -59,7 +59,7 @@ export const WeeksCard = memo(function WeeksCard({ weeks, metrics: all }: { week
   const bars: WeekBar[] = weeks.map((w, i) => ({ key: w.to, from: shortDate(w.from), value: m.weeks[i] ?? null, low: m.bands?.[i]?.low, high: m.bands?.[i]?.high, marks: m.marks?.[i], says: `${name(i)}, ${says(i)}` }));
   return (
     <Card gap="md">
-      <StatGrid stats={metrics.map(({ label: l, value }) => ({ label: l, value }))} {...(metrics.length > 1 ? { picked: m.label, onPick: setLabel } : {})} />
+      <StatStrip columns={2} stats={metrics.map(({ label: l, value }) => ({ label: l, value }))} {...(metrics.length > 1 ? { picked: m.label, onPick: setLabel } : {})} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: t.space.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Label>{at < 0 ? weekText({ from: weeks[0]!.from, to: weeks[last]!.to }) : name(at)}</Label>

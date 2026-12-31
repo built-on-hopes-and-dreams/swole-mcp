@@ -3,6 +3,12 @@ import { USERNAME_PATTERN, appReleaseSchema, inviteLink } from '@swole/shared';
 import { pageHeaders } from '../web/page.js';
 import { GET_APP_PATH, brokenInviteHtml, inviteHtml, noAppHtml } from './page.js';
 
+/** The Android app these links belong to: its name, and the certificate every build is signed with (public, in the file itself). */
+export const ANDROID_APP = {
+  package_name: 'com.swolemcp.app',
+  sha256_cert_fingerprints: ['EA:0B:5F:F3:CD:04:7B:14:68:96:6B:6C:51:27:00:47:F7:00:1A:24:A0:ED:49:51:FA:F8:B5:15:54:86:5A:E3'],
+};
+
 /** How long the newest build's address is kept before GitHub is asked again. */
 const RELEASE_KEPT_MS = 5 * 60_000;
 
@@ -45,6 +51,11 @@ export const inviteRoutes =
         .header('vary', 'user-agent')
         .send(inviteHtml({ username, site, apple: /iPhone|iPad|iPod/.test(req.headers['user-agent'] ?? '') }));
     });
+
+    // Android reads this when it installs the app, and from then on opens invites in it with no page between (ADR 0116).
+    app.get('/.well-known/assetlinks.json', async () => [
+      { relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', ...ANDROID_APP } },
+    ]);
 
     app.get(GET_APP_PATH, async (req, reply) => {
       try {

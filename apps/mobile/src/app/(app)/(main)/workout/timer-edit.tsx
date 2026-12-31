@@ -81,9 +81,9 @@ export default function TimerEdit() {
             <DurationField label="Goal" value={f.durationSec} onChange={(durationSec) => set({ durationSec })} start={60} maxSec={TIMER_MAX_SEC} none={down ? undefined : 'None'} error={tried ? checked.get('durationSec') : null} />
           </FormGroup>
           <FormGroup>
-            <DurationField trailing label="Lead-in time" value={f.leadSec || null} onChange={(sec) => set({ leadSec: sec ?? 0 })} start={5} maxSec={TIMER_LEAD_MAX_SEC} none="None" />
-            <DurationField trailing label="Announcement interval" value={f.everySec} onChange={(everySec) => set({ everySec })} start={10} maxSec={TIMER_EVERY_SEC.max} step={(f.everySec ?? 0) % 5 ? 1 : 5} none="Never" error={checked.get('everySec')} />
-            {f.durationSec !== null ? <DurationField trailing label="Final countdown" value={f.countdownSec || null} onChange={(sec) => set({ countdownSec: sec ?? 0 })} start={5} maxSec={TIMER_COUNT_MAX_SEC} none="None" /> : null}
+            <DurationField label="Lead-in time" value={f.leadSec || null} onChange={(sec) => set({ leadSec: sec ?? 0 })} start={5} maxSec={TIMER_LEAD_MAX_SEC} none="None" />
+            <DurationField label="Announcement interval" value={f.everySec} onChange={(everySec) => set({ everySec })} start={10} maxSec={TIMER_EVERY_SEC.max} step={(f.everySec ?? 0) % 5 ? 1 : 5} none="Never" error={checked.get('everySec')} />
+            {f.durationSec !== null ? <DurationField label="Final countdown" value={f.countdownSec || null} onChange={(sec) => set({ countdownSec: sec ?? 0 })} start={5} maxSec={TIMER_COUNT_MAX_SEC} none="None" /> : null}
           </FormGroup>
           <Section title="Checkpoints">
             {f.checkpoints.map((c, i) => {

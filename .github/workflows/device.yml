@@ -110,6 +110,38 @@ jobs:
             app.apk
             app-2.apk
           key: ${{ steps.built.outputs.cache-primary-key }}
+      # What people have on their phones now: the install round puts the new app over it (ADR 0116).
+      - name: The app people have now
+        if: matrix.round == 'install'
+        run: |
+          git fetch -q --depth 1 origin main
+          git worktree add -q "$RUNNER_TEMP/live" FETCH_HEAD
+          echo "LIVE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+      - name: That app, if it was built before
+        if: matrix.round == 'install'
+        id: live
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: live.apk
+          key: device-live-${{ env.LIVE }}
+      - name: Build that app
+        if: matrix.round == 'install' && steps.live.outputs.cache-hit != 'true'
+        run: |
+          cd "$RUNNER_TEMP/live"
+          npm ci
+          cd apps/mobile
+          sed -i -E 's#https://u\.expo\.dev/[0-9a-f-]+#http://127.0.0.1:4000/manifest#' app.json
+          npx expo prebuild --platform android --no-install
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/live.apk"
+          cd "$GITHUB_WORKSPACE" && rm -rf "$RUNNER_TEMP/live"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.round == 'install' && steps.live.outputs.cache-hit != 'true'
+        with:
+          path: live.apk
+          key: ${{ steps.live.outputs.cache-primary-key }}
       - name: Size of the app and its largest parts
         run: |
           ls -l app.apk
@@ -173,7 +205,7 @@ jobs:
           # With swiftshader_indirect the emulator itself (not the app) ended each time the 3D body closed; swangle draws the same and stays up.
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back ${{ (startsWith(matrix.round, 'everyday') || matrix.round == 'media') && 'emulated' || 'none' }}
           script: |
-            adb install app.apk
+            adb install ${{ matrix.round == 'install' && 'live.apk' || 'app.apk' }}
             adb reverse tcp:3000 tcp:3000
             adb reverse tcp:54321 tcp:54321
             adb reverse tcp:4000 tcp:4000

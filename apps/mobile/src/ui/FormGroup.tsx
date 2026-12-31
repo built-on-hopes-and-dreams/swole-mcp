@@ -1,5 +1,5 @@
 import { createContext, use, type PropsWithChildren } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import { cardLook, sliceLook } from './energy';
 import { rowHeight, textPad } from './nest';
 import { useTheme } from '../theme/ThemeProvider';
@@ -70,10 +70,4 @@ export function GroupRow({ control, children }: PropsWithChildren<{ control?: bo
       </View>
     </PlaceContext>
   );
-}
-
-/** Width of the names' column in a group, or null where a name goes above its value: a narrow phone, or large text. */
-export function useNameColumn() {
-  const { width, fontScale } = useWindowDimensions();
-  return width / fontScale >= 340 ? Math.round(104 * fontScale) : null;
 }

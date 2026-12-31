@@ -7,6 +7,7 @@ import { Chip } from '../../ui/Chip';
 import { ChipGrid } from '../../ui/ChipGrid';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { SheetTitle } from '../../ui/SheetTitle';
+import { IconButton } from '../../ui/IconButton';
 import { TargetBar } from '../../ui/TargetBar';
 import { Label } from '../../ui/Text';
 import { cupText, waterText, type DietUnits } from './format';
@@ -70,11 +71,14 @@ function Water({ day, units, glassM3, bottleM3, onWater, onGlass, onSizes }: { d
   return (
     <View style={{ gap: t.space.sm }}>
       <TargetBar label="Water" value={day.waterM3} target={goal} text={`${waterText(day.waterM3, units)}${goal ? ` / ${waterText(goal, units)}` : ''}`} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space.sm }}>
         {cups.map(({ what, m3 }) => (m3 ? <Chip key={what} active glyph={what} label={cupText(m3, units)} accessibilityLabel={`Log a ${what} of water, ${cupText(m3, units)}`} onPress={() => onWater(what)} /> : null))}
         {glassM3 || bottleM3 ? null : <Chip active glyph="plus" label="Water" onPress={() => dialog.sheet((close) => <GlassSheet units={units} onPick={(m3) => close(() => onGlass(m3))} />)} />}
         {day.water.length ? <Chip glyph="undo" label="Undo" accessibilityLabel="Take back the last water" onPress={() => onWater('back')} /> : null}
-        <Chip glyph="edit" label="Sizes" accessibilityLabel="Glass and bottle sizes" onPress={onSizes} />
+        {/* A mark alone, at the row's end: the three cups fill the row. */}
+        <View style={{ marginLeft: 'auto' }}>
+          <IconButton glyph="edit" size={18} accessibilityLabel="Glass and bottle sizes" onPress={onSizes} />
+        </View>
       </View>
     </View>
   );

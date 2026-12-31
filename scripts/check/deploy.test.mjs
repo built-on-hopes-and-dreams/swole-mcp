@@ -202,12 +202,14 @@ test('a deploy looks at an invite as a friend gets it: the page, its picture for
     if (over[pathname]) return over[pathname]();
     if (pathname === '/u/a_friend') return new Response('<meta property="og:title" content="@a_friend invited you to Swole"><meta property="og:image" content="https://x/web/logo.jpg">');
     if (pathname === '/get') return new Response(null, { headers: { 'content-length': init.method === 'HEAD' ? '156000000' : '0' } });
+    if (pathname === '/.well-known/assetlinks.json') return Response.json([{ target: { package_name: 'com.swolemcp.app' } }]);
     return new Response('jpg', { headers: { 'content-type': 'image/jpeg' } });
   };
   assert.match(await checkInvites('https://x', { fetchFn: site() }), /image\/jpeg.*156 MB/);
   await assert.rejects(checkInvites('https://x', { fetchFn: site({ '/web/logo.jpg': () => new Response('', { status: 404 }) }) }), /logo\.jpg answers HTTP 404/);
   await assert.rejects(checkInvites('https://x', { fetchFn: site({ '/get': () => new Response(null, { headers: { 'content-length': '120' } }) }) }), /120 bytes/);
   await assert.rejects(checkInvites('https://x', { fetchFn: site({ '/u/a_friend': () => new Response('<h1>hi</h1>') }) }), /no title/);
+  await assert.rejects(checkInvites('https://x', { fetchFn: site({ '/.well-known/assetlinks.json': () => Response.json([]) }) }), /which app opens them/);
 });
 
 test('the recent-saves check runs by hand on main alone, with the database keys only, and prints names, never a value', () => {

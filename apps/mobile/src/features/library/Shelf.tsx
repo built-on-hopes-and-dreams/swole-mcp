@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { AnimatedPressable, usePressed, cardLook } from '../../ui/energy';
 import { pageEdge, usePageWidth } from '../../ui/page';
@@ -54,7 +54,9 @@ function ShelfRow({ children }: PropsWithChildren) {
 export function useShelfWidths() {
   const t = useTheme();
   const inner = usePageWidth();
-  return { small: Math.round((inner - t.space.md) / 1.9), wide: Math.round((inner - t.space.md) / 1.25) };
+  const { fontScale } = useWindowDimensions();
+  // Wider with large text, so a name keeps its words.
+  return { small: Math.round((inner - t.space.md) / Math.max(1.25, 1.9 / Math.max(1, fontScale))), wide: Math.round((inner - t.space.md) / 1.25) };
 }
 
 /**

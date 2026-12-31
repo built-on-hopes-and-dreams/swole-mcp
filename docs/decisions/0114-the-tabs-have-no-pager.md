@@ -19,4 +19,4 @@ The names were set at 12 in bold, so "Dashboard" filled 57 of its button's 65 dp
 - **A button in an input stands in the middle of the box's end** whatever its size (`boxButtonPlace`).
 
 ## Consequences
-- `react-native-pager-view` and `react-native-tab-view` have no user left. They stay in `package.json` until the next app build, since taking native code out changes what an update can be sent to.
+- `react-native-pager-view` and `react-native-tab-view` have no user left. They leave with build 14 (ADR 0116).

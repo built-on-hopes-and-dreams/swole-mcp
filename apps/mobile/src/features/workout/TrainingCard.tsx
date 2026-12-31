@@ -73,13 +73,13 @@ function Side({ cell: c, toLeft, value, by, days, size, onLayout }: { cell: Cell
     >
       <View style={{ flexDirection: toLeft ? 'row-reverse' : 'row', alignItems: 'center', gap: t.space.xs }}>
         <Glyph name={c.icon} size={t.type.kickerGlyph} color={t.colors.inkMuted} />
-        <Label numberOfLines={1} style={{ flexShrink: 1 }}>
+        <Label numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ flexShrink: 1 }}>
           {c.label}
         </Label>
       </View>
       <RollingFigure text={value} size={size} />
       {by !== undefined ? (
-        <Label numberOfLines={1} style={{ fontWeight: '700', color: by ? (by.up ? t.colors.done : t.colors.danger) : t.colors.inkMuted }}>
+        <Label numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontWeight: '700', color: by ? (by.up ? t.colors.done : t.colors.danger) : t.colors.inkMuted }}>
           {by ? by.text : 'No change'}
         </Label>
       ) : null}

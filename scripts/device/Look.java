@@ -65,6 +65,7 @@ public final class Look {
         .append("\" class=\"").append(safe(n.getClassName()))
         .append("\" content-desc=\"").append(safe(n.getContentDescription()))
         .append("\" selected=\"").append(n.isSelected())
+        .append("\" checked=\"").append(n.isChecked())
         .append("\" focused=\"").append(n.isFocused())
         .append("\" press=\"").append(n.isClickable())
         .append("\" in=\"").append(holder)

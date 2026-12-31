@@ -28,7 +28,7 @@ Private or public accounts, mutual friends by request, per-kind privacy audience
 - The heart and the Network tab show one count (`waitingCount`): requests until answered, the rest until read; long-press a finished set to share it; who sees a workout is chosen in the end-workout sheet (radio rows, ADR 0039, 0045) and on the recap.
 
 - Requests, friendships and what friends did reach an open app by the live `social` event, sent by database triggers (ADR 0105).
-- An invite is a page on our address, `/u/<username>` (`apps/api/src/invite/*`, ADR 0111): it opens the profile in Swole or gets the app, and says nothing about the account. The QR code still holds `swole://u/<username>`.
+- An invite is a page on our address, `/u/<username>` (`apps/api/src/invite/*`, ADR 0111): it opens the profile in Swole or gets the app, and says nothing about the account. Where Swole is installed Android opens the link in it with no page between (ADR 0116). The QR code still holds `swole://u/<username>`.
 
 ## Gotchas
 - Links' address is `INVITE_SITE` (shared `social.ts`); null is the API's own. Moving to a domain is that one line, with the domain pointed at the API: links shared before are sent on, so the API's address has to stay up.

@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { G, Line, Path, Rect } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
+import { FIXED_TEXT_MAX } from './cellSize';
 import { Label } from './Text';
 
 /** One column, a week or a night: its bar, an optional range behind it and up to two marks across it. */
@@ -74,7 +75,7 @@ export const WeekBars = memo(function WeekBars({ width, bars, label, selected, o
       <View style={{ flexDirection: 'row' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {bars.map((b, i) =>
           bars.length <= ALL_DAYS || i % 3 === 0 ? (
-            <Label key={b.key} numberOfLines={1} style={{ flex: 1, textAlign: bars.length <= ALL_DAYS ? 'center' : 'left', fontSize: t.type.tiny }}>
+            <Label key={b.key} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flex: 1, textAlign: bars.length <= ALL_DAYS ? 'center' : 'left', fontSize: t.type.tiny }}>
               {b.from}
             </Label>
           ) : null,

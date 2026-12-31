@@ -12,6 +12,9 @@ import expo.modules.kotlin.modules.ModuleDefinition
  * the Activity is made, and on Android 11 and later its status bar style reached the window only as the old
  * system-UI flag, which Android ignores once anything has used the new controller. This sets both bars through the
  * controller, and again for a new Activity.
+ *
+ * Behind its three buttons Android draws a near-white or near-black strip of its own unless it is told not to (API 29 and
+ * later), which cut every page off above them. Pages run to the screen's edge, so what stands there is theirs.
  */
 class SystemBarsModule : Module() {
   private var darkIcons: Boolean? = null
@@ -33,6 +36,7 @@ class SystemBarsModule : Module() {
     val dark = darkIcons ?: return
     activity.runOnUiThread {
       val window = activity.window
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         val both = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window.insetsController?.setSystemBarsAppearance(if (dark) both else 0, both)

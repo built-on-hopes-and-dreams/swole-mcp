@@ -20,6 +20,14 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.swolemcp.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "swole-mcp.onrender.com", "pathPrefix": "/u/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "permissions": [
         "android.permission.VIBRATE",
@@ -79,6 +87,8 @@
         {
           "android": {
             "minSdkVersion": 26,
+            "buildArchs": ["arm64-v8a"],
+            "useLegacyPackaging": true,
             "extraProguardRules": "# Expo's module core keeps the constructors it calls only for views built on ExpoView; GLView is a TextureView.\n-keepclassmembers class * extends android.view.View { public <init>(android.content.Context, expo.modules.kotlin.AppContext); }\n# expo-gl's C++ looks this method up by its name.\n-keepclassmembers class expo.modules.gl.GLContext { void flush(); }"
           }
         }
@@ -113,15 +123,6 @@
           "android": {
             "fonts": [
               {
-                "fontFamily": "Display",
-                "fontDefinitions": [
-                  {
-                    "path": "../../node_modules/@expo-google-fonts/big-shoulders/900Black/BigShoulders_900Black.ttf",
-                    "weight": 900
-                  }
-                ]
-              },
-              {
                 "fontFamily": "Body",
                 "fontDefinitions": [
                   {
@@ -151,7 +152,6 @@
           },
           "ios": {
             "fonts": [
-              "../../node_modules/@expo-google-fonts/big-shoulders/900Black/BigShoulders_900Black.ttf",
               "../../node_modules/@expo-google-fonts/barlow/400Regular/Barlow_400Regular.ttf",
               "../../node_modules/@expo-google-fonts/barlow/500Medium/Barlow_500Medium.ttf",
               "../../node_modules/@expo-google-fonts/barlow/700Bold/Barlow_700Bold.ttf",

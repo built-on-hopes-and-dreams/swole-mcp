@@ -1,12 +1,13 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
-import { FieldFrame, fieldTextStyle, type About } from './FieldFrame';
-import { useNameColumn, usePlace } from './FormGroup';
+import { FieldFrame, type About } from './FieldFrame';
+import { FieldText, VALUE_FILLS } from './FieldLine';
+import { usePlace } from './FormGroup';
 import { useKeyboardsGone } from './keyboard/useKeyboardsGone';
 import { useOpenPicker, type PickerOption } from './picker/PickerHost';
 import { SetMark } from './SetMark';
-import { Body, Label } from './Text';
+import { Label } from './Text';
 
 /**
  * Choose one of a few options. Tapping opens the shared picker layer exactly over this field:
@@ -32,9 +33,7 @@ export function SelectField<V extends string>({
   hint?: string;
 }) {
   const t = useTheme();
-  const place = usePlace();
-  const grouped = place !== 'none';
-  const beside = useNameColumn() !== null && place === 'group';
+  const grouped = usePlace() === 'group';
   const open = useOpenPicker();
   const keyboardsGone = useKeyboardsGone();
   const labelRef = useRef<ComponentRef<typeof View>>(null);
@@ -49,7 +48,7 @@ export function SelectField<V extends string>({
         setOpen(true);
         open<V>({
           label,
-          beside,
+          bodyName: grouped,
           labelRect: { x: lx, y: ly, width: lw, height: lh },
           anchor: { x, y, width, height },
           options,
@@ -68,12 +67,10 @@ export function SelectField<V extends string>({
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label ?? placeholder}`}
         accessibilityState={{ expanded: isOpen }}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
+        style={{ ...VALUE_FILLS, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
         {current?.mark ? <SetMark mark={current.mark.text} color={current.mark.color} size={24} /> : null}
-        <Body style={[fieldTextStyle(t, grouped), { flex: 1 }, !current && { color: t.colors.inkMuted }]} numberOfLines={2}>
-          {current?.label ?? placeholder}
-        </Body>
+        <FieldText quiet={!current}>{current?.label ?? placeholder}</FieldText>
         {current?.detail ? <Label tone="ink">{current.detail}</Label> : null}
         <Glyph name="chevron.down" size={18} color={isOpen ? t.colors.accent : t.colors.inkMuted} />
       </Pressable>

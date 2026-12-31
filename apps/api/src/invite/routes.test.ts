@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildApp } from '../app.js';
 import { newestApp } from './routes.js';
 
@@ -51,6 +52,19 @@ test("once links live on Swole's own site, an old one goes on to it for good, an
   const here = await a.inject({ url: '/u/sam', headers: { host: 'swole.example' } });
   assert.equal(here.statusCode, 200);
   assert.match(here.body, /content="https:\/\/swole\.example\/web\/logo\.jpg"/);
+});
+
+test('Android is told which app these links belong to, and that app claims them', async (t) => {
+  const a = app();
+  t.after(() => a.close());
+  const res = await a.inject('/.well-known/assetlinks.json');
+  assert.match(String(res.headers['content-type']), /^application\/json/);
+  const [{ relation, target }] = res.json();
+  assert.deepEqual(relation, ['delegate_permission/common.handle_all_urls']);
+  assert.match(target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  const { android } = JSON.parse(readFileSync(new URL('../../../mobile/app.json', import.meta.url), 'utf8')).expo;
+  assert.equal(target.package_name, android.package);
+  assert.deepEqual(android.intentFilters.map((f: { autoVerify: boolean; data: { scheme: string; pathPrefix: string }[] }) => [f.autoVerify, f.data[0]!.scheme, f.data[0]!.pathPrefix]), [[true, 'https', '/u/']]);
 });
 
 test('Get the app goes to the newest file; when that is unknown the page says so and offers it again', async (t) => {

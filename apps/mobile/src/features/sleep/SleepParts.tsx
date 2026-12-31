@@ -13,8 +13,7 @@ import { SLEEP, SLEEP_TAGS, type Baseline, type NightMetrics, type TagComparison
 import { useClock } from '../../lib/clock';
 import { dayDate } from '../../lib/dates';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Columns } from '../../ui/Columns';
-import { StatCell } from '../../ui/StatStrip';
+import { StatStrip } from '../../ui/StatStrip';
 import { Card } from '../../ui/Card';
 import { GroupRow } from '../../ui/FormGroup';
 import { NavRow } from '../../ui/NavRow';
@@ -24,7 +23,6 @@ import { TextButton } from '../../ui/TextButton';
 import { PickedChips } from '../../ui/PickedChips';
 import { useCardWidth } from '../../ui/page';
 import { Body, Figure, Label } from '../../ui/Text';
-import { useOneSize } from '../../ui/useOneSize';
 import { WeekBars } from '../../ui/WeekBars';
 import { clockText, comparisonText, durationText, recoveryText, shiftText, SIGNAL_LABEL, TAG_LABEL, verdictText, vitalText } from './format';
 import { jetLagOf, regularityOf, type SleepList, type SleepNight } from './types';
@@ -131,27 +129,28 @@ export function metricValues(m: NightMetrics, clock: (hhmm: string) => string): 
   return v;
 }
 
+const HINT = 'Shows what it means and where it came from';
+
 /** The figures every night has, side by side under its total. */
 const TIMES: readonly MetricId[] = ['start', 'end', 'midpoint'];
 
 /**
  * The night in figures; a tap opens a figure's definition and source (S-2). How long you slept that day leads, said once, against the target;
- * the clock times stand under it in three equal columns, and what only a watch or a filled-in night knows in two, all at one size.
+ * the clock times stand under it in three equal columns, and what only a watch or a filled-in night knows a line each under them.
  */
 export const NightFigures = memo(function NightFigures({ metrics, day, needS, onPick }: { metrics: NightMetrics; /** The day's sleep, naps included. */ day: { totalSleepS: number; upTo: boolean; naps: number } | null; needS: number | null; onPick: (id: MetricId) => void }) {
   const clock = useClock();
   const t = useTheme();
   const values = metricValues(metrics, clock);
   const cells = METRICS.filter((m) => m.id !== 'totalSleep' && values[m.id] != null);
-  const rows = [cells.filter((m) => TIMES.includes(m.id)), cells.filter((m) => !TIMES.includes(m.id))];
-  const { size, onCell, measured } = useOneSize(rows[0]!.map((m) => values[m.id]!), t.type.cardValue, true);
+  const times = cells.filter((m) => TIMES.includes(m.id));
+  const rest = cells.filter((m) => !TIMES.includes(m.id));
   const total = day?.totalSleepS ?? metrics.totalSleepS;
   const naps = day?.naps ? `with ${day.naps} ${day.naps === 1 ? 'nap' : 'naps'}` : null;
   const upTo = day?.upTo ?? metrics.totalSleepUpTo;
-  const press = (id: MetricId) => ({ accessibilityRole: 'button', accessibilityHint: 'Shows what it means and where it came from', onPress: () => onPick(id) }) as const;
+  const press = (id: MetricId) => ({ accessibilityRole: 'button', accessibilityHint: HINT, onPress: () => onPick(id) }) as const;
   return (
     <View style={{ gap: t.space.md }}>
-      {measured}
       {total != null ? (
         <Pressable {...press('totalSleep')} style={{ gap: t.space.xs }}>
           <Label>{upTo ? 'Total sleep, up to' : 'Total sleep'}</Label>
@@ -161,17 +160,13 @@ export const NightFigures = memo(function NightFigures({ metrics, day, needS, on
           </View>
         </Pressable>
       ) : null}
-      {rows.map((row, r) =>
-        row.length ? (
-          <Columns key={r} of={r ? 2 : 3} gap={t.space.md} rowGap={t.space.md}>
-            {row.map((m, i) => (
-              <Pressable key={m.id} {...press(m.id)} onLayout={r || i ? undefined : onCell}>
-                <StatCell stat={{ label: m.label, value: values[m.id]! }} size={size} />
-              </Pressable>
-            ))}
-          </Columns>
-        ) : null,
-      )}
+      <StatStrip columns={3} size={t.type.cardValue} stats={times.map((m) => ({ label: m.label, value: values[m.id]! }))} onOpen={{ hint: HINT, press: (label) => onPick(times.find((m) => m.label === label)!.id) }} />
+      {rest.map((m) => (
+        <Pressable key={m.id} {...press(m.id)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: t.space.md }}>
+          <Label>{m.label}</Label>
+          <Body weight="700">{values[m.id]}</Body>
+        </Pressable>
+      ))}
     </View>
   );
 });
@@ -199,7 +194,12 @@ export const Nights = memo(function Nights({ nights, needS, onTrends }: { nights
           selected={at?.day ?? null}
           onSelect={(d) => setDay(d === day ? null : d)}
         />
-        {needS ? <Label>Line: your target</Label> : null}
+        {needS ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+            <View style={{ width: t.space.md, height: t.size.line / 2, backgroundColor: t.colors.ink }} />
+            <Label>{`Target ${durationText(needS)}`}</Label>
+          </View>
+        ) : null}
       </Card>
     </View>
   );
@@ -240,22 +240,15 @@ export const OverTime = memo(function OverTime({ sleep }: { sleep: SleepList }) 
     <View style={{ gap: t.space.md }}>
       <SectionTitle title="Over time" />
       <Card gap="md">
-        <Columns of={2} gap={t.space.md}>
-          <StatCell stat={{ label: `${SLEEP.averageWindows[0]}-day average`, value: week ? durationText(week.meanS) : '—' }} />
-          <StatCell stat={{ label: `${SLEEP.averageWindows[1]}-day average`, value: month ? durationText(month.meanS) : '—' }} />
-        </Columns>
-        {sleep.needS != null ? (
-          <Columns of={2} gap={t.space.md}>
-            <StatCell stat={{ label: 'Need', value: durationText(sleep.needS) }} />
-            <StatCell stat={{ label: sleep.debt && sleep.debt.debtS < 0 ? 'Over' : 'Debt', value: sleep.debt ? durationText(Math.abs(sleep.debt.debtS)) : '—' }} />
-          </Columns>
-        ) : null}
-        {sleep.sleepRegularityIndex != null || jet ? (
-          <Columns of={2} gap={t.space.md}>
-            <StatCell stat={{ label: 'Regularity index', value: sleep.sleepRegularityIndex != null ? String(Math.round(sleep.sleepRegularityIndex)) : '—' }} />
-            <StatCell stat={{ label: 'Social jet lag', value: jet ? shiftText(jet.minutes) : '—' }} />
-          </Columns>
-        ) : null}
+        <StatStrip
+          columns={2}
+          stats={[
+            { label: `${SLEEP.averageWindows[0]}-day average`, value: week ? durationText(week.meanS) : '—' },
+            { label: `${SLEEP.averageWindows[1]}-day average`, value: month ? durationText(month.meanS) : '—' },
+            ...(sleep.needS != null ? [{ label: 'Need', value: durationText(sleep.needS) }, { label: sleep.debt && sleep.debt.debtS < 0 ? 'Over' : 'Debt', value: sleep.debt ? durationText(Math.abs(sleep.debt.debtS)) : '—' }] : []),
+            ...(sleep.sleepRegularityIndex != null || jet ? [{ label: 'Regularity index', value: sleep.sleepRegularityIndex != null ? String(Math.round(sleep.sleepRegularityIndex)) : '—' }, { label: 'Social jet lag', value: jet ? shiftText(jet.minutes) : '—' }] : []),
+          ]}
+        />
         {reg ? <Label>{`Night to night: asleep ±${Math.round(reg.startSdMin)} min, awake ±${Math.round(reg.endSdMin)} min, midpoint ±${Math.round(reg.midpointSdMin)} min`}</Label> : null}
       </Card>
       {signals.length ? (

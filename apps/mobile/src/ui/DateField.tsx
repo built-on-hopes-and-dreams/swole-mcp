@@ -1,18 +1,24 @@
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { TextInput, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { View, type TextInput } from 'react-native';
+import { yearDate } from '../lib/dates';
 import { useTheme } from '../theme/ThemeProvider';
-import { FieldFrame, fieldTextStyle } from './FieldFrame';
-import { usePlace } from './FormGroup';
-import { Label } from './Text';
+import { PrimaryButton } from './Button';
+import { useDialog } from './dialog/DialogHost';
+import { Field } from './Field';
+import { useKeyboardsGone } from './keyboard/useKeyboardsGone';
+import { PickField } from './PickField';
+import { ProblemText } from './ProblemText';
+import { SheetTitle } from './SheetTitle';
 
 const SEGMENTS = [
   { key: 'd', label: 'Day', length: 2, placeholder: 'DD' },
   { key: 'm', label: 'Month', length: 2, placeholder: 'MM' },
   { key: 'y', label: 'Year', length: 4, placeholder: 'YYYY' },
 ] as const;
+type Parts = Record<(typeof SEGMENTS)[number]['key'], string>;
 
 /** Real calendar date check (rejects 31 Feb) → ISO YYYY-MM-DD, else null. */
-function toIso(d: string, m: string, y: string): string | null {
+function toIso({ d, m, y }: Parts): string | null {
   if (y.length !== 4 || !d || !m) return null;
   const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
   if (date.getUTCFullYear() !== Number(y) || date.getUTCMonth() !== Number(m) - 1 || date.getUTCDate() !== Number(d)) return null;
@@ -20,71 +26,72 @@ function toIso(d: string, m: string, y: string): string | null {
 }
 
 /**
- * Day / month / year boxes with labels (unambiguous across locales), auto-advancing as each fills.
- * Reports ISO dates; `null` while incomplete or impossible. For dates decades back (a date of birth);
- * a day near today is picked from a month (`features/calendar/DayField`).
+ * A date decades back (a date of birth): it reads as one date, and a tap opens a day, a month and a year to type, which is
+ * quicker than turning to it. A day near today is picked from a month (`features/calendar/DayField`).
  */
-export function DateField({
-  label,
-  value,
-  onChange,
-  error,
-  hint,
-  about,
-  right,
-}: {
+export function DateField({ label, value, onChange, problem, error, aside }: {
   label: string;
   value: string | null;
-  onChange: (iso: string | null, complete: boolean) => void;
+  onChange: (iso: string) => void;
+  /** What is wrong with a real date (too young), said before it is taken. */
+  problem: (iso: string) => string | null;
   error?: string | null;
-  hint?: string;
-  about?: string;
-  right?: ReactNode;
+  /** Said quietly before the date (the age it makes). */
+  aside?: string;
 }) {
+  const dialog = useDialog();
+  const keyboardsGone = useKeyboardsGone();
+  const open = async () => {
+    await keyboardsGone();
+    dialog.sheet((close) => <DateSheet title={label} value={value} problem={problem} onDone={(iso) => close(() => onChange(iso))} />);
+  };
+  return <PickField label={label} error={error} glyph="calendar" shown={value ? yearDate(value) : 'Choose'} empty={!value} aside={aside} onOpen={() => void open()} />;
+}
+
+function DateSheet({ title, value, problem, onDone }: { title: string; value: string | null; problem: (iso: string) => string | null; onDone: (iso: string) => void }) {
   const t = useTheme();
-  const grouped = usePlace() !== 'none';
-  const [y0, m0, d0] = value ? value.split('-') : ['', '', ''];
-  const [parts, setParts] = useState<Record<'d' | 'm' | 'y', string>>({ d: d0 ?? '', m: m0 ?? '', y: y0 ?? '' });
-  const [focused, setFocused] = useState(-1);
+  const [y = '', m = '', d = ''] = value?.split('-') ?? [];
+  const [parts, setParts] = useState<Parts>({ d, m, y });
   const refs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
+  const iso = toIso(parts);
+  const wrong = iso ? problem(iso) : parts.d && parts.m && parts.y.length === 4 ? 'That date does not exist' : null;
 
   const update = (i: number, raw: string) => {
     const seg = SEGMENTS[i]!;
     const digits = raw.replace(/\D/g, '').slice(0, seg.length);
-    const next = { ...parts, [seg.key]: digits };
-    setParts(next);
+    setParts({ ...parts, [seg.key]: digits });
     if (digits.length === seg.length) refs.current[i + 1]?.focus();
-    const complete = next.d !== '' && next.m !== '' && next.y.length === 4;
-    onChange(toIso(next.d, next.m, next.y), complete);
   };
 
   return (
-    <FieldFrame label={label} about={about} right={right} active={focused >= 0} error={error} hint={hint}>
-      {SEGMENTS.map((s, i) => (
-        <View key={s.key} style={{ flex: s.length === 4 ? 1.6 : 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-          <TextInput
-            ref={(r) => {
-              refs.current[i] = r;
-            }}
-            value={parts[s.key]}
-            onChangeText={(x) => update(i, x)}
-            onFocus={() => setFocused(i)}
-            onBlur={() => setFocused(-1)}
-            onKeyPress={(e) => {
-              if (e.nativeEvent.key === 'Backspace' && parts[s.key] === '' && i > 0) refs.current[i - 1]?.focus();
-            }}
-            keyboardType="number-pad"
-            maxLength={s.length}
-            placeholder={s.placeholder}
-            placeholderTextColor={t.colors.inkMuted}
-            selectionColor={t.colors.accent}
-            cursorColor={t.colors.accent}
-            accessibilityLabel={`${label} ${s.label}`}
-            style={[fieldTextStyle(t, grouped), { flex: 1, fontVariant: ['tabular-nums'] }]}
-          />
-          {i < SEGMENTS.length - 1 ? <Label>/</Label> : null}
-        </View>
-      ))}
-    </FieldFrame>
+    <View style={{ gap: t.space.md }}>
+      <SheetTitle glyph="calendar" kicker="Date" title={title} />
+      <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+        {SEGMENTS.map((s, i) => (
+          <View key={s.key} style={{ flex: s.length === 4 ? 1.5 : 1 }}>
+            <Field
+              ref={(r) => {
+                refs.current[i] = r;
+              }}
+              label={s.label}
+              accessibilityLabel={`${title} ${s.label}`}
+              value={parts[s.key]}
+              onChangeText={(x) => update(i, x)}
+              onKeyPress={(e) => {
+                if (e.nativeEvent.key === 'Backspace' && parts[s.key] === '' && i > 0) refs.current[i - 1]?.focus();
+              }}
+              autoFocus={i === 0}
+              selectTextOnFocus
+              keyboardType="number-pad"
+              maxLength={s.length}
+              placeholder={s.placeholder}
+              style={{ fontVariant: ['tabular-nums'] }}
+            />
+          </View>
+        ))}
+      </View>
+      <ProblemText text={wrong} />
+      <PrimaryButton label="Done" disabled={!iso || !!wrong} onPress={() => iso && onDone(iso)} />
+    </View>
   );
 }

@@ -80,6 +80,8 @@ export async function checkInvites(url, { fetchFn = fetch } = {}) {
   if (card.title !== '@a_friend invited you to Swole') throw new Error('Invites: the page has no title for a chat to show.');
   if (new URL(card.image).origin !== new URL(url).origin) throw new Error("Invites: the chat's picture is on another address.");
   const picture = await get(card.image);
+  const [claim] = await (await get('/.well-known/assetlinks.json')).json();
+  if (claim?.target?.package_name !== 'com.swolemcp.app') throw new Error('Invites: Android is not told which app opens them.');
   const app = await get('/get', { method: 'HEAD' });
   const size = Number(app.headers.get('content-length'));
   if (!(size > 1e7)) throw new Error(`Invites: Get the app leads to a file of ${size} bytes.`);

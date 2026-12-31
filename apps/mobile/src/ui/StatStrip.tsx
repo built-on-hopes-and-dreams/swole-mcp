@@ -3,7 +3,7 @@ import { Pressable, View, type ViewStyle } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { fitRow } from './fitRow';
-import { Figure, Label, figureLineHeight, type Tone } from './Text';
+import { Figure, Label, type Tone } from './Text';
 
 export interface Stat {
   label: string;
@@ -17,8 +17,7 @@ export interface Stat {
 
 /**
  * One stat: its label small and quiet, its value in the display face at `type.stat` (ADR 0032,
- * 0033). The value's line has a fixed height and the value sits at its foot, so values in a row
- * share one bottom line. A screen reader hears the cell as one item:
+ * 0033). A screen reader hears the cell as one item:
  * label, value, then the lead mark ("PRs, 3, best gold medal").
  */
 export function StatCell({ stat: s, size, style, heard = true }: { stat: Stat; /** False inside something that already says it. */ heard?: boolean; /** The value's size, already fitted to the row it stands in (StatStrip); else the value fits itself to its own cell. */ size?: number; style?: ViewStyle }) {
@@ -26,7 +25,7 @@ export function StatCell({ stat: s, size, style, heard = true }: { stat: Stat; /
   return (
     <View accessible={heard} accessibilityLabel={heard ? [s.label, s.value, s.lead?.label].filter(Boolean).join(', ') : undefined} style={[{ flex: 1, gap: t.space.xs }, style]}>
       <StatLabel stat={s} />
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.xs, height: figureLineHeight(t, size ?? t.type.stat) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.xs }}>
         {s.lead ? (
           // Centred on the value's line; hidden from screen readers, which hear the cell's label.
           <View style={{ alignSelf: 'center' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -42,10 +41,11 @@ export function StatCell({ stat: s, size, style, heard = true }: { stat: Stat; /
 }
 
 /**
- * A row of stats at one size, grouped by space only: dashboard numbers, workout totals. `size`: the values', where something above
- * them is the point. With `onPick` each is a choice, the picked one (`picked`, its label) lit: which of them the chart under the row draws.
+ * Stats at one size, grouped by space only: a row of them, or a grid of `columns` equal ones (a card's figures, two and two). Large text takes
+ * fewer to a row, so a name is never cut. `size`: the values', where something above them is the point. With `onPick` each stands on a line and
+ * is a choice, the picked one's (`picked`, its label) line and value lit: which of them the chart under them draws. With `onOpen` a tap says more about one.
  */
-export function StatStrip({ stats, size, picked, onPick }: { stats: readonly Stat[]; size?: number; picked?: string; onPick?: (label: string) => void }) {
+export function StatStrip({ stats, size, columns: most, picked, onPick, onOpen }: { stats: readonly Stat[]; size?: number; columns?: number; picked?: string; onPick?: (label: string) => void; onOpen?: { press: (label: string) => void; hint: string } }) {
   const t = useTheme();
   const full = size ?? t.type.stat;
   const row = useRef<ComponentRef<typeof View>>(null);
@@ -64,12 +64,12 @@ export function StatStrip({ stats, size, picked, onPick }: { stats: readonly Sta
         return w;
       };
       const cells = labels.current.flatMap((l, i) => (l && values.current[i] ? [{ label: wide(l), value: wide(values.current[i]) }] : []));
-      const next = fitRow(cells, width, gap);
+      const next = fitRow(cells, width, gap, most, !!most);
       setFit((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     });
-  }, [gap]);
+  }, [gap, most]);
   useLayoutEffect(measure, [measure, said, full]);
-  const columns = fit?.columns ?? stats.length;
+  const columns = fit?.columns ?? most ?? stats.length;
   const rows = Array.from({ length: Math.ceil(stats.length / Math.max(1, columns)) }, (_, i) => stats.slice(i * columns, (i + 1) * columns));
   return (
     <View ref={row} onLayout={measure} accessibilityRole={onPick ? 'radiogroup' : undefined}>
@@ -88,19 +88,23 @@ export function StatStrip({ stats, size, picked, onPick }: { stats: readonly Sta
         ))}
       </View>
       {rows.map((cells, r) => (
-        <View key={r} style={{ flexDirection: 'row', gap }}>
+        <View key={r} style={{ flexDirection: 'row', gap, marginTop: r && onPick ? t.space.sm : 0 }}>
           {cells.map((s, i) => {
             const on = s.label === picked;
-            const width = { minWidth: fit?.needs[r * columns + i], paddingVertical: t.space.sm };
-            const cell = <StatCell stat={onPick ? { ...s, tone: on ? 'accent' : 'ink' } : s} size={Math.floor(full * (fit?.scale ?? 1))} style={onPick ? undefined : width} heard={!onPick} />;
+            const place = { minWidth: most ? 0 : fit?.needs[r * columns + i], paddingVertical: t.space.sm };
+            const pressed = onPick || onOpen;
+            const cell = <StatCell stat={on ? { ...s, tone: 'accent' } : s} size={Math.floor(full * (fit?.scale ?? 1))} style={pressed ? undefined : place} heard={!pressed} />;
+            const says = { accessibilityLabel: `${s.label}, ${s.value}`, children: cell };
             return onPick ? (
-              <Pressable key={s.label} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${s.label}, ${s.value}`} onPress={() => onPick(s.label)} style={{ flex: 1, ...width, borderBottomWidth: t.size.line, borderBottomColor: on ? t.colors.accent : 'transparent' }}>
-                {cell}
-              </Pressable>
+              <Pressable key={s.label} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => onPick(s.label)} style={{ flex: 1, ...place, borderBottomWidth: t.effects.stroke, borderBottomColor: on ? t.colors.accent : t.colors.line }} {...says} />
+            ) : onOpen ? (
+              <Pressable key={s.label} accessibilityRole="button" accessibilityHint={onOpen.hint} onPress={() => onOpen.press(s.label)} style={{ flex: 1, ...place }} {...says} />
             ) : (
               <Fragment key={s.label}>{cell}</Fragment>
             );
           })}
+          {/* A last row that isn't full keeps the columns' width. */}
+          {most ? Array.from({ length: columns - cells.length }, (_, i) => <View key={`none ${i}`} style={{ flex: 1 }} />) : null}
         </View>
       ))}
     </View>

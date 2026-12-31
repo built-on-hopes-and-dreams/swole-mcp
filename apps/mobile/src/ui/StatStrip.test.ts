@@ -22,3 +22,10 @@ test('a row too narrow for its values at a readable size goes two to a row', () 
   assert.equal(fitRow(cells([200, 40], [180, 40]), 300, 16).columns, 1, 'two labels too wide to stand side by side');
   assert.deepEqual(fitRow([], 320, 16).needs, []);
 });
+
+test('a grid keeps its columns equal: the widest cell decides for all, and large names take fewer to a row', () => {
+  assert.deepEqual([2, 1], [fitRow(cells([60, 90], [50, 40], [60, 20], [40, 30]), 320, 16, 2, true).columns, fitRow(cells([160, 90], [50, 40]), 320, 16, 2, true).columns]);
+  const three = fitRow(cells([70, 80], [55, 60], [60, 60]), 320, 16, 3, true);
+  assert.deepEqual([three.columns, three.scale], [3, 1]);
+  assert.equal(fitRow(cells([110, 80], [55, 60], [60, 60]), 320, 16, 3, true).columns, 2);
+});

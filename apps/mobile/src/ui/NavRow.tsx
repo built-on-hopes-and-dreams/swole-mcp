@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FormGroup, RowLine, usePlace } from './FormGroup';
@@ -78,6 +78,8 @@ export function NavRow({
 }) {
   const t = useTheme();
   const grouped = usePlace() === 'group';
+  // Beside large text a mark would leave the words a column a word wide.
+  const under = useWindowDimensions().fontScale >= 1.4;
   const [pressed, setPressed] = useState(false);
   const inside = {
     flex: 1,
@@ -95,7 +97,7 @@ export function NavRow({
       <View style={{ flex: 1, gap: t.space.xxs }}>
         <Body weight={grouped ? '500' : '700'} tone={tone === 'danger' && detail ? 'ink' : tone}>{title}</Body>
         {detail ? <Label tone={tone === 'danger' ? 'danger' : 'muted'}>{detail}</Label> : null}
-        {below ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: t.space.sm }}>{below}</View> : null}
+        {below || (accessory && under) ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: t.space.sm }}>{below}{under ? accessory : null}</View> : null}
       </View>
       {value !== undefined ? (
         <View style={{ flexShrink: 1, maxWidth: '60%', alignItems: 'flex-end', gap: t.space.xxs }}>
@@ -103,7 +105,7 @@ export function NavRow({
           {valueDetail ? <Label>{valueDetail}</Label> : null}
         </View>
       ) : null}
-      {accessory}
+      {under ? null : accessory}
       {end === undefined && value === undefined && tone === 'ink' && onPress ? <Glyph name="chevron.forward" size={16} color={t.colors.inkMuted} /> : null}
     </>
   );
