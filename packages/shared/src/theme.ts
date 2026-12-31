@@ -41,7 +41,7 @@ export interface ThemeTokens {
     wash: string;
     /** Colour of the light thrown by lit things: primary actions, agent edits, the focused cell. Derived (ADR 0038). */
     glow: string;
-    /** The soft light behind the one card a page opens on: the accent gradient with the colours that lie on either side of it. Derived. */
+    /** What is washed across the one card a page opens on: the accent gradient with the colours that lie on either side of it. Derived. */
     aura: readonly [string, string, string, string];
     onAccent: string;
     danger: string;
@@ -119,8 +119,11 @@ export interface ThemeTokens {
     glassBlur: number;
     /** How much of the surface lies in the tabs' pill, so its names read over any page (0–1). */
     pillFill: number;
-    /** The light behind a card (`colors.aura`): how strong it is where it starts (0–1), and how far it reaches, px. */
-    aura: { strength: number; reach: number };
+    /**
+     * The one card a page opens on, in `colors.aura`: how strong the wash across its surface is, and what each upper corner adds (0–1), how far
+     * a corner reaches (% of the card), and the hint of light at its edge: its strength (0–1) and reach, px.
+     */
+    aura: { wash: number; corner: number; corners: number; hint: { strength: number; reach: number } };
     /** How far a page fades to its canvas behind its floating footer, at the bottom edge (0–1). */
     edgeShade: number;
     /** How far a raised card stands off the page: its shadow's drop and blur, px. */

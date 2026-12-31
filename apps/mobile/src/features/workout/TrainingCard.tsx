@@ -23,7 +23,7 @@ interface Cell {
 const SLACK = 2;
 
 /**
- * Home's numbers (ADR 0067): workouts, volume, duration and distance (sets, where nothing went a distance) over the last 7, 14 or 30 days,
+ * Home's numbers (ADR 0067): duration and volume, the long ones, over workouts and distance (sets, where nothing went a distance) over the last 7, 14 or 30 days,
  * two and two on either side of a line down the middle, each turned toward it. Under each, how it moved against the same number of days
  * before: plus in green, minus in red, in the stat's own unit, so it is true after a week off too, when a percentage would have nothing to
  * divide by. The digits roll when the days or a number change.
@@ -32,9 +32,9 @@ export function TrainingCard({ days, onDays, window: { totals, change }, units }
   const t = useTheme();
   const { fontScale } = useWindowDimensions();
   const cells: Cell[] = [
-    { key: 'workouts', label: 'Workouts', icon: 'dumbbell', text: (n) => formatStat('count', n, units) },
-    { key: 'volumeKg', label: 'Volume', icon: STAT_GLYPH.volume, text: (n) => formatStat('load', n, units) },
     { key: 'durationMs', label: 'Duration', icon: 'timer', text: formatLength },
+    { key: 'volumeKg', label: 'Volume', icon: STAT_GLYPH.volume, text: (n) => formatStat('load', n, units) },
+    { key: 'workouts', label: 'Workouts', icon: 'dumbbell', text: (n) => formatStat('count', n, units) },
     totals.distanceM || change?.distanceM
       ? { key: 'distanceM', label: 'Distance', icon: 'distance', text: (n) => formatStat('distance', n, units) }
       : { key: 'sets', label: 'Sets', icon: STAT_GLYPH.sets, text: (n) => formatStat('count', n, units) },

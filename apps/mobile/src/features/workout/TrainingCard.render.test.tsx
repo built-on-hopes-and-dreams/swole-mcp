@@ -55,8 +55,15 @@ test('where nothing went a distance the last number is the sets, and a distance 
   assert.equal(before.says(/^Distance, 0 km, down 5.2 km/).length, 1);
 });
 
+test('the two long numbers stand on top', async (t) => {
+  const { text } = await card(t, null);
+  const at = ['Duration', 'Volume', 'Workouts', 'Distance'].map((name) => text.indexOf(`"${name}"`));
+  assert.ok(at[0]! > 0);
+  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+});
+
 test('the left numbers end at the middle line and the right ones start there', async (t) => {
   const { says } = await card(t, null);
   const side = (label: RegExp) => says(label)[0]!.props.style.alignItems;
-  assert.deepEqual([side(/^Workouts/), side(/^Volume/), side(/^Duration/), side(/^Distance/)], ['flex-end', 'flex-start', 'flex-end', 'flex-start']);
+  assert.deepEqual([side(/^Duration/), side(/^Volume/), side(/^Workouts/), side(/^Distance/)], ['flex-end', 'flex-start', 'flex-end', 'flex-start']);
 });

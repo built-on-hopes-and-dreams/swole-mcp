@@ -56,14 +56,20 @@ export const cardLook = (t: Theme, pressed = false): ViewStyle => ({
 });
 
 /**
- * The soft light behind the one card a page opens on: the accent gradient and its neighbours, each from its own corner, blending behind the
- * card's edges. Still, and drawn by the phone once, so it costs nothing while the page scrolls.
+ * The one card a page opens on (ui/Card `aura`): the accent gradient and its neighbours washed across its own surface, deepest in the two
+ * upper corners, away from the words, and a hint of the same light at its edge. Still, and drawn by the phone once, so it costs nothing while
+ * the page scrolls.
  */
 export const auraLook = (t: Theme): ViewStyle => {
-  const { strength, reach } = t.effects.aura;
-  const off = reach / 3;
-  const from = [[-off, -off], [-off, off], [off, -off], [off, off]] as const;
-  return { boxShadow: [lift(t), ...t.colors.aura.map((c, i) => `${from[i]![0]}px ${from[i]![1]}px ${reach}px ${withAlpha(c, strength)}`)].join(', ') };
+  const { wash, corner, corners, hint } = t.effects.aura;
+  const [before, from, to, after] = t.colors.aura;
+  const lit = (at: string, color: string) => `radial-gradient(circle at ${at} 0%, ${withAlpha(color, corner)} 0%, ${withAlpha(color, 0)} ${corners}%)`;
+  const across = [from, to, after, before].map((color) => withAlpha(color, wash)).join(', ');
+  const light = (x: number, color: string) => `${x}px 0 ${hint.reach}px ${withAlpha(color, hint.strength)}`;
+  return {
+    backgroundImage: `${lit('0%', from)}, ${lit('100%', after)}, linear-gradient(${t.effects.gradientAngle}deg, ${across})`,
+    boxShadow: [lift(t), light(-hint.reach / 4, from), light(hint.reach / 4, after)].join(', '),
+  };
 };
 
 /** A thin upright line between two sides of a card, gone toward its ends. */
