@@ -45,7 +45,9 @@ const weigh = async (name) => {
     await wait(1500);
   }
   const home = sh('pm', 'path', APP).trim().split('\n')[0].replace('package:', '').replace(/\/[^/]+$/, '');
-  console.log(`${name}: first frame after ${took.sort((a, b) => a - b).join(', ')} ms; its files take ${sh('du', '-sm', home).trim().split(/\s/)[0]} MB`);
+  // The file and what is unpacked from it; what Android compiles from it later is Android's own, and closed to us.
+  const room = sh('du', '-cm', ...sh('ls', home).split(/\s+/).filter((file) => file && file !== 'oat').map((file) => `${home}/${file}`)).trim().split('\n').at(-1).split(/\s/)[0];
+  console.log(`${name}: first frame after ${took.sort((a, b) => a - b).join(', ')} ms; its files take ${room} MB`);
 };
 
 const store = await releases();
