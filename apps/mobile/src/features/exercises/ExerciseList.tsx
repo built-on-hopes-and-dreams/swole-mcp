@@ -31,6 +31,7 @@ import { SuggestionChip } from '../../ui/SuggestionChip';
 import { GroupSlice } from '../../ui/FormGroup';
 import { NavRow } from '../../ui/NavRow';
 import { Heading, Section } from '../../ui/Section';
+import { Label } from '../../ui/Text';
 import { useExercises, useExerciseStats, useFavorites } from './catalog';
 import { useQueryMeaning } from './MeaningSearch';
 import { useModel } from '../models/registry';
@@ -301,22 +302,23 @@ const ExerciseRow = memo(function ExerciseRow({
   return (
     <NavRow badge={exerciseGlyph(ex)}
       title={ex.name}
-      detail={[exerciseLine(ex), history].filter(Boolean).join(' · ')}
+      detail={exerciseLine(ex)}
       onPress={() => onPress(ex)}
-      accessoryLabel={[summary?.lastMedal ? `${MEDAL_NAMES[summary.lastMedal].toLowerCase()} medal last time` : null, starred ? 'favourite' : null].filter(Boolean).join(', ')}
-      accessory={
-        summary?.lastMedal || starred || points.length >= 2 ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+      accessoryLabel={[history, summary?.lastMedal ? `${MEDAL_NAMES[summary.lastMedal].toLowerCase()} medal last time` : null, starred ? 'favourite' : null].filter(Boolean).join(', ')}
+      below={
+        history || starred ? (
+          <>
             {starred ? (
               <AgentField {...starField}>
                 <Glyph name="star.filled" size={14} color={t.colors.accent} />
               </AgentField>
             ) : null}
+            {history ? <Label>{history}</Label> : null}
             {/* A record in its latest session (ADR 0024). */}
             {summary?.lastMedal ? <Medal rank={summary.lastMedal} size={16} /> : null}
             {points.length >= 2 ? <Sparkline values={points} width={48} /> : null}
-          </View>
-        ) : null
+          </>
+        ) : undefined
       }
       end={
         onStar ? (
