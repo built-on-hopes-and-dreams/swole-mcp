@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { formFromRoutine, giveDay, REMINDER_TIMES, reminderLabel, routineFromForm } from './form';
+import { WEEKDAYS } from '@swole/shared';
+import { formFromRoutine, giveDays, placed, daysLabel, REMINDER_TIMES, reminderLabel, routineFromForm } from './form';
 
 const A = randomUUID();
 const B = randomUUID();
@@ -62,9 +63,19 @@ test('reminder times', () => {
   assert.equal(reminderLabel('18:15'), '6:15 PM');
 });
 
-test('a weekday has one template: given to another it moves, given again it is free', () => {
-  const week = giveDay(giveDay(giveDay({}, 'mon', A), 'thu', A), 'fri', B);
+test('days get a template together, and one opened as its own is left on just those given it again', () => {
+  const week = giveDays(giveDays({}, ['mon', 'thu'], A), ['fri'], B);
   assert.deepEqual(week, { mon: A, thu: A, fri: B });
-  assert.deepEqual(giveDay(week, 'thu', B), { mon: A, thu: B, fri: B });
-  assert.deepEqual(giveDay(week, 'mon', A), { thu: A, fri: B });
+  assert.deepEqual(giveDays(week, ['thu'], B), { mon: A, thu: B, fri: B });
+  assert.deepEqual(giveDays(week, ['mon', 'fri'], null), { thu: A });
+  assert.deepEqual(giveDays(week, ['mon'], A), week, 'a day alone says nothing about the others');
+  assert.deepEqual(giveDays(week, ['mon', 'sat'], A, A), { mon: A, fri: B, sat: A });
+  assert.deepEqual(giveDays(week, ['mon'], B, A), { mon: B, thu: A, fri: B });
+});
+
+test('a week says each template once with its days', () => {
+  assert.deepEqual(placed({ fri: B, thu: A, mon: A }), [{ id: A, days: ['mon', 'thu'] }, { id: B, days: ['fri'] }]);
+  assert.equal(daysLabel(['thu', 'mon']), 'Mon, Thu');
+  assert.equal(daysLabel(['sun']), 'Sunday');
+  assert.equal(daysLabel(WEEKDAYS), 'Every day');
 });

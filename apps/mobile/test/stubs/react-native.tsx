@@ -1,5 +1,5 @@
 // Minimal react-native for render tests: host elements plus the TextInput focus model.
-import { createElement, forwardRef, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Fragment, createElement, forwardRef, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 type Props = Record<string, unknown> & { onFocus?: () => void; onBlur?: () => void };
 interface Handle {
@@ -100,3 +100,7 @@ export const BackHandler = {
   },
 };
 export const StyleSheet = { absoluteFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, create: <T,>(o: T) => o };
+
+/** A list with what stands before its rows, every row drawn. */
+export const FlatList = ({ data, renderItem, ListHeaderComponent, ListEmptyComponent }: { data: readonly unknown[]; renderItem: (row: { item: unknown; index: number }) => ReactNode; ListHeaderComponent?: ReactNode; ListEmptyComponent?: ReactNode }) =>
+  createElement(Fragment, null, ListHeaderComponent, data.length ? null : ListEmptyComponent, ...data.map((item, index) => renderItem({ item, index })));

@@ -53,11 +53,25 @@ export function formFromRoutine(r: Routine | null, today: string): RoutineForm {
   };
 }
 
-/** A weekday's template set to `id`, or taken off when it already is. */
-export function giveDay(week: RoutineForm['weekly'], d: Weekday, id: string): RoutineForm['weekly'] {
-  const { [d]: had, ...rest } = week;
-  return had === id ? rest : { ...rest, [d]: id };
+/** These days given a template, or rest (null). `only`: the template they were opened as; given that one again, it is done on these days and no other. */
+export function giveDays(week: RoutineForm['weekly'], days: readonly Weekday[], id: string | null, only: string | null = null): RoutineForm['weekly'] {
+  return Object.fromEntries(
+    WEEKDAYS.flatMap((d) => {
+      const has = days.includes(d) ? id : only !== null && only === id && week[d] === only ? null : (week[d] ?? null);
+      return has === null ? [] : [[d, has]];
+    }),
+  );
 }
+
+/** Each template of a week once, in the order its days come, with those days. */
+export function placed(week: RoutineForm['weekly']): { id: string; days: Weekday[] }[] {
+  const by = new Map<string, Weekday[]>();
+  for (const d of WEEKDAYS) if (week[d]) by.set(week[d], [...(by.get(week[d]) ?? []), d]);
+  return [...by].map(([id, days]) => ({ id, days }));
+}
+
+/** "Monday", "Mon, Thu", "Every day". */
+export const daysLabel = (days: readonly Weekday[]) => (days.length === 7 ? 'Every day' : days.length === 1 ? WEEKDAY_LABEL[days[0]!] : WEEKDAYS.filter((d) => days.includes(d)).map((d) => WEEKDAY_SHORT[d]).join(', '));
 
 export type FormProblem = 'no-name' | 'no-days' | 'no-templates' | 'ends-before-start' | 'no-start' | 'no-end' | 'open-carry-extend';
 

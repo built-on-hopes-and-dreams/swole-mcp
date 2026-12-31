@@ -1,60 +1,77 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { View } from 'react-native';
-import type { Weekday } from '@swole/shared';
-import { useTheme } from '../../theme/ThemeProvider';
+import { WEEKDAYS, type Template, type Weekday } from '@swole/shared';
 import { GroupRow } from '../../ui/FormGroup';
 import { NavRow } from '../../ui/NavRow';
 import { ProblemText } from '../../ui/ProblemText';
-import { SelectField } from '../../ui/SelectField';
-import { Body } from '../../ui/Text';
 import { WeekDays } from '../../ui/WeekDays';
-import { giveDay } from './form';
+import { TemplateSheet, useTemplateSheet } from '../templates/TemplateSheet';
+import { templateName } from './format';
+import { daysLabel, giveDays, placed, type RoutineForm } from './form';
 
-type Week = Partial<Record<Weekday, string>>;
-/** Up to this many templates all have their row; with more, only those in use, and the rest are added. */
-const ALL_SHOWN = 4;
+type Week = RoutineForm['weekly'];
+type Choice = Pick<Template, 'id' | 'name' | 'exercises'>;
 
-/** Which template on which weekday (ADR 0098): a row per template with the seven days, lit where it is done. A day has one template, so a tap on one that another has moves it here. */
-export function WeekPlan({ week, templates, onChange, error }: { week: Week; templates: readonly { id: string; name: string }[]; onChange: (week: Week) => void; error: string | null }) {
-  const t = useTheme();
-  // A template stays once it had a day here, so taking its last one off doesn't take its row away.
-  const [added, setAdded] = useState<readonly string[]>(() => Object.values(week));
-  const used = new Set(Object.values(week));
-  const gone = [...used].filter((id) => !templates.some((x) => x.id === id));
-  const rows = [...(templates.length <= ALL_SHOWN ? templates : templates.filter((x) => used.has(x.id) || added.includes(x.id))), ...gone.map((id) => ({ id, name: 'Deleted template' }))];
-  const others = templates.filter((x) => !rows.includes(x));
+/**
+ * Which template on which weekday (ADR 0101): the week is what stands here, always seven days, and a tap on one picks its template.
+ * Under it only the templates that have a day.
+ */
+export function WeekPlan({ week, templates, onChange, error }: { week: Week; templates: readonly Choice[]; onChange: (week: Week) => void; error: string | null }) {
+  const open = useTemplateSheet();
+  const now = useRef(week);
+  now.current = week;
+  const names = useMemo(() => new Map(templates.map((x) => [x.id, x.name])), [templates]);
+  const nameOf = (id: string) => templateName(names, id);
+  const holds = (d: Weekday) => ({ says: week[d] ? nameOf(week[d]) : 'Rest day', glyph: week[d] ? ('dumbbell' as const) : ('plus' as const) });
+  const pick = (days: readonly Weekday[], only: string | null) =>
+    void open(templates.length, (close) => (
+      <DaySheet
+        week={week}
+        first={days}
+        templates={templates}
+        nameOf={nameOf}
+        onPick={(on, id) => {
+          onChange(giveDays(now.current, on, id, only));
+          close();
+        }}
+      />
+    ));
+  const rows = placed(week);
+  if (!templates.length && !rows.length) return <NavRow glyph="plus" tone="accent" title="New template" onPress={() => router.push('/library/templates')} />;
   return (
     <>
+      <GroupRow>
+        <WeekDays of="" opens on={(d) => week[d] !== undefined} holds={holds} onPress={(d) => pick([d], null)} />
+        {error ? <ProblemText text={error} /> : null}
+      </GroupRow>
       {rows.map((x) => (
-        <GroupRow key={x.id}>
-          <View style={{ gap: t.space.sm }}>
-            <Body weight="700" numberOfLines={2}>
-              {x.name}
-            </Body>
-            <WeekDays
-              of={x.name}
-              on={(d) => week[d] === x.id}
-              taken={(d) => (week[d] === undefined ? null : (rows.find((r) => r.id === week[d])?.name ?? null))}
-              // A deleted one only gives its days back.
-              off={gone.includes(x.id) ? (d) => week[d] !== x.id : undefined}
-              onPress={(d) => {
-                setAdded([...new Set([...added, ...used, x.id])]);
-                onChange(giveDay(week, d, x.id));
-              }}
-            />
-          </View>
-        </GroupRow>
+        <NavRow key={x.id} title={nameOf(x.id)} detail={daysLabel(x.days)} onPress={() => pick(x.days, x.id)} />
       ))}
-      {others.length ? (
-        <SelectField label="Add" value={null} placeholder="Pick a template" options={others.map((x) => ({ value: x.id, label: x.name }))} onChange={(id) => setAdded([...added, id])} />
-      ) : null}
-      {templates.length === 0 ? <NavRow glyph="plus" tone="accent" title="New template" onPress={() => router.push('/library/templates')} /> : null}
-      {error ? (
-        <GroupRow>
-          <ProblemText text={error} />
-        </GroupRow>
-      ) : null}
     </>
+  );
+}
+
+/** The days it is for, lit, and the templates: more days can be lit before one is picked for all of them. */
+function DaySheet({ week, first, templates, nameOf, onPick }: { week: Week; first: readonly Weekday[]; templates: readonly Choice[]; nameOf: (id: string) => string; onPick: (days: Weekday[], id: string | null) => void }) {
+  const [on, setOn] = useState<readonly Weekday[]>(first);
+  const has = new Set(on.map((d) => week[d] ?? null));
+  return (
+    <TemplateSheet
+      kicker="Workout on"
+      title={daysLabel(on)}
+      head={
+        <WeekDays
+          of="For"
+          on={(d) => on.includes(d)}
+          holds={(d) => ({ says: week[d] ? `now ${nameOf(week[d])}` : '', glyph: week[d] ? 'dumbbell' : null })}
+          // One day at least: with none lit there is nothing to pick for.
+          onPress={(d) => setOn(!on.includes(d) ? WEEKDAYS.filter((x) => x === d || on.includes(x)) : on.length > 1 ? on.filter((x) => x !== d) : on)}
+        />
+      }
+      templates={templates}
+      picked={has.size === 1 ? [...has][0] : undefined}
+      none="Rest day"
+      onPick={(id) => onPick([...on], id)}
+    />
   );
 }

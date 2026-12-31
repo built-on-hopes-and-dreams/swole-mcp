@@ -4,3 +4,5 @@ export const LIFTER = { email: 'lifter@swole.test', password: 'Lift-check-1', us
 export const PLAN = 'Upper and core';
 /** Someone who just signed up, with no friends (pictures only). */
 export const NEWCOMER = { email: 'newcomer@swole.test', password: 'New-check-1', username: 'newcomer', name: 'New Comer' };
+/** One of the hundred templates of hundred.mjs, as long as names get. */
+export const LONG = 'Upper body strength with a long finisher for shoulders, arms and core';

@@ -15,7 +15,7 @@ Library → Routines: plan templates on weekdays or as a rotation over a date ra
 ## Decisions
 - ADR 0025. Occurrences are numbered; done-ness is derived from finished workouts (`workout.scheduled`).
 - Editing what decides placement keeps the past in `history` and replans from today; the running workout is re-pointed.
-- Weekdays are given to templates in `WeekPlan`: a row per template with the seven days (`ui/WeekDays`), a day belonging to one template (ADR 0098).
+- `WeekPlan` is the week, always seven days (`ui/WeekDays`), and under it only the templates that have a day. A tap on a day opens the user's templates in a sheet (`features/templates/TemplateSheet`), with search from nine on, where more days can be lit before one is picked for all of them; Rest day empties them. Templates in turn are added from the same sheet (ADR 0101).
 - `usePlannedDays`: every routine's days that aren't done, for Home's calendar.
 - A new routine starts today and lasts 8 weeks, with the skip rule and no reminder.
 

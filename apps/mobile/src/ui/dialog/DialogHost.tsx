@@ -24,6 +24,12 @@ export interface ConfirmOptions {
 /** `close` animates the sheet away, then runs `after` (navigate, save…). */
 export type SheetRender = (close: (after?: () => void) => void) => ReactNode;
 
+export interface SheetOptions {
+  dismissable?: boolean;
+  /** For a long list: the sheet stands at a drawer's full height whatever it shows, and its content fills it and scrolls by itself. */
+  fills?: boolean;
+}
+
 interface Dialog {
   /** Yes/no question as a bottom sheet over the blurred screen. Resolves false on dismiss. */
   confirm: (o: ConfirmOptions) => Promise<boolean>;
@@ -31,7 +37,7 @@ interface Dialog {
    * Any content in the same sheet (end-workout summary, forms). It renders at the app root, so
    * only theme/safe-area context is available: pass stores and data in as props.
    */
-  sheet: (render: SheetRender, opts?: { dismissable?: boolean }) => void;
+  sheet: (render: SheetRender, opts?: SheetOptions) => void;
 }
 
 const DialogContext = createContext<Dialog | null>(null);
@@ -45,6 +51,7 @@ interface Request {
   id: number;
   render: SheetRender;
   dismissable: boolean;
+  fills?: boolean;
   onDismiss?: () => void;
 }
 
@@ -59,7 +66,7 @@ export function DialogHost({ children }: PropsWithChildren) {
 
   const dialog = useMemo<Dialog>(
     () => ({
-      sheet: (render, opts) => setRequest({ id: ++seq.current, render, dismissable: opts?.dismissable ?? true }),
+      sheet: (render, opts) => setRequest({ id: ++seq.current, render, dismissable: opts?.dismissable ?? true, fills: opts?.fills }),
       confirm: (o) =>
         new Promise<boolean>((resolve) => {
           setRequest({
@@ -128,6 +135,7 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
   const lift = useKeyboardLift();
   const [height, setHeight] = useState(0);
   const panel = useAnimatedStyle(() => ({ transform: [{ translateY: m.off.value }] }));
+  const clear = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, lift.value - insets.bottom) }), [insets.bottom]);
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
@@ -146,6 +154,7 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
             right: 0,
             bottom: 0,
             maxHeight: screenH - top,
+            height: request.fills ? screenH * t.size.drawer.xl : undefined,
             backgroundColor: t.colors.surface,
             borderTopWidth: 3,
             borderColor: t.colors.accent,
@@ -162,6 +171,9 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
             <GrabBar />
           </View>
         </GestureDetector>
+        {request.fills ? (
+          <Animated.View style={[{ flex: 1, paddingHorizontal: t.space.lg }, clear]}>{request.render((after) => close(after))}</Animated.View>
+        ) : (
         <KeyboardAwareScrollView
           mode="layout"
           style={{ flexGrow: 0, flexShrink: 1 }}
@@ -173,6 +185,7 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
         >
           {request.render((after) => close(after))}
         </KeyboardAwareScrollView>
+        )}
       </Animated.View>
     </View>
   );

@@ -4,8 +4,9 @@
  * narrow one with large text, then a new account's onboarding. Every part is looked at before a fault ends the run.
  *   node scripts/device/settings.mjs <folder for the pictures>
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { H, W, alive, density, densityFor, drag, find, go, like, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
+import { routineWeek } from './routine-week.mjs';
 
 const faults = [];
 async function part(name, run) {
@@ -189,6 +190,13 @@ await use(async () => {
     await show('routine-new', '/routine/edit', /^Name$/i);
   });
 
+  await part("a routine's week, with a hundred templates", async () => {
+    execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/hundred.mjs'], { stdio: 'inherit' });
+    go('/library/templates');
+    await find(/^\d{3} templates$/, { ms: 120_000 });
+    faults.push(...(await routineWeek('week')));
+  });
+
   // A small phone read by someone who needs large text: nothing may be cut off or run out of the screen.
   await part('narrow, with large text', async () => {
     const usual = density();
@@ -209,6 +217,7 @@ await use(async () => {
       picture('narrow-timer-checkpoint');
       await show('narrow-meal-slots', '/profile/meal-slots', /^Breakfast$/i);
       await show('narrow-privacy', '/social/privacy', /^Private$/);
+      faults.push(...(await routineWeek('narrow-week')));
     } finally {
       sh('settings', 'put', 'system', 'font_scale', '1.0');
       await wait(2500);
@@ -261,6 +270,7 @@ await use(async () => {
     await find(/^Start workout$/i, { ms: 120_000 });
     await show('newcomer-measure', '/body/measure', /^Height \(/);
     must(/^Last: 178 cm/, 'the height typed while starting is not among the measurements');
+    await show('newcomer-routine', '/routine/edit', /^New template$/);
   });
   if (faults.length) throw new Error(faults.join('\n'));
 });

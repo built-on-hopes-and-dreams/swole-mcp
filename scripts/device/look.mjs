@@ -242,7 +242,7 @@ await use(async () => {
     await shot('narrow-routine', 2500);
     tap(await scrollTo(/^Edit$/, 0.3));
     await find(/^Repeats/);
-    await scrollTo(/^Legs, Monday/, 0.3);
+    await scrollTo(/^Legs, /, 0.3);
     await shot('narrow-week');
   });
   console.log(faults.length ? `FAULTS:\n${faults.join('\n')}` : 'no faults');

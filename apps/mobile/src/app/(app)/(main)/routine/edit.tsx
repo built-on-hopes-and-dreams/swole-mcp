@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { View } from 'react-native';
-import { MISSED_POLICIES, type MissedPolicy } from '@swole/shared';
+import { MISSED_POLICIES, ROTATION_STEPS_MAX, type MissedPolicy } from '@swole/shared';
 import { askForNotifications, notificationsAllowed } from '../../../../features/notifications/permission';
 import { DayField } from '../../../../features/calendar/DayField';
 import { useRoutine } from '../../../../features/routines/hooks';
@@ -14,7 +14,9 @@ import {
   todayHere,
   type FormProblem,
 } from '../../../../features/routines/form';
+import { templateName } from '../../../../features/routines/format';
 import { WeekPlan } from '../../../../features/routines/WeekPlan';
+import { TemplateSheet, useTemplateSheet } from '../../../../features/templates/TemplateSheet';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Body } from '../../../../ui/Text';
 import { WeekDays } from '../../../../ui/WeekDays';
@@ -96,11 +98,8 @@ export default function RoutineEditor() {
   }, [wantsReminder]);
 
   const names = useTemplateNames();
-  // A template deleted since it was picked still shows, so the day isn't silently emptied.
-  const options = (picked: string | undefined) => [
-    ...templates.map((r) => ({ value: r.template.id, label: r.template.name })),
-    ...(picked && !names.has(picked) ? [{ value: picked, label: 'Deleted template' }] : []),
-  ];
+  const pickTemplate = useTemplateSheet();
+  const choices = useMemo(() => templates.map((r) => r.template), [templates]);
 
   const allowLeave = usePreventRemove(dirty, ({ repeat }) => {
     void dialog
@@ -141,7 +140,7 @@ export default function RoutineEditor() {
             <SelectField label="Repeats" options={KINDS} value={form.kind} onChange={(kind) => set({ kind })} />
 
             {form.kind === 'weekly' ? (
-              <WeekPlan week={form.weekly} templates={templates.map((r) => r.template)} onChange={(weekly) => set({ weekly })} error={err('no-days')} />
+              <WeekPlan week={form.weekly} templates={choices} onChange={(weekly) => set({ weekly })} error={err('no-days')} />
             ) : (
               <>
                 <GroupRow>
@@ -158,18 +157,37 @@ export default function RoutineEditor() {
                 {form.sequence.map((tid, i) => (
                   <NavRow
                     key={`${tid}-${i}`}
-                    title={`${i + 1}. ${names.get(tid) ?? 'Deleted template'}`}
+                    title={`${i + 1}. ${templateName(names, tid)}`}
                     end={<IconButton glyph="trash" accessibilityLabel={`Remove ${names.get(tid) ?? 'the deleted template'}`} onPress={() => set({ sequence: form.sequence.filter((_, j) => j !== i) })} />}
                   />
                 ))}
-                  <SelectField
-                    label="Next"
-                    value={null}
-                    placeholder="Pick a template"
-                    options={options(undefined)}
-                    onChange={(v) => form.sequence.length < 30 && set({ sequence: [...form.sequence, v] })}
-                    error={err('no-templates')}
+                {form.sequence.length < ROTATION_STEPS_MAX ? (
+                  <NavRow
+                    glyph="plus"
+                    tone="accent"
+                    title={choices.length ? 'Add template' : 'New template'}
+                    onPress={() =>
+                      choices.length
+                        ? void pickTemplate(choices.length, (close) => (
+                            <TemplateSheet
+                              kicker="In turn"
+                              title={`Workout ${form.sequence.length + 1}`}
+                              templates={choices}
+                              onPick={(v) => {
+                                if (v) set({ sequence: [...form.sequence, v] });
+                                close();
+                              }}
+                            />
+                          ))
+                        : router.push('/library/templates')
+                    }
                   />
+                ) : null}
+                {err('no-templates') ? (
+                  <GroupRow>
+                    <ProblemText text={err('no-templates')} />
+                  </GroupRow>
+                ) : null}
               </>
             )}
             </Section>

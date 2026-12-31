@@ -18,3 +18,4 @@ export const FlatList = ({ data, renderItem }: { data: readonly unknown[]; rende
 export const KeyboardAwareScrollView = el('KeyboardAwareScrollView');
 export const useReanimatedKeyboardAnimation = () => ({ height: { value: 0 }, progress: { value: 0 } });
 export const useKeyboardHandler = () => {};
+export const KeyboardController = { isVisible: () => false, dismiss: async () => {} };
