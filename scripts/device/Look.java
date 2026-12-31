@@ -33,7 +33,7 @@ public final class Look {
         if (root != null) {
           Rect screen = new Rect();
           root.getBoundsInScreen(screen);
-          print(root, screen);
+          print(root, screen, false);
           if (gone == 0) break;
         }
         // Just connected, or between two windows, there is no window for a moment.
@@ -51,21 +51,26 @@ public final class Look {
   }
 
   // Asks for whole branches at once: each question waits for the app's next frame, which here takes a while when something on it moves.
-  private static void print(AccessibilityNodeInfo n, Rect screen) {
+  private static void print(AccessibilityNodeInfo n, Rect screen, boolean slides) {
     if (!n.isVisibleToUser()) return;
     nodes++;
     Rect r = new Rect();
     n.getBoundsInScreen(r);
     if (!r.intersect(screen)) r.setEmpty();
+    // The phone reports a thing that runs out of what holds it as ending there: only its own width still says so. What slides sideways is meant to.
+    Rect own = new Rect();
+    n.getBoundsInParent(own);
+    boolean sideways = slides || String.valueOf(n.getClassName()).matches(".*(HorizontalScrollView|ViewPager.*)");
     OUT.append("<node text=\"").append(safe(n.getText()))
         .append("\" class=\"").append(safe(n.getClassName()))
         .append("\" content-desc=\"").append(safe(n.getContentDescription()))
         .append("\" focused=\"").append(n.isFocused())
+        .append("\" out=\"").append(sideways ? 0 : Math.max(0, own.width() - r.width()))
         .append("\" bounds=\"[").append(r.left).append(',').append(r.top).append("][").append(r.right).append(',').append(r.bottom).append("]\">\n");
     for (int i = 0; i < n.getChildCount(); i++) {
       AccessibilityNodeInfo c = n.getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST);
       if (c == null) gone++;
-      else print(c, screen);
+      else print(c, screen, sideways);
     }
   }
 

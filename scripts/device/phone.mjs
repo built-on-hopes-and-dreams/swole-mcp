@@ -48,7 +48,7 @@ export function seen() {
       const nodes = [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
         const of = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`)) ?? [])[1] ?? '';
         const [x0, y0, x1, y1] = (of('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
-        return { text: of('text'), says: of('content-desc'), kind: of('class'), focused: of('focused') === 'true', x0, y0, x1, y1, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+        return { text: of('text'), says: of('content-desc'), kind: of('class'), focused: of('focused') === 'true', out: Number(of('out')), x0, y0, x1, y1, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
       });
       // The emulator's own launcher is slow to wake, and its "isn't responding" window covers the app.
       const stuck = nodes.find((n) => /isn.t responding/.test(n.text));
@@ -165,6 +165,8 @@ export function pastEdges(title, screen = seen()) {
   // The sheet comes after the page behind it, whose words are its own affair.
   return now.slice(top).filter((n) => (n.x0 < margin || n.x1 > W - margin)).map((n) => `"${n.text}" from ${n.x0} to ${n.x1} of ${W}`);
 }
+/** The words that run out of the card, row or box that holds them, or off the screen, by 2 px and more. What slides sideways (a shelf, chips) is meant to. */
+export const runsOut = (screen = seen()) => screen.filter((n) => n.text.trim() && n.y1 > n.y0 && n.out > 1).map((n) => `"${n.text}" by ${n.out} px`);
 export async function scrollTo(what, by = 0.45, foot = 0.86) {
   // Until the page no longer moves: how far a drag takes it depends on the page and on how slow the phone is, so a number of drags says nothing.
   let before = '';

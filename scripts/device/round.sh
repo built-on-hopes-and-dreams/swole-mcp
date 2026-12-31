@@ -33,6 +33,7 @@ case "$1" in
     failed=0
     node scripts/device/front.mjs "$out/front" || failed=1
     node scripts/device/drive.mjs "$out" || failed=1
+    node --conditions=@swole/source --import tsx scripts/device/long-day.mjs && node scripts/device/tabs.mjs "$out/tabs" || failed=1
     exit $failed
     ;;
   *) echo "no round called $1" >&2; exit 1 ;;
