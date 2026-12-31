@@ -32,7 +32,7 @@ export function FoodAdder({ engine, placeholder, label, detail, onAdd }: { engin
               title={f.name}
               detail={detail(f)}
               badge={foodGlyph(f)}
-              end={<Glyph name="plus" size={20} color={t.colors.accent} />}
+              end={<Glyph name="plus" size={t.type.kickerGlyph} color={t.colors.accent} />}
               onPress={() => {
                 onAdd(f);
                 setTyped('');
