@@ -4,7 +4,7 @@
  * and the phone's keyboard, and one food is as easy to take out as one of many. Leaves the day as it was.
  *   node scripts/device/log-food.mjs <folder for the pictures>
  */
-import { H, W, density, densityFor, dp, drag, find, go, like, picture, seen, sh, showsThrough, tap, type, use, wait, words } from './phone.mjs';
+import { H, W, density, densityFor, dp, drag, find, go, like, picture, seen, sh, showsThrough, sized, tap, type, use, wait, words } from './phone.mjs';
 
 const LOG = /^Log to /;
 const ADD = /^Add .+ of .+/;
@@ -133,9 +133,11 @@ await use(async () => {
       }
     };
     await typed('typing');
-    sh('wm', 'density', String(densityFor(320)));
-    sh('settings', 'put', 'system', 'font_scale', '1.3');
-    await wait(5000);
+    await sized(densityFor(320), '1.3');
+    // The phone draws the app anew, at times from its start; what was picked waits.
+    if (!seen().some(like(/^14 foods, /))) go('/diet/log');
+    await find(/^14 foods, /);
+    await wait(1000);
     await typed('typing-narrow-large-text');
     await back();
     if (!seen().some(like(LOG))) go('/diet/log');

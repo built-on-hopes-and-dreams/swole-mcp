@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,6 +49,12 @@ export function TabPill({ over, badges }: { over: BlurTarget; badges: Partial<Re
   return now ? <Pill over={over} badges={badges} {...now} /> : null;
 }
 
+/** How much the names grow with the phone's text at most, and how wide the longest of them is, in its own size ("Dashboard", bold, with a little room). */
+const NAME_GROWS = 1.2;
+const LONGEST_NAME = 5.2;
+/** One size for all five names: grown with the phone's text a little, and never past the one at which the longest fits its button. */
+export const nameSize = (size: number, fontScale: number, cell: number) => Math.min(size * Math.min(fontScale, NAME_GROWS), cell ? cell / LONGEST_NAME : Infinity);
+
 export function Pill({ over, badges, state, emitter, jumpTo }: Bar & { over: BlurTarget; badges: Partial<Record<TabName, number>> }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -56,6 +62,8 @@ export function Pill({ over, badges, state, emitter, jumpTo }: Bar & { over: Blu
   const [width, setWidth] = useState(0);
   const rests = useStore(pillRests, (s) => s.away);
   const cell = width / state.routes.length;
+  const { fontScale } = useWindowDimensions();
+  const name = nameSize(t.type.caption, fontScale, cell);
   const at = useSharedValue(state.index);
   useEffect(() => {
     at.value = withTiming(state.index, { duration: t.motion.base });
@@ -85,6 +93,7 @@ export function Pill({ over, badges, state, emitter, jumpTo }: Bar & { over: Blu
                   glyph={tab.glyph}
                   badge={badges[tab.name] ?? 0}
                   open={state.index === i}
+                  size={name}
                   onPress={() => {
                     const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                     if (event.defaultPrevented) return;
@@ -102,7 +111,7 @@ export function Pill({ over, badges, state, emitter, jumpTo }: Bar & { over: Blu
   );
 }
 
-function TabButton({ label, glyph, badge, open, onPress }: { label: string; glyph: GlyphSlot; /** Count of things waiting in this section; 0 shows nothing. */ badge: number; open: boolean; onPress: () => void }) {
+function TabButton({ label, glyph, badge, open, size, onPress }: { label: string; /** Its name's, px, already grown with the phone's text. */ size: number; glyph: GlyphSlot; /** Count of things waiting in this section; 0 shows nothing. */ badge: number; open: boolean; onPress: () => void }) {
   const t = useTheme();
   const color = open ? t.colors.accent : t.colors.ink;
   return (
@@ -111,7 +120,7 @@ function TabButton({ label, glyph, badge, open, onPress }: { label: string; glyp
         <Glyph name={glyph} size={22} color={color} />
         {badge ? <CountDot count={badge} style={{ top: -6, right: -12 }} /> : null}
       </View>
-      <Label numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.2} style={{ fontSize: t.type.caption, fontWeight: '700', color, paddingHorizontal: 2 }}>
+      <Label numberOfLines={1} allowFontScaling={false} style={{ fontSize: size, lineHeight: size * t.type.boldLeading, fontWeight: '700', color }}>
         {label}
       </Label>
     </Pressable>

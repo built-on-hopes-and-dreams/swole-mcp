@@ -4,7 +4,7 @@
  * top; a running workout stays in view and goes down into the pill's place. With the phone's swipe bar and with its three buttons.
  *   node scripts/device/tab-pill.mjs <folder for the pictures>
  */
-import { drag, find, go, H, like, open, picture, scrollTo, seen, sh, tap, use, W, wait, words } from './phone.mjs';
+import { carry, drag, find, go, H, like, open, picture, scrollTo, seen, sh, tap, use, W, wait, words } from './phone.mjs';
 
 const NAMES = ['Network', 'Lifestyle', 'Dashboard', 'Progress', 'Library'];
 const named = (name) => (n) => new RegExp(`^${name}(, \\d+ new)?$`).test(n.says) && n.y0 > H * 0.7 && n.y1 <= H;
@@ -97,7 +97,7 @@ await use(async () => {
   // A small way up from the page's foot is enough.
   const places = () => new Map(seen().filter((n) => n.text).map((n) => [n.text, n.y0]));
   const before = places();
-  up(0.05);
+  carry(W * 0.03, H * 0.4, H * 0.45);
   await wait(1000);
   const after = places();
   const moved = Math.max(0, ...[...after].map(([k, y]) => (before.has(k) ? y - before.get(k) : 0)));
@@ -130,17 +130,12 @@ await use(async () => {
   // Just back, tapped by a finger that moves a little: it opens the tab.
   for (const to of ['Progress', 'Dashboard', 'Progress']) {
     const place = { Progress: 0.7, Dashboard: 0.5 }[to];
-    // A slow phone can miss the whole of a quick way up; then there was no pill to tap, and it is done again.
-    for (let i = 0; i < 4; i++) {
-      down();
-      await wait(1200);
-      sh(`input swipe ${W * 0.03} ${Math.round(H * 0.4)} ${W * 0.03} ${Math.round(H * 0.5)} ${250 + i * 150}; input swipe ${Math.round(W * place)} ${bar} ${Math.round(W * place) + 6} ${bar + 5} 90`);
-      await wait(1500);
-      if (tabs().length) break;
-      console.log(`${to}: the page did not go up, try ${i + 1}`);
-      up(0.3);
-      await wait(800);
-    }
+    down();
+    await wait(1200);
+    // `input swipe` can lose a short way up on a slow phone (`carry`), and then there is no pill to tap.
+    carry(W * 0.03, H * 0.4, H * 0.5);
+    sh(`input swipe ${Math.round(W * place)} ${bar} ${Math.round(W * place) + 6} ${bar + 5} 90`);
+    await wait(1500);
     lit(to, 'a tap that moves a little, just as the pill is back');
   }
 

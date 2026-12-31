@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { TABS } from '../../navigation/tabs';
 import { hasTop, pageAt as page, pillAway, pillRests, showPill, tabOpened, tooShort } from './pill';
-import { Pill } from './TabPill';
+import { nameSize, Pill } from './TabPill';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -95,4 +95,13 @@ test('gone with the page, back when asked, and only a new way down sends it away
   assert.equal(pillAway.value, 1);
   pageAt(0, 2000);
   assert.equal(pillAway.value, 0);
+});
+
+test('all five names fit their buttons at any text size, in one size', async (t) => {
+  const { buttons } = await pill(t, 2);
+  const sizes = (width: number, fontScale: number) => nameSize(12, fontScale, width / 5);
+  // 360 dp wide the names stand at their own size, and grow no further than "Dashboard" has room for.
+  assert.equal(sizes(328, 1), 12);
+  for (const width of [288, 328, 380]) for (const scale of [1, 1.3, 2]) assert.ok(sizes(width, scale) * 4.84 <= width / 5, `${width} dp, text ×${scale}`);
+  assert.equal(new Set(buttons().map((b) => JSON.stringify(b.findAllByProps({ numberOfLines: 1 })[0]!.props.style.fontSize))).size, 1);
 });

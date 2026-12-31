@@ -87,7 +87,7 @@ await use(async () => {
   // The keyboard goes with that setting; a Back here would leave the post.
   await wait(2500);
   picture('comments');
-  const bin = await scrollTo(/^Delete comment$/).catch(() => null);
+  const bin = await scrollTo(/^Delete comment$/, 0.45, 0.97).catch(() => null);
   check(!!bin, 'a bin on your own comment');
   picture('comments-2');
   check(!there(/^Comment$/), 'nothing on the page opens it again');
