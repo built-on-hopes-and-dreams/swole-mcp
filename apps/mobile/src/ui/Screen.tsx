@@ -10,7 +10,7 @@ import { FloatingHeader, HEADER_H, headerRoom, type HeaderProps } from './Floati
 import { KeypadScrollView } from './keypad/KeypadScrollView';
 import { fieldClearance, useKeyboardLift } from './keyboard/covered';
 import { pageEdge } from './page';
-import { OverlayInsetProvider, useOverlayInset } from './overlayInset';
+import { DockRoom, OverlayInsetProvider, useOverlayInset } from './overlayInset';
 
 /**
  * Standard screen: canvas background, safe areas, keyboard-aware scroll, and an optional footer
@@ -97,6 +97,7 @@ export function Screen({ children, title, mark, about, action, root, footer, doc
             riding,
           ]}
         >
+          {dock ? <DockRoom height={footerHeight} /> : null}
           {foot}
         </Animated.View>
       ) : null}

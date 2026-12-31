@@ -172,31 +172,35 @@ const pixels = () => {
   return { w, at: raw.subarray(raw.length - w * h * 4) };
 };
 /**
- * What stands still in the lower part of the screen while the page under it moves (`slide`), and shows that page through itself: the
- * same words in the same place, drawn on other pixels. The phone's list of parts can't tell: it names what a solid bar hides, too.
+ * Whether the bar at the foot (every word that matches `bar`) hides the page that moves under it (`slide`): its whole width, from its highest
+ * word or button to its lowest, is drawn the same before and after, while words of the page went by behind it. The phone's list of parts
+ * can't tell: it names what a solid bar hides, too. Returns what is wrong, as words.
  */
-export async function showsThrough(slide, from = 0.45) {
+export async function showsThrough(bar, slide) {
   const parts = () => seen().filter((n) => (n.text.trim() || n.says) && n.y1 > n.y0 && n.x1 > n.x0);
   const key = (n) => `${n.text}|${n.says}|${n.x0},${n.y0},${n.x1},${n.y1}`;
   const before = parts();
+  const own = before.filter(like(bar));
+  if (!own.length) throw new Error(`no ${bar} at the foot. On the screen: ${words()}`);
+  const [top, foot] = [Math.min(...own.map((n) => n.y0)), Math.max(...own.map((n) => n.y1))];
   const a = pixels();
   await slide();
   await wait(2500);
-  const after = new Set(parts().map(key));
+  const now = parts();
   const b = pixels();
-  const still = before.filter((n) => after.has(key(n)) && n.y0 > H * from);
-  if (!before.some((n) => !after.has(key(n)))) throw new Error(`nothing moved, so nothing can be told. On the screen: ${words()}`);
-  if (!still.length) throw new Error(`nothing stands at the foot. On the screen: ${words()}`);
-  return still.flatMap((n) => {
-    let other = 0;
-    for (let y = n.y0; y < n.y1; y++)
-      for (let x = n.x0; x < n.x1; x++) {
-        const i = (y * a.w + x) * 4;
-        if (Math.abs(a.at[i] - b.at[i]) + Math.abs(a.at[i + 1] - b.at[i + 1]) + Math.abs(a.at[i + 2] - b.at[i + 2]) > 24) other++;
-      }
-    const share = other / ((n.x1 - n.x0) * (n.y1 - n.y0));
-    return share > 0.005 ? [`"${n.text || n.says}": the page shows through ${(share * 100).toFixed(1)}% of it`] : [];
-  });
+  const same = new Set(now.map(key));
+  if (own.some((n) => !same.has(key(n)))) throw new Error(`the bar itself moved or changed. On the screen: ${words()}`);
+  const was = new Set(before.map(key));
+  const behind = [...before.filter((n) => !same.has(key(n))), ...now.filter((n) => !was.has(key(n)))].some((n) => n.y0 < foot && n.y1 > top);
+  if (!behind) throw new Error(`nothing of the page went by behind the bar, so nothing can be told. On the screen: ${words()}`);
+  let other = 0;
+  for (let y = top; y < foot; y++)
+    for (let x = 0; x < a.w; x++) {
+      const i = (y * a.w + x) * 4;
+      if (Math.abs(a.at[i] - b.at[i]) + Math.abs(a.at[i + 1] - b.at[i + 1]) + Math.abs(a.at[i + 2] - b.at[i + 2]) > 24) other++;
+    }
+  const share = other / (a.w * (foot - top));
+  return share > 0.002 ? [`the page shows through ${(share * 100).toFixed(1)}% of the bar`] : [];
 }
 export async function scrollTo(what, by = 0.45, foot = 0.86) {
   // Until the page no longer moves: how far a drag takes it depends on the page and on how slow the phone is, so a number of drags says nothing.
