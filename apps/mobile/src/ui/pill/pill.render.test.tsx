@@ -17,7 +17,7 @@ async function pill(t: TestContext, index: number, position = index) {
   const asked: string[] = [];
   const part = (at: number, place: number) =>
     // What the navigator also hands its bar, which the light must not follow: on a phone it can be a place of long ago.
-    ({ over, badges: { network: 2 }, state: { index: at, routes }, emitter: { emit: () => ({ defaultPrevented: false }) }, jumpTo: (k: string) => asked.push(k), position: { value: place } }) as unknown as Parameters<typeof Pill>[0];
+    ({ over, badges: { network: 2 }, state: { index: at, routes }, emitter: { emit: () => ({ defaultPrevented: false }) }, open: (k: string) => asked.push(k), position: { value: place } }) as unknown as Parameters<typeof Pill>[0];
   let r!: ReactTestRenderer;
   await act(async () => void (r = create(<Pill {...part(index, position)} />)));
   await act(async () => r.root.findByProps({ accessibilityRole: 'tablist' }).props.onLayout({ nativeEvent: { layout: { width: 500 } } }));

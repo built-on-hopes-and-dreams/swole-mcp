@@ -1,7 +1,7 @@
 import { useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
-import TopTabs, { type MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
+import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { TABS } from '../../../../navigation/tabs';
 import { useTabBadges } from '../../../../navigation/useTabBadges';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -15,8 +15,8 @@ export const unstable_settings = { initialRouteName: 'index' };
 
 /**
  * The app's five sections, side by side; its button in the pill opens one, and nothing else
- * does (ADR 0064: a swipe between tabs took drags meant for the page). Expo Router's own top tabs
- * (`expo-router/js-top-tabs`: react-native-tab-view over react-native-pager-view), swiping off. The pill floats over them
+ * does (ADR 0064: a swipe between tabs took drags meant for the page). Expo Router's own bottom tabs (`expo-router/js-tabs`), so which
+ * tab is open is one fact: under the top tabs' pager a page that had slid in late put its own tab back for a moment (ADR 0114). The pill floats over them
  * (ADR 0106): it blurs what is under it, so it is drawn beside the pages, not as the navigator's own bar. Pages run to the screen's bottom
  * edge behind it and pad their end by its height (`useBottomSpace`). Every tab is drawn at launch over a skeleton (`TabBody`, ADR 0044); its
  * content draws the first time it's opened. Screens pushed from a tab (workout, profile, …)
@@ -29,16 +29,16 @@ export default function TabsLayout() {
     <OverlayInsetProvider value={useBottomSpace('tabs')}>
       <View style={{ flex: 1 }}>
         <BlurTargetView ref={pages} style={{ flex: 1, backgroundColor: t.colors.canvas }}>
-          <TopTabs
+          <Tabs
             // Back from another tab returns to Dashboard, the initial route, not to the first tab.
             backBehavior="initialRoute"
-            tabBar={(props: MaterialTopTabBarProps) => <HandToPill state={props.state} emitter={props.emitter} jumpTo={props.jumpTo} />}
-            screenOptions={{ swipeEnabled: false, sceneStyle: { backgroundColor: t.colors.canvas } }}
+            tabBar={({ state, emitter, navigateToTab }: BottomTabBarProps) => <HandToPill state={state} emitter={emitter} open={navigateToTab} />}
+            screenOptions={{ headerShown: false, lazy: false, sceneStyle: { backgroundColor: t.colors.canvas } }}
           >
             {TABS.map((tab) => (
-              <TopTabs.Screen key={tab.name} name={tab.name} />
+              <Tabs.Screen key={tab.name} name={tab.name} />
             ))}
-          </TopTabs>
+          </Tabs>
         </BlurTargetView>
         <Bar over={pages} />
       </View>

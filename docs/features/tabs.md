@@ -29,7 +29,7 @@ weeks: the weeks, the lifts, the muscles and the latest workouts (ADR 0093).
 - Library: templates, routines, exercises.
 
 ## Decisions
-- Expo Router's top tabs, with swiping off (`expo-router/js-top-tabs`: react-native-tab-view over react-native-pager-view) (ADR 0043, 0064). The pill blurs the pages, so it is drawn beside them; the navigator's bar draws nothing and hands it the state (`HandToPill`, ADR 0106).
+- Expo Router's bottom tabs (`expo-router/js-tabs`, ADR 0114) (ADR 0043, 0064). The pill blurs the pages, so it is drawn beside them; the navigator's bar draws nothing and hands it the state (`HandToPill`, ADR 0106).
 - The light is on the tab the navigator's state says is open, never on where the pages have slid to (ADR 0106). Switching section plays the `go` haptic (ADR 0032).
 - Every tab is preloaded at launch as an empty page (Home with its greeting), with no title: the lit tab says where you are (`ui/TabScreen`, ADR 0074). Its content sits in `TabBody`, which shows a skeleton laid out as that tab's content until the tab is first opened (pulsing only while its tab is open), then draws the content a frame after the tab is first focused (ADR 0042, 0044).
 - Pushed screens (workout, profile, exercise) live in the `(main)` stack above the tabs and cover the pill.

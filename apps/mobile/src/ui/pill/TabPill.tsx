@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname } from 'expo-router';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import type { MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
@@ -19,13 +19,13 @@ import { followPhone, PILL_H, pillAway, pillRests, tabOpened, toTop } from './pi
 import { pillBottom } from './room';
 
 /** What the tabs' navigator hands its bar. The pill is drawn outside the navigator, over the blurred pages, so it goes through here. */
-type Bar = Pick<MaterialTopTabBarProps, 'state' | 'emitter' | 'jumpTo'>;
+type Bar = Pick<BottomTabBarProps, 'state' | 'emitter'> & { open: BottomTabBarProps['navigateToTab'] };
 const bar = createStore<{ now: Bar | null }>(() => ({ now: null }));
 
 /** The navigator's own bar: draws nothing, passes on which tab is open and how to open another. */
-export function HandToPill({ state, emitter, jumpTo }: Bar) {
+export function HandToPill({ state, emitter, open }: Bar) {
   // Before the frame is drawn, so the pill's light is on the tab that this frame shows.
-  useLayoutEffect(() => bar.setState({ now: { state, emitter, jumpTo } }), [state, emitter, jumpTo]);
+  useLayoutEffect(() => bar.setState({ now: { state, emitter, open } }), [state, emitter, open]);
   return null;
 }
 
@@ -60,7 +60,7 @@ export const nameSize = (fontScale: number, cell: number) => Math.min(NAME * Mat
 const LIGHT_H = 30;
 export const lightWidth = (cell: number) => Math.min(LIGHT_H * 1.8, cell - APART);
 
-export function Pill({ over, badges, state, emitter, jumpTo }: Bar & { over: BlurTarget; badges: Partial<Record<TabName, number>> }) {
+export function Pill({ over, badges, state, emitter, open }: Bar & { over: BlurTarget; badges: Partial<Record<TabName, number>> }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const bottom = pillBottom(insets.bottom, t.space.sm);
@@ -99,7 +99,7 @@ export function Pill({ over, badges, state, emitter, jumpTo }: Bar & { over: Blu
                     if (event.defaultPrevented) return;
                     // On the open tab it is the way back to the top, and nothing else.
                     if (state.index === i) toTop(tab.name);
-                    else jumpTo(route.key);
+                    else open(route.key);
                   }}
                 />
               );

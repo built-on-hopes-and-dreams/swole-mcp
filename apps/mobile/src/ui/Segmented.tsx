@@ -1,14 +1,18 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { haptic } from '../lib/haptics';
 import { useTheme } from '../theme/ThemeProvider';
 import { FIXED_TEXT_MAX } from './cellSize';
 import { GroupRow, usePlace } from './FormGroup';
 import { controlRadius, inner, tuck } from './nest';
-import { Label } from './Text';
 
 /**
- * One of a few short choices, side by side in one row (days shown, the unit system). A rounded track, the
- * chosen one a pill in it. In a card (`inCard`; `top` when it opens the card) or a group's row the track is tucked
+ * One of a few short choices, side by side in one row (days shown, the unit system). A rounded track with a pill in it that
+ * slides to the choice from wherever it is, on the UI thread from the moment of the tap, or under a finger drawn across; each name takes
+ * the accent as the pill comes over it. In a card (`inCard`; `top` when it opens the card) or a group's row the track is tucked
  * into the corners (ui/nest).
  */
 export function Segmented<V extends string | number>({
@@ -31,6 +35,42 @@ export function Segmented<V extends string | number>({
   const t = useTheme();
   const inRow = usePlace() === 'group';
   const radius = controlRadius(t);
+  const chosen = options.findIndex((o) => o.value === value);
+  const last = options.length - 1;
+  // Where the pill is, in buttons from the first.
+  const at = useSharedValue(chosen);
+  const [cell, setCell] = useState(0);
+  const row = useRef<ComponentRef<typeof View>>(null);
+  // Known before the first frame is drawn, so the pill never comes in late.
+  const measure = useCallback(() => row.current?.measure((_x, _y, width) => setCell((width - 2 * t.space.xs) / (last + 1))), [last, t.space.xs]);
+  useLayoutEffect(measure, [measure]);
+  // Chosen elsewhere, or a choice that was refused: the pill goes where the value is.
+  useEffect(() => {
+    at.value = withTiming(chosen, { duration: t.motion.base });
+  }, [at, chosen, t.motion.base]);
+  const pick = (i: number) => {
+    const o = options[i]!;
+    if (o.value === value) return;
+    haptic('go');
+    onChange(o.value);
+  };
+  const latest = useRef(pick);
+  latest.current = pick;
+  const drag = useMemo(() => {
+    const done = (i: number) => latest.current(i);
+    return Gesture.Pan()
+      .activeOffsetX([-10, 10])
+      .failOffsetY([-10, 10])
+      .onUpdate((e) => {
+        at.value = Math.max(0, Math.min(last, e.x / cell - 0.5));
+      })
+      .onEnd(() => {
+        const to = Math.round(at.value);
+        at.value = withTiming(to, { duration: t.motion.base });
+        scheduleOnRN(done, to);
+      });
+  }, [at, cell, last, t.motion.base]);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * cell }] }), [cell]);
   const frame = {
     borderRadius: radius,
     backgroundColor: inCard || inRow || inSheet ? t.colors.canvas : t.colors.surface,
@@ -40,33 +80,38 @@ export function Segmented<V extends string | number>({
     marginBottom: inRow ? t.space.nest - t.space.sm : 0,
   };
   const track = (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', ...frame }}>
-      {options.map((o) => (
-        <Pressable
-          key={o.value}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: o.value === value }}
-          accessibilityLabel={o.says ?? o.label}
-          hitSlop={4}
-          onPress={() => {
-            if (o.value === value) return;
-            haptic('go');
-            onChange(o.value);
-          }}
-          style={({ pressed }) => ({
-            flex: 1,
-            minHeight: 36,
-            paddingVertical: t.space.sm,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: inner(radius, t.space.xs),
-            backgroundColor: o.value === value ? t.colors.accentSoft : pressed ? t.colors.raised : 'transparent',
-          })}
-        >
-          <Label tone={o.value === value ? 'accent' : 'muted'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontWeight: '700' }}>{o.label}</Label>
-        </Pressable>
-      ))}
-    </View>
+    <GestureDetector gesture={drag}>
+      <View ref={row} collapsable={false} onLayout={measure} accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', ...frame }}>
+        {cell ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: t.space.xs, top: t.space.xs, bottom: t.space.xs, width: cell, borderRadius: inner(radius, t.space.xs), backgroundColor: t.colors.accentSoft }, slide]} /> : null}
+        {options.map((o, i) => (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: i === chosen }}
+            accessibilityLabel={o.says ?? o.label}
+            hitSlop={4}
+            onPress={() => {
+              at.value = withTiming(i, { duration: t.motion.base });
+              pick(i);
+            }}
+            style={{ flex: 1, minHeight: 36, paddingVertical: t.space.sm, paddingHorizontal: t.space.xs, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Name text={o.label} i={i} at={at} />
+          </Pressable>
+        ))}
+      </View>
+    </GestureDetector>
   );
   return <GroupRow control>{track}</GroupRow>;
+}
+
+function Name({ text, i, at }: { text: string; i: number; at: SharedValue<number> }) {
+  const t = useTheme();
+  const { accent, inkMuted } = t.colors;
+  const color = useAnimatedStyle(() => ({ color: interpolateColor(Math.min(1, Math.abs(at.value - i)), [0, 1], [accent, inkMuted]) }), [accent, inkMuted, i]);
+  return (
+    <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={[{ fontFamily: t.fonts.body, fontWeight: '700', fontSize: 13, lineHeight: 17 }, color]}>
+      {text}
+    </Animated.Text>
+  );
 }
