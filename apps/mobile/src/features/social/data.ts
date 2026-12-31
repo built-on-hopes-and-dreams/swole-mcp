@@ -32,6 +32,7 @@ import {
 } from '@swole/shared';
 import { api, json } from '../../api/client';
 import { useLocal } from '../../data/hooks';
+import { answered } from '../../lib/answered';
 import { useUserScope } from '../../user/UserScope';
 import { socialKeys } from './keys';
 import { waitingCount } from './present';
@@ -167,50 +168,79 @@ export const useBlocks = () => useQuery({ queryKey: k.blocks, queryFn: () => api
  * button shows its new state at once (design: an optimistic button). Walks the cached data
  * rather than knowing each list's shape.
  */
-function setRelationEverywhere(data: unknown, userId: string, relationship: Relationship): unknown {
-  if (Array.isArray(data)) return data.map((x) => setRelationEverywhere(x, userId, relationship));
+function setRelationEverywhere(data: unknown, userId: string, relationship: Relationship, requestId?: string | null): unknown {
+  if (Array.isArray(data)) return data.map((x) => setRelationEverywhere(x, userId, relationship, requestId));
   if (!data || typeof data !== 'object') return data;
   const o = data as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  for (const [key, v] of Object.entries(o)) out[key] = setRelationEverywhere(v, userId, relationship);
+  for (const [key, v] of Object.entries(o)) out[key] = setRelationEverywhere(v, userId, relationship, requestId);
   if (o.id === userId && 'relationship' in o) {
     out.relationship = relationship;
-    if (relationship === 'friends' || relationship === 'none') out.requestId = null;
+    if (requestId !== undefined) out.requestId = requestId;
+    else if (relationship === 'friends' || relationship === 'none') out.requestId = null;
   }
   return out;
 }
 
+/** Where you stand with one person now, from the first cached card of them. */
+function relationOf(data: unknown, userId: string): { relationship: Relationship; requestId: string | null } | null {
+  if (!data || typeof data !== 'object') return null;
+  const o = data as { id?: unknown; relationship?: Relationship; requestId?: string | null };
+  if (o.id === userId && o.relationship) return { relationship: o.relationship, requestId: o.requestId ?? null };
+  for (const v of Object.values(o)) {
+    const found = relationOf(v, userId);
+    if (found) return found;
+  }
+  return null;
+}
+
+interface Standing {
+  userId: string;
+  relationship: Relationship;
+}
+/** A server that sleeps takes about a minute to wake. */
+const RELATION_MS = 90_000;
+
 /**
  * Every relationship change touches the same few lists (a profile, search, requests, friends, the
  * feed), so they share one mutation: it shows the new relationship at once, then refreshes them
- * all instead of each patching its own. These need a connection (they depend on the other
+ * all instead of each patching its own. One that fails puts that person back as they were, with no need of the server. These need a connection (they depend on the other
  * person's state), so they never queue offline: the buttons say so instead (useOnline).
- * A request is the exception: it reads as sent once the server has it, not before.
+ * A request is the exception: it reads as sent once the server has it (`landed`), not before.
  */
-function useRelation<V>(name: string, call: (v: V) => Promise<unknown>, optimistic?: (v: V) => { userId: string; relationship: Relationship } | null, /** Its form says a failure itself. */ said = false) {
+function useRelation<V, R>(name: string, call: (v: V, signal: AbortSignal) => Promise<R>, optimistic?: (v: V) => Standing | null, landed?: (v: V, r: R) => Standing | null, /** Its form says a failure itself. */ said = false) {
   const qc = useQueryClient();
+  const cards = { queryKey: k.all, predicate: (q: { queryKey: QueryKey }) => q.queryKey[1] !== 'me' };
+  const show = (s: Standing & { requestId?: string | null }) => qc.setQueriesData(cards, (d: unknown) => setRelationEverywhere(d, s.userId, s.relationship, s.requestId));
   return useMutation({
     mutationKey: ['social', 'relation', name],
     meta: { said },
     scope: { id: 'social-relation' },
     networkMode: 'always',
-    mutationFn: call,
+    mutationFn: (v: V) => answered(RELATION_MS, (signal) => call(v, signal)),
     onMutate: (v) => {
       const next = optimistic?.(v);
       if (!next) return undefined;
-      const all = { queryKey: k.all, predicate: (q: { queryKey: QueryKey }) => q.queryKey[1] !== 'me' };
-      const before = qc.getQueriesData(all);
-      qc.setQueriesData(all, (d: unknown) => setRelationEverywhere(d, next.userId, next.relationship));
-      return before;
+      const was = relationOf(qc.getQueriesData(cards), next.userId);
+      show(next);
+      return was && { userId: next.userId, ...was };
     },
-    // Not taken: every card shows what is true again, also when the server can't be asked.
-    onError: (_e, _v, before) => before?.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onError: (_e, _v, was) => void (was && show(was)),
+    onSuccess: (r, v) => {
+      const now = landed?.(v, r);
+      if (now) show(now);
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' }),
   });
 }
 
 export const useSendRequest = () =>
-  useRelation('request', ({ username }: { username: string }) => api('/v1/social/requests', ok, json('POST', { username })));
+  useRelation(
+    'request',
+    ({ username }: { username: string; userId: string }, signal) => api('/v1/social/requests', ok, { ...json('POST', { username }), signal }),
+    undefined,
+    (v, r) => ({ userId: v.userId, relationship: r.result === 'accepted' || r.result === 'already_friends' ? 'friends' : 'requested' }),
+  );
 export const useAnswerRequest = () =>
   useRelation(
     'answer',
@@ -226,7 +256,7 @@ export const useRemoveFriend = () =>
 export const useMuteFriend = () => useRelation('mute', ({ id, muted }: { id: string; muted: boolean }) => api(`/v1/social/friends/${enc(id)}/mute`, muteResponseSchema, json('PUT', { muted })));
 export const useBlock = () => useRelation('block', (id: string) => api(`/v1/social/blocks/${enc(id)}`, ok, { method: 'PUT' }));
 export const useUnblock = () => useRelation('unblock', (id: string) => api(`/v1/social/blocks/${enc(id)}`, ok, { method: 'DELETE' }));
-export const useReport = () => useRelation('report', (r: ReportRequest) => api('/v1/social/reports', ok, json('POST', r)), undefined, true);
+export const useReport = () => useRelation('report', (r: ReportRequest) => api('/v1/social/reports', ok, json('POST', r)), undefined, undefined, true);
 
 // ── posts ──────────────────────────────────────────────────────────────────────
 

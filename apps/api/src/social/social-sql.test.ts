@@ -33,7 +33,7 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     return { deadTokens: [] };
   };
   const social = () => pgSocialStore(() => kit.db, (p) => `https://x/${p}`);
-  const jobs = () => drain({ db: () => kit.db, social: social(), push, receipts: async () => ({ waiting: [], deadTokens: [] }), storage: async () => {}, log: app.log });
+  const jobs = () => drain({ db: () => kit.db, social: social(), push, receipts: async () => [], storage: async () => {}, log: app.log });
 
   const http = async (who: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown) => {
     const res = await app.inject({ method, url, headers: { authorization: `Bearer ${tokens[who]}` }, ...(body !== undefined ? { payload: body as object } : {}) });
@@ -184,9 +184,10 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     at = last();
     assert.equal((await http(B, 'POST', `/v1/social/requests/${(await waiting()).id}/accept`)).body.result, 'accepted');
     assert.equal(told(at), of(HIDDEN, B));
+    assert.equal(Number(kit.pg.sql(`select count(*) from realtime.messages where id > ${at} and event = 'social';`)), 2, 'once each, however many rows changed');
     at = last();
     await http(B, 'DELETE', `/v1/social/friends/${HIDDEN}`);
-    assert.equal(told(at), of(HIDDEN, B));
+    assert.equal(told(at), '', "an unfriending isn't told");
     kit.pg.sql(`delete from app.notifications where actor_id = '${HIDDEN}' or recipient_id = '${HIDDEN}';`);
   });
 

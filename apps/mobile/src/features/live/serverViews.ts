@@ -3,6 +3,9 @@ import { parseItemKey } from '@swole/shared';
 import { agentsQueryKey } from '../agents/keys';
 import { socialKeys } from '../social/keys';
 
+/** Hints that come together (a request and its notification) are one read. */
+export const SETTLE_MS = 200;
+
 /** The roots whose changes your own posts show (a post follows its workout, design decision 2). */
 const POSTED: ReadonlySet<string> = new Set(['workouts', 'shares', 'workout_media']);
 
@@ -18,12 +21,11 @@ const POSTED: ReadonlySet<string> = new Set(['workouts', 'shares', 'workout_medi
  */
 export function createServerViews(qc: QueryClient, userId: string): {
   changed: (root: string) => void;
-  /** Something between you and others changed on the server (`social`): a request, a friendship, what a friend did. */
+  /** Something between you and others changed on the server (`social`), or may have while no hint could come: what is on screen is read again, however lately it was. */
   people: () => void;
-  /** Hints may have been missed (the app came to the front, the channel joined): what waits for your answer is asked for again, however lately it was read. */
-  waiting: () => void;
 } {
   const pending = new Set<string>();
+  let soon: ReturnType<typeof setTimeout> | undefined;
   const flush = () => {
     const kinds = [...pending];
     pending.clear();
@@ -47,7 +49,12 @@ export function createServerViews(qc: QueryClient, userId: string): {
       if (pending.size === 0) queueMicrotask(flush);
       pending.add(root);
     },
-    people: () => void again({ queryKey: socialKeys.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' }),
-    waiting: () => void Promise.all([again({ queryKey: socialKeys.requests }), again({ queryKey: socialKeys.notifications })]),
+    people() {
+      clearTimeout(soon);
+      soon = setTimeout(() => {
+        // While the user's own tap on someone is on its way, its end reads the same again.
+        if (qc.isMutating({ mutationKey: ['social', 'relation'] }) === 0) void again({ queryKey: socialKeys.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' });
+      }, SETTLE_MS);
+    },
   };
 }

@@ -27,13 +27,13 @@ export async function askForNotifications(): Promise<boolean> {
   }
 }
 
-/** Phone-only marker: the question was asked (drafts table, kind/id). */
-const ASKED = ['notifications', 'asked'] as const;
+/** Phone-only markers: where the question was asked (drafts table, kind/id). */
+const ASKED = { workout: 'asked', network: 'asked-network' } as const;
 
-/** The question unasked for, once per person: at the first workout, or the first look at Network, whichever comes first. */
-export function askForNotificationsOnce(engine: { drafts: { get: (kind: string, id: string) => unknown; put: (kind: string, id: string, value: string) => void } }): void {
-  if (engine.drafts.get(...ASKED)) return;
-  engine.drafts.put(...ASKED, new Date().toISOString());
+/** The question unasked for, once per person at the first workout and once at the first look at Network: a no to one may be a yes to the other. */
+export function askForNotificationsOnce(engine: { drafts: { get: (kind: string, id: string) => unknown; put: (kind: string, id: string, value: string) => void } }, where: keyof typeof ASKED): void {
+  if (engine.drafts.get('notifications', ASKED[where])) return;
+  engine.drafts.put('notifications', ASKED[where], new Date().toISOString());
   void askForNotifications();
 }
 

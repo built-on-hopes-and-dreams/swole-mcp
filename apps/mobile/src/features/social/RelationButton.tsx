@@ -28,7 +28,7 @@ export function RelationButton({ user, compact }: { user: Pick<UserCard, 'id' | 
   const busy = send.isPending || answer.isPending || cancel.isPending || remove.isPending;
 
   const press = async () => {
-    if (action === 'request') send.mutate({ username: user.username }, { onSuccess: () => void askForFriendPushes() });
+    if (action === 'request') send.mutate({ username: user.username, userId: user.id }, { onSuccess: () => void askForFriendPushes() });
     else if (action === 'accept' && user.requestId) answer.mutate({ id: user.requestId, accept: true, userId: user.id }, { onSuccess: () => void askForFriendPushes() });
     else if (action === 'cancel' && user.requestId) {
       const id = user.requestId;

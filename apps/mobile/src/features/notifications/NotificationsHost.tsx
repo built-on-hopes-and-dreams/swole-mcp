@@ -47,7 +47,7 @@ export function NotificationsHost() {
     let had = activeWorkout.getState().workout?.id ?? null;
     return activeWorkout.subscribe((s) => {
       const id = s.workout?.id ?? null;
-      if (id && id !== had) askForNotificationsOnce(engine);
+      if (id && id !== had) askForNotificationsOnce(engine, 'workout');
       had = id;
     });
   }, [activeWorkout, engine]);

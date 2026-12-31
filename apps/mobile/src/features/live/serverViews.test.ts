@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { createServerViews } from './serverViews';
+import { SETTLE_MS, createServerViews } from './serverViews';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const THEM = '22222222-2222-4222-8222-222222222222';
@@ -84,15 +84,22 @@ test("a new version of the profile reads again whether you are a minor (the serv
   assert.ok(!b.stale().includes('social/me'), 'only the profile moves it');
 });
 
-test('something between you and others: every card of them is read again, never your own settings; coming back asks for what waits', async () => {
+test('something between you and others: hints that come together read every card of them once, never your own settings', async () => {
   const keys = [['social', 'requests'], ['social', 'notifications'], ['social', 'friends'], ['social', 'profile', 'ines', null], ['social', 'search', 'ines'], ['social', 'me'], ['agents']];
-  const old = async (ask: 'people' | 'waiting') => {
-    const qc = new QueryClient();
+  const later = () => new Promise((r) => setTimeout(r, SETTLE_MS + 50));
+  const old = async (qc: QueryClient) => {
+    const views = createServerViews(qc, ME);
     for (const key of keys) qc.setQueryData(key, 1);
-    createServerViews(qc, ME)[ask]();
-    await settle();
+    views.people();
+    views.people();
+    await later();
     return keys.filter((key) => qc.getQueryState(key)?.isInvalidated).map((key) => key.join('/'));
   };
-  assert.deepEqual(await old('people'), ['social/requests', 'social/notifications', 'social/friends', 'social/profile/ines/', 'social/search/ines']);
-  assert.deepEqual(await old('waiting'), ['social/requests', 'social/notifications']);
+  assert.deepEqual(await old(new QueryClient()), ['social/requests', 'social/notifications', 'social/friends', 'social/profile/ines/', 'social/search/ines']);
+  const qc = new QueryClient();
+  let finish = () => {};
+  const tap = qc.getMutationCache().build(qc, { mutationKey: ['social', 'relation', 'request'], mutationFn: () => new Promise<void>((r) => (finish = r)) }).execute(undefined);
+  assert.deepEqual(await old(qc), [], 'your own tap reads them again when it ends');
+  finish();
+  await tap;
 });

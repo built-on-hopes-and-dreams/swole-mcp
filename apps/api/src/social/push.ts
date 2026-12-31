@@ -51,15 +51,9 @@ export function pushMessages(claims: readonly PushClaim[]): PushMessage[] {
   });
 }
 
-/** Expo took this message; what Google or Apple then said of it is asked for by this id, a little later. */
-export interface PushTicket {
-  id: string;
-  token: string;
-}
-
-export type PushSender = (messages: PushMessage[]) => Promise<{ deadTokens: string[]; tickets?: PushTicket[] }>;
-/** What became of messages Expo took: those with no answer yet, and the phones that are gone. */
-export type ReceiptReader = (tickets: readonly PushTicket[]) => Promise<{ waiting: PushTicket[]; deadTokens: string[] }>;
+export type PushSender = (messages: PushMessage[]) => Promise<{ deadTokens: string[]; /** Expo's name for each message it took: what Google or Apple then said of it is asked for by this. */ tickets?: string[] }>;
+/** Reads what became of messages Expo took, and gives back those with no answer yet. */
+export type ReceiptReader = (tickets: readonly string[]) => Promise<string[]>;
 
 /**
  * Sends the pushes of these notifications (a `push` job, which app.social_notify queues with every
@@ -79,13 +73,17 @@ export async function deliverPushes(store: Pick<SocialStore, 'duePushes' | 'mark
   await store.askReceiptsLater(tickets);
 }
 
-/** Reads what became of these; the ones without an answer yet are asked for again, by the job failing. */
-export async function readReceipts(store: Pick<SocialStore, 'dropPushTokens'>, read: ReceiptReader, tickets: readonly PushTicket[]): Promise<void> {
-  const { waiting, deadTokens } = await read(tickets);
-  await store.dropPushTokens(deadTokens);
-  if (waiting.length) throw new Error(`no receipt yet for ${waiting.length} of ${tickets.length}`);
+/** When they are asked for, seconds after the send and after each look: soon, while the server is awake, then as late as Expo advises. After the last, no more. */
+export const RECEIPTS_AFTER_S = [30, 300, 1200, 7200] as const;
+
+/** Reads what became of these; those without an answer yet are asked for again later, by a job of their own. A phone that is gone is told by the next send. */
+export async function readReceipts(store: Pick<SocialStore, 'askReceiptsLater'>, read: ReceiptReader, tickets: readonly string[], look: number): Promise<void> {
+  const waiting = await read(tickets);
+  if (look + 1 < RECEIPTS_AFTER_S.length) await store.askReceiptsLater(waiting, look + 1);
 }
 
+/** The jobs run one after another: one that never ends would hold up the rest. */
+const EXPO_MS = 30_000;
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 /**
@@ -97,18 +95,19 @@ export const expoPushSender =
   (fetchImpl: typeof fetch = fetch, accessToken?: string, log: (m: string) => void = (m) => console.error(m)): PushSender =>
   async (messages) => {
     const deadTokens: string[] = [];
-    const tickets: PushTicket[] = [];
+    const tickets: string[] = [];
     for (let i = 0; i < messages.length; i += 100) {
       const batch = messages.slice(i, i + 100);
       const res = await fetchImpl(EXPO_PUSH_URL, {
         method: 'POST',
+        signal: AbortSignal.timeout(EXPO_MS),
         headers: { 'content-type': 'application/json', accept: 'application/json', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
         body: JSON.stringify(batch),
       });
       if (!res.ok) throw new Error(`Expo push failed: ${res.status}`);
       const out = (await res.json()) as { data?: { status: string; id?: string; details?: { error?: string } }[] };
       out.data?.forEach((t, j) => {
-        if (t.id) tickets.push({ id: t.id, token: batch[j]!.to });
+        if (t.id) tickets.push(t.id);
         if (t.status !== 'error') return;
         if (t.details?.error === 'DeviceNotRegistered') deadTokens.push(batch[j]!.to);
         else log(`Expo refused a push: ${t.details?.error ?? 'no reason given'}`);
@@ -128,19 +127,18 @@ export const expoReceipts =
   async (tickets) => {
     const res = await fetchImpl(EXPO_RECEIPTS_URL, {
       method: 'POST',
+      signal: AbortSignal.timeout(EXPO_MS),
       headers: { 'content-type': 'application/json', accept: 'application/json', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
-      body: JSON.stringify({ ids: tickets.map((t) => t.id) }),
+      body: JSON.stringify({ ids: tickets }),
     });
     if (!res.ok) throw new Error(`Expo receipts failed: ${res.status}`);
     const { data = {} } = (await res.json()) as { data?: Record<string, { status: string; details?: { error?: string } }> };
-    const deadTokens: string[] = [];
     let taken = 0;
     for (const t of tickets) {
-      const r = data[t.id];
+      const r = data[t];
       if (r?.status === 'ok') taken++;
-      else if (r?.details?.error === 'DeviceNotRegistered') deadTokens.push(t.token);
       else if (r) log(`A push did not reach the phone's own service: ${r.details?.error ?? 'no reason given'}`);
     }
     if (taken) log(`${taken} ${taken === 1 ? 'push' : 'pushes'} reached the phone's own service`);
-    return { waiting: tickets.filter((t) => !data[t.id]), deadTokens };
+    return tickets.filter((t) => !data[t]);
   };

@@ -89,7 +89,7 @@ export function createUserScope(files: UserFiles, services: ScopeServices): User
   live.onCatchUp(() => void engine.sync());
   // A friend request, an answer to yours, a cheer: shown on whatever is open, the moment it happens (ADR 0105).
   live.on('social', serverViews.people);
-  live.onCatchUp(serverViews.waiting);
+  live.onCatchUp(serverViews.people);
   const library = createExerciseLibrary(engine);
   const liveRecords = createLiveRecords(engine, library);
   const activeWorkout = createActiveWorkoutStore(engine, { onBackground: services.onBackground });

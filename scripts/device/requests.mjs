@@ -51,14 +51,18 @@ await use(async () => {
   await asks(omar);
   await shows(/^Omar Haddad/, 'a-second-one-on-the-page');
 
-  // Taken back while the app is away, and asked again: true the moment it is opened.
+  // Taken back while the app is away: true the moment it is opened.
   sh('input', 'keyevent', '3');
   await wait(3000);
   const { sent } = await omar.api('GET', '/v1/social/requests');
   await omar.api('DELETE', `/v1/social/requests/${sent[0].id}`);
   await wait(3000);
   open();
-  for (const end = Date.now() + SOON_S * 1000; seen().some(like(/^Omar Haddad/)); await wait(300)) expect(Date.now() < end, 'a request taken back still shows after the app came back');
+  for (const end = Date.now() + SOON_S * 1000; ; await wait(300)) {
+    const now = seen();
+    if (now.some(like(/^Nina Osei/)) && !now.some(like(/^Omar Haddad/))) break;
+    expect(Date.now() < end, 'a request taken back still shows after the app came back');
+  }
 
   // From this phone, with the server out of reach, then in reach.
   go('/social/u/priyawaits');
@@ -66,10 +70,19 @@ await use(async () => {
   reached(3000, false);
   tap(await find(/^Add friend$/));
   for (const end = Date.now() + 20_000; Date.now() < end; await wait(300)) expect(!seen().some(like(/^Requested$/)), 'a request the server never had reads as sent');
+  await find(/^Add friend$/);
   picture('not-sent');
   reached(3000, true);
   tap(await find(/^Add friend$/, { ms: 120_000 }));
-  await find(/^Requested$/, { ms: 60_000 });
+  let on = false;
+  for (const end = Date.now() + 60_000; ; await wait(100)) {
+    const now = seen();
+    if (now.some(like(/^Requested$/))) break;
+    const add = now.some(like(/^Add friend$/));
+    expect(!(on && add), 'after "Sending…" the button asks to send it again');
+    on ||= now.some(like(/^Sending/));
+    expect(Date.now() < end, 'the request never read as sent');
+  }
   picture('sent');
   const { incoming } = await priya.api('GET', '/v1/social/requests');
   expect(incoming.length === 1, 'a request that reads as sent is not there for the one it is for');

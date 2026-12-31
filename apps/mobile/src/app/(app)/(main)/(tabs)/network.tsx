@@ -22,7 +22,7 @@ import { useUserScope } from '../../../../user/UserScope';
 export default function Network() {
   const { engine } = useUserScope();
   // Asked here too: someone who only receives requests never does what else asks (ADR 0105).
-  useFocusEffect(useCallback(() => askForNotificationsOnce(engine), [engine]));
+  useFocusEffect(useCallback(() => askForNotificationsOnce(engine, 'network'), [engine]));
   const refresh = useSocialRefresh();
   return (
     <TabScreen tab="network" refresh={refresh} top={<Top />}>

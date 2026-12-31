@@ -1,6 +1,8 @@
 /**
  * Keeps the server's push token for this phone right (ADR 0029), RN-free. One user's at a time: the one whose data is open.
  */
+import { answered } from '../../lib/answered';
+
 export interface PushPhone {
   /** What the server knows this phone as. */
   deviceId: string;
@@ -26,25 +28,6 @@ export const SIGN_OUT_MS = 2_000;
 export const AGAIN_MS = 30_000;
 export const AGAIN_MAX_MS = 15 * 60_000;
 
-/** `run` with an end: rejects, and aborts it, when it has no answer in time. */
-async function answered<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const c = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      run(c.signal),
-      new Promise<never>((_, no) => {
-        timer = setTimeout(() => {
-          no(new Error('no answer in time'));
-          c.abort();
-        }, ANSWER_MS);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** One user's phone, from the data opening until it closes or they sign out. */
 function register(d: PushDeps, phone: PushPhone) {
   let over = false;
@@ -57,12 +40,12 @@ function register(d: PushDeps, phone: PushPhone) {
   let out: Promise<void> | null = null;
 
   const attempt = async (): Promise<void> => {
-    const token = await answered(() => d.token());
+    const token = await answered(ANSWER_MS, () => d.token());
     if (!token || over) return;
     // The server takes a token only for a phone it knows, and on a new sign-in the first sync tells it.
     await phone.sync();
     if (over) return;
-    out = answered((signal) => d.send(phone.deviceId, token, signal));
+    out = answered(ANSWER_MS, (signal) => d.send(phone.deviceId, token, signal));
     await out.finally(() => (out = null));
     taken = true;
   };
@@ -114,7 +97,7 @@ function register(d: PushDeps, phone: PushPhone) {
         clearTimeout(late);
         if (!ended) return;
       }
-      await answered((signal) => d.send(phone.deviceId, null, signal));
+      await answered(ANSWER_MS, (signal) => d.send(phone.deviceId, null, signal));
     },
   };
 }

@@ -7,7 +7,8 @@ import { buildApp } from '../app.js';
 import { PG_BIN } from '../db/pg-harness.js';
 import { u } from '../db/sql-fixtures.js';
 import { startKit, type Kit } from '../db/test-kit.js';
-import type { PushMessage, PushTicket } from '../social/push.js';
+import type { PushMessage } from '../social/push.js';
+import { RECEIPTS_AFTER_S } from '../social/push.js';
 import { pgSocialStore } from '../social/store.js';
 import { drain } from './worker.js';
 
@@ -25,11 +26,11 @@ describe('the jobs worker (review 1, finding 5)', { skip: PG_BIN ? false : 'no P
     openTransactions.push(Number(kit.pg.sql(`select count(*) from pg_stat_activity where state like 'idle in transaction%' and pid <> pg_backend_pid();`)));
     if (down) throw new Error('Expo push failed: 503');
     sent.push(...messages);
-    return { deadTokens: [], tickets: messages.map((m, i) => ({ id: `ticket-${i}`, token: m.to })) };
+    return { deadTokens: [], tickets: messages.map((_, i) => `ticket-${i}`) };
   };
-  const asked: PushTicket[][] = [];
-  let answer: { waiting: PushTicket[]; deadTokens: string[] } = { waiting: [], deadTokens: [] };
-  const receipts = async (tickets: readonly PushTicket[]) => (asked.push([...tickets]), answer);
+  const asked: string[][] = [];
+  let waiting: string[] = [];
+  const receipts = async (tickets: readonly string[]) => (asked.push([...tickets]), waiting);
   const jobs = () => drain({ db: () => kit.db, social: pgSocialStore(() => kit.db, (p) => p), push, receipts, storage: async () => {}, log: app.log });
   const job = (kind: string) =>
     kit.pg.json<{ attempts: number; done: boolean; dead: boolean; error: string | null } | null>(
@@ -69,21 +70,18 @@ describe('the jobs worker (review 1, finding 5)', { skip: PG_BIN ? false : 'no P
     assert.deepEqual(openTransactions, [0, 0], 'no database transaction waits on the send');
   });
 
-  test('what Expo took is asked after: again while there is no answer, and a phone that is gone is dropped', async () => {
-    const token = () => kit.pg.sql(`select coalesce(push_token, 'none') from app.devices where owner_id = '${B}';`);
-    const due = () => kit.pg.sql(`update private.jobs set run_after = now() where payload ? 'tickets' and done_at is null;`);
-    const [ticket] = [{ id: 'ticket-0', token: 'ExponentPushToken[bert]' }];
+  test('what Expo took is asked after: again, a few times, for what has no answer yet, and never as a failure; no token is kept', async () => {
+    const open = `payload ? 'tickets' and done_at is null`;
+    const due = () => kit.pg.sql(`update private.jobs set run_after = now() where ${open};`);
     assert.equal(await jobs(), 0, 'not at once: Google has not answered yet');
-    due();
-    answer = { waiting: [ticket!], deadTokens: [] };
-    assert.equal(await jobs(), 1);
-    assert.deepEqual(asked, [[ticket]]);
-    assert.equal(kit.pg.sql(`select last_error from private.jobs where payload ? 'tickets';`), 'no receipt yet for 1 of 1');
-    due();
-    answer = { waiting: [], deadTokens: [ticket!.token] };
-    assert.equal(await jobs(), 1);
-    assert.equal(token(), 'none');
-    assert.equal(kit.pg.sql(`select done_at is not null from private.jobs where payload ? 'tickets';`), 't');
+    waiting = ['ticket-0'];
+    for (let look = 0; look < RECEIPTS_AFTER_S.length; look++) {
+      assert.equal(kit.pg.sql(`select payload::text from private.jobs where ${open};`), `{"look": ${look}, "tickets": ["ticket-0"]}`);
+      due();
+      assert.equal(await jobs(), 1);
+    }
+    assert.equal(asked.length, RECEIPTS_AFTER_S.length);
+    assert.equal(kit.pg.sql(`select count(*) from private.jobs where ${open} or (payload ? 'tickets' and last_error is not null);`), '0', 'left alone after the last look');
   });
 
   test('a job that fails its last allowed attempt is dead: kept with its error, never claimed again', async () => {

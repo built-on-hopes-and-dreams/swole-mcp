@@ -5,7 +5,7 @@
 // the outcome. It also drops change sets past their keep date (sync.purge_expired).
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../db/client.js';
-import { deliverPushes, readReceipts, type PushSender, type PushTicket, type ReceiptReader } from '../social/push.js';
+import { deliverPushes, readReceipts, type PushSender, type ReceiptReader } from '../social/push.js';
 import type { SocialStore } from '../social/store.js';
 
 export interface Job {
@@ -40,7 +40,7 @@ export async function runJob(job: Job, d: WorkerDeps): Promise<void> {
       return;
     case 'push':
       // One to send, or what became of ones sent.
-      if (Array.isArray(p.tickets)) return readReceipts(d.social, d.receipts, p.tickets as PushTicket[]);
+      if (Array.isArray(p.tickets)) return readReceipts(d.social, d.receipts, p.tickets as string[], Number(p.look));
       await deliverPushes(d.social, d.push, (p.notificationIds as string[] | undefined) ?? []);
       return;
     case 'notify':

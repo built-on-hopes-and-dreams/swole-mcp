@@ -45,6 +45,7 @@ export async function pushKey(token, { owner, slug, android }, fetchFn = fetch) 
   try {
     const res = await fetchFn('https://api.expo.dev/graphql', {
       method: 'POST',
+      signal: AbortSignal.timeout(10_000),
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ query, variables: { app: `@${owner}/${slug}`, id: android.package } }),
     });
