@@ -17,12 +17,14 @@ await push(['update_profile', { displayName: LIFTER.name, units: { system: 'metr
 await push(['complete_onboarding', { birthDate: '1998-04-12', sex: 'male', measurements: [{ kind: 'weight', value: 78.4 }, { kind: 'height', value: 1.78 }], at: ago(60) }]);
 
 const PUSH = [['cat-bench', sets(4, { load: 80, reps: 8 })], ['cat-barbell-shoulder-press', sets(3, { load: 45, reps: 8 })], ['cat-triceps-pushdown', sets(3, { load: 25, reps: 12 })]];
+/** The last push day: more on the pushdown than ever before, so its sets hold records. */
+const PUSH_BEST = [...PUSH.slice(0, 2), ['cat-triceps-pushdown', sets(3, { load: 27.5, reps: 12 })]];
 const PULL = [['cat-barbell-deadlift', sets(3, { load: 130, reps: 5 })], ['cat-lat-pulldown', sets(4, { load: 60, reps: 10 })], ['cat-dumbbell-alternate-bicep-curl', sets(3, { load: 14, reps: 12 })]];
 const LEGS = [['cat-squat', sets(4, { load: 100, reps: 6 })], ['cat-standing-barbell-calf-raise', sets(4, { load: 60, reps: 15 })]];
 const RUN = [['cat-running-treadmill', sets(1, { distance: 5200, duration: 1680 })]];
 /** [days ago, name, hours, exercises]. The last week holds more than the one before; the two before that, less. */
 const LOG = [
-  [0.4, 'Push day', 1.1, PUSH], [2, 'Pull day', 1.2, PULL], [3.5, 'Easy run', 0.5, RUN], [5, 'Leg day', 1, LEGS],
+  [0.4, 'Push day', 1.1, PUSH_BEST], [2, 'Pull day', 1.2, PULL], [3.5, 'Easy run', 0.5, RUN], [5, 'Leg day', 1, LEGS],
   [8, 'Push day', 1, PUSH], [10, 'Pull day', 1.1, PULL],
   [16, 'Leg day', 1, LEGS], [18, 'Push day', 1, PUSH], [21, 'Easy run', 0.6, RUN], [25, 'Pull day', 1, PULL], [28, 'Leg day', 1.1, LEGS],
   [35, 'Push day', 1, PUSH], [41, 'Pull day', 1, PULL], [48, 'Leg day', 1, LEGS],

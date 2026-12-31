@@ -2,7 +2,7 @@
  * An exercise's history on the phone (training.mjs, look.mjs), opened over a running workout: a tap on a session opens that workout with
  * this exercise's card at the top, and Back leads through the history to the running workout, as it was. Says what is wrong.
  */
-import { H, find, go, like, picture, scrollTo, seen, sh, tap, wait } from './phone.mjs';
+import { H, find, go, like, picture, seen, sh, tap, wait } from './phone.mjs';
 
 const back = async () => {
   sh('input', 'keyevent', '4');
@@ -17,13 +17,10 @@ export async function history() {
   // The last exercise of a push day: its card is far from the top of that workout.
   go('/exercise/cat-triceps-pushdown');
   tap(await find(/^Your history$/));
-  await find(/^Push day, \w{3}, \d+ \w{3}/);
+  // The last one lifted more than ever before (seed.mjs): its sets hold records.
+  const session = await find(/^Push day, \w{3}, \d+ \w{3}, \d+ PRs?, best gold, Set 1 27\.5 kg × 12 reps, Gold medal/);
   await wait(1500);
   picture('history');
-  // The weights never went up, so the first time holds the records.
-  const session = await scrollTo(/^Push day, .*Set 1 25 kg × 12 reps, Gold medal/, 0.35, 0.95);
-  await wait(800);
-  picture('history-medals');
   tap(session);
   await find(/^Triceps Pushdown, 3 sets/);
   await wait(3500);
