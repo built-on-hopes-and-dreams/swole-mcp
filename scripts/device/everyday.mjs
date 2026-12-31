@@ -384,14 +384,18 @@ await use(async () => {
     tap(await scrollTo(/^Comment(, \d+)?$/, 0.3));
     await find(/^Post$/);
     await wait(1500);
-    // The last thing on the page, so it can stand right at the foot.
-    tap(await scrollTo(/^Add a comment$/, 0.4, 0.97));
+    // The last thing on the page: it can stand right at the foot, and a running workout's bar floats over it until the page is at its end.
+    const end = async () => {
+      await scrollTo(/^Add a comment$/, 0.4, 0.97);
+      for (let i = 0; i < 2; i++) {
+        drag(W * 0.1, H * 0.6, W * 0.1, H * 0.2, 500);
+        await wait(700);
+      }
+    };
+    await end();
+    await press(/^Add a comment$/);
     await write(/^Add a comment$/, 'Nice work');
-    // The last thing on the page: a running workout's bar floats over it until the page is at its end.
-    for (let i = 0; i < 2; i++) {
-      drag(W * 0.1, H * 0.6, W * 0.1, H * 0.2, 500);
-      await wait(700);
-    }
+    await end();
     await press(/^Send comment$/);
     await saved('the comment', `select count(*) from app.comments where user_id = '${me}' and body = 'Nice work'`, (v) => v === '1');
     picture('comment-posted');
