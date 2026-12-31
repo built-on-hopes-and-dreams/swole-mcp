@@ -208,7 +208,7 @@ export interface ThemeTokens {
     ring: number;
     /** A day's "logged" dot under the calendar sheet's date. */
     calendarDot: number;
-    /** An icon under a day's number (food, sleep, a weigh-in). */
+    /** The mark above a day's number (a workout done, planned, missed). */
     dayMark: number;
     /** A checkbox inside a row (the Food day's "Everything I ate is logged"). */
     checkSmall: number;

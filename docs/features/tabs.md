@@ -7,8 +7,8 @@
 Five tabs on a floating piece of glass, the pill: Network, Lifestyle, Dashboard, Progress, Library. The app
 opens on Dashboard. The pill goes away as a page is scrolled down and comes back on the way up and at the top (ADR 0106).
 Tap a button to open its tab (ADR 0043, 0064: no swiping); tap the open one to go to the top of its page. Dashboard shows a month of training as a calendar: tap a day for what was
-done on it or is planned for it, then a workout to open it; under each day, an icon for food, sleep and a weigh-in,
-with their key under the month (ADR 0098). Lifestyle shows one day of food, sleep, body and
+done on it or is planned for it, then a workout to open it; a green tick above each day with a workout done, an empty ring
+above a planned one (ADR 0113). Lifestyle shows one day of food, sleep, body and
 steps (behind the health-data consent on first use). Progress shows training over 4 or 12
 weeks: the weeks, the lifts, the muscles and the latest workouts (ADR 0093).
 

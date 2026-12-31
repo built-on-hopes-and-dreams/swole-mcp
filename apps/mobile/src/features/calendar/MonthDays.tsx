@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
-import { contrastRatio, mixColor, type DateKey } from '@swole/shared';
-import { useTheme } from '../../theme/ThemeProvider';
+import type { DateKey } from '@swole/shared';
+import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Columns } from '../../ui/Columns';
 import { Body, Label } from '../../ui/Text';
 import { monthGrid, type MonthKey } from './month';
@@ -11,26 +11,26 @@ const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /** What a day looks like. A day left out is a plain number. */
 export interface DayLook {
-  /** Filled with the accent, from 0 (not) to 1 (all of it): something was done. */
-  fill?: number;
-  /** A dashed outline: something is planned. */
-  ring?: boolean;
-  /** Something planned did not happen. */
-  missed?: boolean;
+  /** What stands above the number: a green tick in a ring (a workout done), an empty ring (one planned), a cross (one missed), or a dot (something is there). */
+  mark?: 'done' | 'planned' | 'missed' | 'dot';
   /** Nothing to press. */
   off?: boolean;
-  /** Under the number, drawn in the colour the number has. `room`: how wide the inside of a day is. */
-  marks?: (color: string, room: number) => ReactNode;
   /** What it says besides the date, for a screen reader. */
   says?: string;
 }
 
-/** Six weeks of days under their weekday letters: the one calendar of the app, for training, a routine, and picking a day. */
+/**
+ * Six weeks of days under their weekday letters: the one calendar of the app, for training, a routine, and picking a day. Today's number
+ * stands on the accent, the day chosen on a soft field, and at most one mark above each number, in a place every day keeps free, so
+ * the numbers of a week stand on one line.
+ */
 export function MonthDays({ month, today, selected, onSelect, lookOf }: { month: MonthKey; today: DateKey; selected: DateKey | null; onSelect: (d: DateKey) => void; lookOf: (d: DateKey) => DayLook | undefined }) {
   const t = useTheme();
-  // A day's inside, from the width the month is given; until it is laid out, from a card's on this phone.
-  const [width, setWidth] = useState(useWindowDimensions().width - 4 * t.space.md);
-  const room = width / 7 - t.space.xs - 2 * t.effects.stroke;
+  const { width: screen, fontScale } = useWindowDimensions();
+  // From the width the month is given; until it is laid out, from a card's on this phone.
+  const [width, setWidth] = useState(screen - 4 * t.space.md);
+  // A number's place grows with the phone's text as far as its column goes.
+  const place = Math.min(width / 7 - t.space.xs, NUMBER * Math.max(1, fontScale));
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -42,23 +42,19 @@ export function MonthDays({ month, today, selected, onSelect, lookOf }: { month:
       </View>
       <Columns of={7}>
         {monthGrid(month).map(({ day, inMonth }) => (
-          <DayCell key={day} day={day} inMonth={inMonth} today={day === today} selected={day === selected} look={lookOf(day) ?? PLAIN} room={room} onPress={() => onSelect(day)} />
+          <DayCell key={day} day={day} inMonth={inMonth} today={day === today} selected={day === selected} look={lookOf(day) ?? PLAIN} place={place} onPress={() => onSelect(day)} />
         ))}
       </Columns>
     </View>
   );
 }
 const PLAIN: DayLook = {};
+/** A number's place at the phone's usual text size: a circle, so today's is round. */
+const NUMBER = 24;
 const NUMBER_LINE = 18;
 
-function DayCell({ day, inMonth, today, selected, look: { fill = 0, ring, missed, off, marks, says }, room, onPress }: { day: DateKey; inMonth: boolean; today: boolean; selected: boolean; look: DayLook; room: number; onPress: () => void }) {
+function DayCell({ day, inMonth, today, selected, look: { mark, off, says }, place, onPress }: { day: DateKey; inMonth: boolean; today: boolean; selected: boolean; look: DayLook; place: number; onPress: () => void }) {
   const t = useTheme();
-  // The number follows the phone's text size as far as a mark still fits under it.
-  const textMax = Math.max(1, (room - t.size.dayMark) / NUMBER_LINE);
-  // The fill runs from the surface to the full accent; its text takes whichever ink reads better on it.
-  const on = fill > 0 ? mixColor(t.colors.surface, t.colors.accent, fill) : 'transparent';
-  const plain = missed ? t.colors.danger : today ? t.colors.accent : off ? t.colors.inkMuted : t.colors.ink;
-  const ink = fill === 0 ? plain : contrastRatio(t.colors.onAccent, on) > contrastRatio(t.colors.ink, on) ? t.colors.onAccent : t.colors.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -66,53 +62,31 @@ function DayCell({ day, inMonth, today, selected, look: { fill = 0, ring, missed
       accessibilityLabel={[`${today ? 'Today, ' : ''}${dayDate(day)}`, says].filter(Boolean).join(', ')}
       disabled={off}
       onPress={onPress}
-      // As tall as its column is wide.
-      style={{ aspectRatio: 1, padding: t.space.xs / 2 }}
+      style={{ padding: t.space.xxs }}
     >
       {({ pressed }) => (
-        <View
-          style={{
-            flex: 1,
-            borderRadius: t.radius.sm,
-            backgroundColor: pressed && fill === 0 ? t.colors.raised : on,
-            borderWidth: t.effects.stroke,
-            borderStyle: ring && !selected ? 'dashed' : 'solid',
-            borderColor: selected ? t.colors.ink : ring ? t.colors.accent : 'transparent',
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: inMonth ? 1 : t.effects.faded,
-          }}
-        >
-          <Body weight={today || fill > 0 || ring ? '700' : '400'} maxFontSizeMultiplier={textMax} style={{ color: ink, lineHeight: NUMBER_LINE }}>
-            {String(Number(day.slice(8)))}
-          </Body>
-          {marks?.(ink, room)}
+        <View style={{ alignItems: 'center', gap: t.space.xxs, paddingVertical: t.space.xxs, borderRadius: t.radius.sm, backgroundColor: selected ? t.colors.accentSoft : pressed ? t.colors.raised : 'transparent', opacity: inMonth ? 1 : t.effects.faded }}>
+          <View style={{ height: t.size.dayMark, justifyContent: 'center' }}>{mark ? <Mark is={mark} /> : null}</View>
+          <View style={{ width: place, height: place, borderRadius: t.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: today ? t.colors.accent : 'transparent' }}>
+            <Body numberOfLines={1} weight={today ? '700' : '500'} maxFontSizeMultiplier={Math.max(1, place / NUMBER)} style={{ color: today ? t.colors.onAccent : off ? t.colors.inkMuted : t.colors.ink, lineHeight: NUMBER_LINE }}>
+              {String(Number(day.slice(8)))}
+            </Body>
+          </View>
         </View>
       )}
     </Pressable>
   );
 }
 
-/** What the looks mean, on one line or more under the month. */
-export function MonthKeyRow({ children }: { children: ReactNode }) {
+function Mark({ is }: { is: NonNullable<DayLook['mark']> }) {
   const t = useTheme();
+  const size = t.size.dayMark;
+  if (is === 'missed') return <Glyph name="close" size={size} color={t.colors.danger} />;
+  if (is === 'dot') return <View style={{ width: t.size.calendarDot, height: t.size.calendarDot, borderRadius: t.radius.pill, backgroundColor: t.colors.accent }} />;
+  const done = is === 'done';
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: t.space.md, rowGap: t.space.xs, marginTop: t.space.sm }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {children}
-    </View>
-  );
-}
-
-/** One of them: a small day as it looks, or a mark, and its name. */
-export function KeyItem({ look, mark, label }: { look?: Pick<DayLook, 'fill' | 'ring'>; mark?: ReactNode; label: string }) {
-  const t = useTheme();
-  const s = t.type.caption;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-      {mark ?? (
-        <View style={{ width: s, height: s, borderRadius: t.radius.sm / 2, borderWidth: t.effects.stroke, borderStyle: look?.ring ? 'dashed' : 'solid', borderColor: look?.ring ? t.colors.accent : 'transparent', backgroundColor: look?.fill ? t.colors.accent : 'transparent' }} />
-      )}
-      <Label>{label}</Label>
+    <View style={{ width: size, height: size, borderRadius: t.radius.pill, borderWidth: done ? t.effects.stroke : t.effects.hairline, borderColor: done ? t.colors.done : t.colors.inkMuted, alignItems: 'center', justifyContent: 'center' }}>
+      {done ? <Glyph name="check" size={size * 0.65} color={t.colors.done} /> : null}
     </View>
   );
 }

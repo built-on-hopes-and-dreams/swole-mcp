@@ -46,7 +46,7 @@ export function DayGrid({
         onSelect={onPick}
         lookOf={(d) => ({
           off: (!!max && d > max) || (!!min && d < min),
-          marks: marked.has(d) ? () => <View style={{ width: t.size.calendarDot, height: t.size.calendarDot, borderRadius: t.radius.pill, backgroundColor: t.colors.accent }} /> : undefined,
+          mark: marked.has(d) ? 'dot' : undefined,
           says: marked.has(d) ? markLabel : undefined,
         })}
       />

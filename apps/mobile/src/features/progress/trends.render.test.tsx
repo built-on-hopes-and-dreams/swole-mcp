@@ -173,12 +173,11 @@ test('a line is one curve through its readings, dashed where nothing was measure
   assert.deepEqual(await chart(40, 41), [[1, false]]);
 });
 
-test('Muscles: the five most worked, then all', async (t) => {
+test('Muscles: every one trained, the most worked first, with nothing to open', async (t) => {
   const focus = [30, 20, 15, 14, 12, 9].map((n, i) => ({ groupId: `g${i}`, label: `Group ${i}`, share: n / 100 }));
   const r = await render(t, <MuscleShares focus={focus} />);
-  assert.doesNotMatch(words(r), /Group 5/);
-  await act(async () => r.root.findAll((n) => n.props.label === 'Show all 6')[0]!.props.onPress());
-  assert.match(words(r), /Group 5 \| 9%/);
+  assert.match(words(r), /Group 0 \| 30%.*Group 5 \| 9%/);
+  assert.doesNotMatch(words(r), /Show/);
 });
 
 test('Food: the average of the complete days, never of a day logged in part; hidden energy stays hidden', async (t) => {

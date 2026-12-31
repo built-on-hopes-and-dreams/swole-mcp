@@ -22,7 +22,7 @@ export const MEASURES = {
     line: 3,
     ring: 100,
     calendarDot: 4,
-    dayMark: 11,
+    dayMark: 14,
     checkSmall: 24,
     readRow: 28,
     readShare: 44,

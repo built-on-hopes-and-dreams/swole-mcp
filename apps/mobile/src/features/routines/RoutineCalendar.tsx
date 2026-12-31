@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { DateKey, Routine, RoutineDay, RoutineOverview } from '@swole/shared';
-import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { NavList } from '../../ui/NavRow';
 import { PeriodHeader } from '../../ui/PeriodHeader';
 import { Heading } from '../../ui/Section';
-import { KeyItem, MonthDays, MonthKeyRow } from '../calendar/MonthDays';
+import { MonthDays } from '../calendar/MonthDays';
 import { addMonths, monthOf, monthTitle } from '../calendar/month';
 import { PlannedRow } from './PlannedRow';
 import { STATUS_TEXT, dayLabel, templateName } from './format';
 
-/** A routine's days on a calendar (ADR 0098): done filled, planned outlined, missed crossed. A tap on one shows its workout, which opens to be looked at or started. */
+/** A routine's days on a calendar (ADR 0098): done ticked, planned an empty ring, missed crossed. A tap on one shows its workout, which opens to be looked at or started. */
 export function RoutineCalendar({ routine, overview: { days, next }, today, names }: { routine: Routine; overview: RoutineOverview; today: DateKey; names: ReadonlyMap<string, string> }) {
   const t = useTheme();
   const byDay = useMemo(() => {
@@ -45,21 +45,12 @@ export function RoutineCalendar({ routine, overview: { days, next }, today, name
             const has = byDay.get(day);
             if (!has) return { off: true };
             const is = (...s: RoutineDay['status'][]) => has.some((d) => s.includes(d.status));
-            const missed = !is('done') && is('missed', 'skipped');
             return {
-              fill: is('done') ? 1 : 0,
-              ring: is('due', 'upcoming'),
-              missed,
-              marks: missed ? (color) => <Glyph name="close" size={t.size.dayMark} color={color} /> : undefined,
+              mark: is('done') ? 'done' : is('due', 'upcoming') ? 'planned' : 'missed',
               says: has.map((d) => `${templateName(names, d.templateId)}, ${STATUS_TEXT[d.status].toLowerCase()}`).join(', '),
             };
           }}
         />
-        <MonthKeyRow>
-          <KeyItem look={{ fill: 1 }} label="Done" />
-          <KeyItem look={{ ring: true }} label="Planned" />
-          <KeyItem mark={<Glyph name="close" size={t.type.caption} color={t.colors.danger} />} label="Missed" />
-        </MonthKeyRow>
       </Card>
       <Heading title={dayLabel(selected, today)} />
       <NavList>

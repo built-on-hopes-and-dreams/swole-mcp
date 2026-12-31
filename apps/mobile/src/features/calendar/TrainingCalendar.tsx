@@ -28,8 +28,8 @@ import { addMonths, monthOf, monthTitle, trainingDays, type MonthKey } from './m
 import { dayDate } from '../../lib/dates';
 
 /**
- * Home's month of training (ADR 0041). Each day is filled in the accent as hard as it was worked
- * (its done sets against the page's busiest day), and outlined where a routine plans a workout. The arrows step back
+ * Home's month of training (ADR 0041, 0113). A green tick stands above each day with a workout done, an empty ring above one a routine
+ * plans a workout on. The arrows step back
  * to the first month with a workout in it or planned, and forward to the last planned one; the month doesn't scroll sideways, so a sideways swipe on it changes the
  * tab. Tap a day to see what was done on it or is planned for it underneath: each workout's name, when and how long, its
  * headline number and the muscles it worked most; tap one to open it. Everything reads the local
@@ -73,7 +73,7 @@ const NOTHING: readonly PlannedDay[] = [];
 function DayPlan({ day, tz, today, planned }: { day: DateKey; tz: string; today: DateKey; planned: readonly PlannedDay[] }) {
   const t = useTheme();
   const workouts = useMonthWorkouts(monthOf(day), tz);
-  const done = useMemo(() => trainingDays(workouts, tz).get(day)?.workouts ?? [], [workouts, tz, day]);
+  const done = useMemo(() => trainingDays(workouts, tz).get(day) ?? [], [workouts, tz, day]);
   const names = useTemplateNames();
   return (
     <View style={{ gap: t.space.sm }}>

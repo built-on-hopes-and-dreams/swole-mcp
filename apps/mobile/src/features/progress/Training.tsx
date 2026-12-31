@@ -4,7 +4,7 @@
  * recordAchievements, muscleStimulus, the performance series) summed by the shared progress functions; nothing here
  * computes one. Props in, so render tests draw them.
  */
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import type { FocusGroup, ResolvedUnits, TrainingWeek, Week } from '@swole/shared';
 import { formatLength } from '../../lib/elapsed';
@@ -94,23 +94,14 @@ export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOp
   );
 });
 
-/** The groups shown before "All". */
-const FOCUS_FIRST = 5;
-
-/** Each muscle group's share of the range's work, the most-worked first. */
+/** Every muscle group trained in the range and its share of the work, the most-worked first. */
 export const MuscleShares = memo(function MuscleShares({ focus }: { focus: readonly FocusGroup[] }) {
   const t = useTheme();
-  const [all, setAll] = useState(false);
-  const shown = all ? focus : focus.slice(0, FOCUS_FIRST);
   return (
     <View style={{ gap: t.space.md }}>
-      <SectionTitle
-        title="Muscles"
-        about="Each set’s volume split over its exercise’s muscles, as on the body map: a group’s share of all of it."
-        action={focus.length > FOCUS_FIRST ? <TextButton label={all ? 'Show fewer' : `Show all ${focus.length}`} onPress={() => setAll(!all)} /> : undefined}
-      />
+      <SectionTitle title="Muscles" about="Each set’s volume split over its exercise’s muscles, as on the body map: a group’s share of all of it." />
       <Card>
-        {shown.map((g) => (
+        {focus.map((g) => (
           <TargetBar key={g.groupId} label={g.label} value={g.share} target={null} most={focus[0]!.share} text={`${Math.round(g.share * 100)}%`} />
         ))}
       </Card>
