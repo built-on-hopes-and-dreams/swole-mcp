@@ -1,7 +1,7 @@
 // The app step, on Expo: a cloud build (APK) when native code changed since the last one, else an
 // over-the-air update. The app's settings on Expo were written at the start of the deploy (app-settings.mjs),
 // from the same places the API's come from.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +10,8 @@ import { LATEST } from './release.mjs';
 
 const PROFILE = 'preview';
 export const MOBILE = new URL('../../apps/mobile/', import.meta.url);
+/** The app as app.json names it: owner, slug, versions. */
+export const appConfig = () => JSON.parse(readFileSync(new URL('app.json', MOBILE), 'utf8')).expo;
 const cwd = MOBILE;
 // eas-cli is not a repo dependency (its optional TS peer breaks the lockfile across OSes); pinned here.
 export const EAS_CLI = 'npx -y eas-cli@28.3.1';

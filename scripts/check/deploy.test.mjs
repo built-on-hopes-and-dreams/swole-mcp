@@ -7,7 +7,7 @@ import { apiDatabaseUrl, scramVerifier } from '../deploy/api-login.mjs';
 import { checkAll, checkGoogle, pushKey } from '../deploy/check.mjs';
 import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
 import { progress } from '../deploy/app-build.mjs';
-import { appEnv, usable } from '../deploy/mobile.mjs';
+import { appConfig, appEnv, usable } from '../deploy/mobile.mjs';
 import { LATEST, REPO, describe, notes, protocolIn, released } from '../deploy/release.mjs';
 import { line } from '../deploy/recent-saves.mjs';
 import { applySettings, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
@@ -138,6 +138,8 @@ test("Google's keys: a pair it knows is told by its complaint about the made-up 
 
 test('the Firebase key at Expo: there, missing or not known, said and never a reason to stop', async () => {
   const app = { owner: 'o', slug: 's', android: { package: 'com.x' } };
+  const { owner, slug, android } = appConfig();
+  assert.ok(owner && slug && android.package, 'the step reads the app it asks Expo about');
   const says = (body, status = 200) => pushKey('t', app, async () => new Response(JSON.stringify(body), { status }));
   const kept = (...of) => ({ data: { app: { byFullName: { androidAppCredentials: of } } } });
   assert.match(await says(kept({ googleServiceAccountKeyForFcmV1: { id: '1' } })), /has the Firebase key/);

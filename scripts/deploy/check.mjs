@@ -1,11 +1,9 @@
 // The pipeline's first step: every key is there, and each one works, before anything is touched. It only
 // reads. Whether a key may also write can't be seen without writing: docs/ci-cd.md says what to give each.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import postgres from 'postgres';
 import { pathToFileURL } from 'node:url';
 import { need, out, printOnlyMessages, SECRETS } from './lib.mjs';
-import { EAS_CLI, MOBILE } from './mobile.mjs';
+import { EAS_CLI, MOBILE, appConfig } from './mobile.mjs';
 import { findService, readEnv, runningCommit, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
 import { checkReads, checkWrites, link } from './supabase.mjs';
@@ -96,7 +94,7 @@ async function main() {
     EXPO_TOKEN: () => void out(`${EAS_CLI} build:list --platform android --limit 1 --json --non-interactive`, { cwd: MOBILE }),
   });
   console.log('Every key the deploy needs is set and works.');
-  console.log(await pushKey(env.EXPO_TOKEN, JSON.parse(readFileSync(join(MOBILE, 'app.json'), 'utf8')).expo));
+  console.log(await pushKey(env.EXPO_TOKEN, appConfig()));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
