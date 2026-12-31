@@ -34,8 +34,24 @@ const free = () => Number(sh('df', '-k', '/data').trim().split('\n').at(-1).trim
 const fill = (leave) => sh('fallocate', '-l', `${Math.floor(free() - leave)}M`, FILL);
 const THEME = 'Ronin';
 
+/** How long the app takes from nothing to its first frame, ms, and the room it takes on the phone, MB: for the log, to set one build against the other. */
+const weigh = async (name) => {
+  const took = [];
+  for (let i = 0; i < 5; i++) {
+    sh('am', 'force-stop', APP);
+    restarted();
+    await wait(1500);
+    took.push(Number(sh('am', 'start', '-W', '-n', `${APP}/.MainActivity`).match(/TotalTime: (\d+)/)?.[1]));
+    await wait(1500);
+  }
+  const home = sh('pm', 'path', APP).trim().split('\n')[0].replace('package:', '').replace(/\/[^/]+$/, '');
+  console.log(`${name}: first frame after ${took.sort((a, b) => a - b).join(', ')} ms; its files take ${sh('du', '-sm', home).trim().split(/\s/)[0]} MB`);
+};
+
 const store = await releases();
 await use(async () => {
+  await weigh('the live build');
+  await find(/^Start workout$/i, { ms: 120_000 });
   const had = words();
   store.offer({
     release: {
@@ -69,10 +85,11 @@ await use(async () => {
   await find(/^Build 2 is out$/, { ms: 60_000 });
   fill(apk.length / 1e6 / 2);
   await press(INSTALL);
-  await find(/not enough free space|out of space/i, { ms: 180_000 });
+  // The live app, up to build 13, calls it a stopped download; from 14 on it says there is no room, before it starts.
+  await find(/not enough free space|The download stopped/i, { ms: 180_000 });
   picture('too-little-room');
   sh('rm', '-f', FILL);
-  await press(INSTALL);
+  await press(/^Try again$/);
   // The first time, Android asks whether Swole may install apps at all.
   await find(/^Settings$/, { ms: 180_000 });
   picture('android-asks-once');
@@ -128,6 +145,7 @@ await use(async () => {
   go('/body');
   await find(/80\.2/, { ms: 60_000 });
   picture('its-unsent-weigh-in');
+  await weigh('the new build');
   server(true);
   for (const until = Date.now() + 120_000; Date.now() < until && sent() === before; ) await wait(3000);
   if (sent() !== before + 1) fault(`the server has ${sent()} measurements, ${before} before the one made offline`);

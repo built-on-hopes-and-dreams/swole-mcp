@@ -13,7 +13,7 @@ export type InstallState =
   | { step: 'failed'; why: string };
 
 export interface InstallerDeps {
-  /** The release's file on the phone once it is whole: its path. Rejects when it can't be had. */
+  /** The release's file on the phone once it is whole: its path. Rejects when it can't be had, with the code ERR_NO_ROOM when the phone has no room for it. */
   download: (r: AppRelease, onProgress: (p: number) => void) => Promise<string>;
   /** Resolves once the app is in front: Android shows its question over an app on the screen, and drops it otherwise. */
   inFront: () => Promise<void>;
@@ -52,7 +52,7 @@ export function createInstaller(deps: InstallerDeps) {
       path = await deps.download(r, (progress) => set({ step: 'downloading', progress }));
     } catch (e) {
       console.warn('[updates] the new build could not be downloaded', e);
-      return failed(r, 'The download stopped. Check your connection and try again.');
+      return failed(r, WHY[(e as { code?: string }).code ?? ''] ?? 'The download stopped. Check your connection and try again.');
     }
     await deps.inFront();
     // Started while it came down: the file waits, and the button says so.

@@ -18,6 +18,8 @@ export const installer = createInstaller({
     if (file.exists && file.size === r.apk.size) return file.uri;
     // An older build's file, or part of this one.
     await clear();
+    // The file, and the copy Android makes of it to install: said before a long download that would end in the middle.
+    if (Paths.availableDiskSpace < 2 * r.apk.size) throw Object.assign(new Error(`${Paths.availableDiskSpace} bytes free for a build of ${r.apk.size}`), { code: 'ERR_NO_ROOM' });
     folder().create({ intermediates: true });
     const got = await File.createDownloadTask(r.apk.url, file, { onProgress: (p) => onProgress(Math.min(1, p.bytesWritten / r.apk.size)) }).downloadAsync();
     if (!got) throw new Error('The download was stopped');

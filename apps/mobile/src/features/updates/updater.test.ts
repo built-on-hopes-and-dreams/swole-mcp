@@ -148,6 +148,17 @@ test('what is new: valid, newest first, and a release shows only what this app l
   assert.deepEqual(byDay([on(3, '2026-12-28'), on(2, '2026-12-27'), on(1, '2026-12-27')]).map((e) => e.items), [['Item 3'], ['Item 2', 'Item 1']]);
 });
 
+test('a download that can not be had says why: no room, or a connection lost', async () => {
+  const says = async (e: Error) => {
+    const i = createInstaller({ inFront: async () => {}, stuck: () => {}, download: async () => Promise.reject(e), install: async () => {}, clear: async () => {}, busy: () => false });
+    await i.start(release(14));
+    const s = i.getState();
+    return s.step === 'failed' ? s.why : s.step;
+  };
+  assert.match(await says(Object.assign(new Error('full'), { code: 'ERR_NO_ROOM' })), /not enough free space/);
+  assert.match(await says(new Error('reset')), /Check your connection/);
+});
+
 test('installing: the button follows the download, a workout holds it back, and a No to Android is not a failure', async () => {
   let busy = false;
   let answer: { code: string } | null = null;
