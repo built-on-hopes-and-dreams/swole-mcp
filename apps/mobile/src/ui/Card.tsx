@@ -27,14 +27,17 @@ export function CardActions({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: 'row', gap: t.space.nest, marginHorizontal: tuck(t), marginBottom: tuck(t), marginTop: t.space.xs }}>{children}</View>;
 }
 
-/** A card's own name, with something about it at the end (a trend, the kind of day). */
-export function CardTitle({ title, aside }: { title: string; aside?: ReactNode }) {
+/** A card's own name, with something about it at the end (a trend, its one or two small actions as chips). `note`: a word on it beside the name (the kind of day). */
+export function CardTitle({ title, note, aside }: { title: string; note?: string; aside?: ReactNode }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space.sm }}>
-      <Display accessibilityRole="header" size={t.type.heading} style={{ flexShrink: 1 }}>
-        {title}
-      </Display>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: t.space.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.space.sm, flexShrink: 1 }}>
+        <Display accessibilityRole="header" size={t.type.heading}>
+          {title}
+        </Display>
+        {note ? <Label>{note}</Label> : null}
+      </View>
       {typeof aside === 'string' ? <Label style={{ flexShrink: 1, textAlign: 'right' }}>{aside}</Label> : aside}
     </View>
   );

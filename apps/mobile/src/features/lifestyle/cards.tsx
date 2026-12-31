@@ -3,10 +3,12 @@ import { View } from 'react-native';
 import { compareInstants, formatSI, rateDirection, type CommandOutput, type ResolvedUnits } from '@swole/shared';
 import { useClock } from '../../lib/clock';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Card as Frame, CardActions, CardTitle } from '../../ui/Card';
-import { GhostButton } from '../../ui/Button';
+import { CardAmount } from '../../ui/Amount';
+import { Card as Frame, CardTitle } from '../../ui/Card';
+import { Chip } from '../../ui/Chip';
 import { TextButton } from '../../ui/TextButton';
-import { Body, Figure, Label } from '../../ui/Text';
+import { Body, Label } from '../../ui/Text';
+import { dayTitle } from '../diet/days';
 import { HIDDEN } from '../diet/format';
 import { StageBar } from '../sleep/SleepParts';
 import { durationText, verdictText } from '../sleep/format';
@@ -14,10 +16,11 @@ import { baselinesOf, nightsOf, type SleepList } from '../sleep/types';
 import { clockText } from './time';
 
 /** The card frame every Lifestyle section shares (the Food card draws the same); the whole card opens its section. */
-function Card({ title, aside, children, label, onOpen }: { title: string; aside?: string; children: React.ReactNode; label: string; onOpen: () => void }) {
+function Card({ title, actions, children, label, onOpen }: { title: string; actions?: React.ReactNode; children: React.ReactNode; label: string; onOpen: () => void }) {
+  const t = useTheme();
   return (
     <Frame onPress={onOpen} label={label}>
-      <CardTitle title={title} aside={aside} />
+      <CardTitle title={title} aside={actions ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>{actions}</View> : undefined} />
       {children}
     </Frame>
   );
@@ -43,35 +46,40 @@ export const SleepCard = memo(function SleepCard({
   onLog: () => void;
 }) {
   const clock = useClock();
-  const t = useTheme();
   const main = nightsOf(sleep).find((n) => n.isMain && n.shown) ?? null;
   const m = main?.metrics ?? null;
   const day = sleep?.days[0] ?? null;
   const hrv = baselinesOf(sleep).find((b) => b.signal === 'hrv_rmssd' && b.sourceId === main?.sourceId) ?? null;
-  const total = day ? `${day.upTo ? 'up to ' : ''}${durationText(day.totalSleepS)}` : null;
+  const total = day ? durationText(day.totalSleepS) : null;
+  const upTo = day?.upTo ? 'up to' : undefined;
+  const detail = [
+    m?.startMin != null && m.endMin != null ? `${clock(clockText(m.startMin))} – ${clock(clockText(m.endMin))}` : null,
+    m?.efficiency != null ? `${Math.round(m.efficiency * 100)}% efficiency` : null,
+    day && day.naps > 0 ? `with ${day.naps} ${day.naps === 1 ? 'nap' : 'naps'}` : null,
+    hrv ? `HRV ${verdictText(hrv.verdict)}` : null,
+  ].filter(Boolean).join(' · ');
   return (
-    <Card title="Sleep" aside={hrv ? `HRV ${verdictText(hrv.verdict)}` : undefined} label={total ? `Sleep ${total}` : 'No sleep recorded'} onOpen={onOpen}>
+    <Card
+      title="Sleep"
+      label={total ? ['Sleep', upTo, total].filter(Boolean).join(' ') : 'No sleep recorded'}
+      onOpen={onOpen}
+      actions={
+        !main || !checkedIn ? (
+          <>
+            {!main ? <Chip active glyph="plus" label="Log sleep" onPress={onLog} /> : null}
+            {!checkedIn ? <Chip active glyph="check" label="Check in" onPress={onCheckIn} /> : null}
+          </>
+        ) : undefined
+      }
+    >
       {m && total ? (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.lg }}>
-            <Figure size={t.type.cardValue}>{total}</Figure>
-            <View style={{ gap: t.space.xs }}>
-              {m.efficiency != null ? <Label tone="ink">{`${Math.round(m.efficiency * 100)}% efficiency`}</Label> : null}
-              {m.startMin != null && m.endMin != null ? <Label>{`${clock(clockText(m.startMin))} – ${clock(clockText(m.endMin))}`}</Label> : null}
-            </View>
-          </View>
+          <CardAmount lead={upTo} value={total} detail={detail} />
           {m.stages ? <StageBar stages={m.stages} /> : null}
-          {day && day.naps > 0 ? <Label>{`Includes ${day.naps} ${day.naps === 1 ? 'nap' : 'naps'}`}</Label> : null}
         </>
       ) : (
-        <Body tone="muted">No sleep recorded for this night.</Body>
+        <Label>Nothing logged for this night</Label>
       )}
-      {!main || !checkedIn ? (
-        <CardActions>
-          {!main ? <GhostButton label="Log sleep" tone="accent" glyph="plus" style={{ flex: 1 }} onPress={onLog} /> : null}
-          {!checkedIn ? <GhostButton label="Check in" tone="accent" style={{ flex: 1 }} onPress={onCheckIn} /> : null}
-        </CardActions>
-      ) : null}
     </Card>
   );
 });
@@ -96,29 +104,18 @@ export const BodyCard = memo(function BodyCard({
   onOpen: () => void;
   onWeighIn: () => void;
 }) {
-  const t = useTheme();
   const latest = body?.weighIns.reduce<(typeof body.weighIns)[number] | null>((a, w) => (!a || compareInstants(w.at, a.at) > 0 ? w : a), null) ?? null;
   const last = body?.trend[body.trend.length - 1] ?? null;
   const rate = body?.rate ?? null;
   const dir = rate ? rateDirection(rate) : null;
-  const arrow = dir === 'up' ? '↑' : dir === 'down' ? '↓' : dir === 'steady' ? '→' : '';
+  const arrow = dir === 'up' ? '↑' : dir === 'down' ? '↓' : '→';
   const weight = latest ? (hide ? HIDDEN : formatSI(units.body_mass, latest.massKg)) : null;
-  const trend = last && !hide ? `trend ${formatSI(units.body_mass, last.trendKg)}` : 'trend';
-  const rateText = rate == null ? null : hide ? `trend ${dir}` : `${arrow} ${formatSI(units.body_mass, Math.abs(rate.kgPerWeek))} a week`;
+  // A smoothed weight says nothing until there are weigh-ins enough for a rate: beside the first ones it only reads as another weight.
+  const trend = !rate || !last ? null : hide ? `trend ${dir}` : `trend ${formatSI(units.body_mass, last.trendKg)}, ${arrow} ${formatSI(units.body_mass, Math.abs(rate.kgPerWeek))} a week`;
+  const detail = [last ? dayTitle(last.day) : null, trend, due].filter(Boolean).join(' · ');
   return (
-    <Card title="Body" aside={rateText ?? undefined} label={weight ? `Latest weight ${weight}${rateText ? `, ${rateText}` : ''}` : 'No weigh-ins yet'} onOpen={onOpen}>
-      {weight ? (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.md }}>
-          <Figure size={t.type.cardValue}>{weight}</Figure>
-          <Label>{`${trend}${dir ? ` · ${dir}` : ''}`}</Label>
-        </View>
-      ) : (
-        <Body tone="muted">No weigh-ins in the last weeks.</Body>
-      )}
-      {due ? <Label tone="ink">{due}</Label> : null}
-      <CardActions>
-        <GhostButton label="Weigh in" tone="accent" glyph="plus" style={{ flex: 1 }} onPress={onWeighIn} />
-      </CardActions>
+    <Card title="Body" label={weight ? `Latest weight ${weight}, ${detail}` : 'No weigh-ins yet'} onOpen={onOpen} actions={<Chip active glyph="plus" label="Weigh in" onPress={onWeighIn} />}>
+      {weight ? <CardAmount value={weight} detail={detail} /> : <Label>{['No weigh-ins in the last weeks', due].filter(Boolean).join(' · ')}</Label>}
     </Card>
   );
 });

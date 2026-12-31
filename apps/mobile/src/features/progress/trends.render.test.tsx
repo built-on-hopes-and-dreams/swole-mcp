@@ -135,7 +135,7 @@ test('Strength: one row a lift, now and how far it moved in the range; body weig
 
 test('A lift: its 1-rep max over the range, then against body weight unless numbers are hidden', async (t) => {
   const props = { lift: bench, trend: [{ day: dayBefore(8), massKg: 80, trendKg: 80 }, { day: dayBefore(1), massKg: 79, trendKg: 79.9 }], weeks: weeksEnding(DAY, 4), units };
-  assert.match(words(await render(t, <LiftOverTime {...props} hide={false} />)), /104 kg \| \+4 kg in these weeks.*Against your body weight.*1\.30 × body weight.*Weight trend/s);
+  assert.match(words(await render(t, <LiftOverTime {...props} hide={false} />)), /104 \|  kg \| \+4 kg in these weeks.*Against your body weight.*1\.30 × body weight.*Weight trend/s);
   assert.doesNotMatch(words(await render(t, <LiftOverTime {...props} hide />)), /body weight|Weight trend/);
 });
 

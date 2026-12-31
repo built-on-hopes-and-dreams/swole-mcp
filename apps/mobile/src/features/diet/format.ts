@@ -41,6 +41,9 @@ export const energyText = (j: number, unit: DietUnits['energy'], hide: boolean) 
 /** A day's total with its coverage: "at least 1,840" when some entries had no value (principle 3). */
 export const atLeast = (text: string, missing: number) => (missing > 0 ? `at least ${text}` : text);
 
+/** The same where many stand together and what the mark means is said once: "1,840+". */
+export const atLeastShort = (text: string, missing: number) => (missing > 0 ? `${text}+` : text);
+
 /** Grams of a macro, whole above 10 g, one decimal below. */
 export const grams = (g: number) => `${g >= 10 ? Math.round(g) : Math.round(g * 10) / 10} g`;
 

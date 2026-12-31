@@ -55,7 +55,7 @@ test('Body card: the latest weight, the trend and rate, the due line; hide numbe
   const { body } = await aBody();
   let r = await render(t, <BodyCard body={body} units={units} hide={false} due="Next measurements in 4 days" onOpen={noop} onWeighIn={noop} />);
   let s = text(r);
-  assert.match(s, /"79\.1 kg"/, 'the latest weigh-in, large');
+  assert.match(s, /Latest weight 79\.1 kg, \w/, 'the latest weigh-in and its day');
   assert.match(s, /trend 79\.\d kg/);
   assert.match(s, /a week/);
   assert.match(s, /Next measurements in 4 days/);
@@ -118,6 +118,12 @@ test('measurements: weight, height and the latest of each tracked site and its c
   const r = await render(t, <WeighInList onAll={() => {}} body={body} units={units} hide={false} limit={3} onOpen={noop} />);
   await act(async () => scope.marks!.hint({ by: 'Claude', docs: [{ entity: 'body_measurements', id: w.id, base: String(engine.read('body_measurements', { id: w.id }, [], 1)[0]!.version) }] }));
   assert.match(text(r), /Claude is editing/);
+});
+
+test('Body card: with the first weigh-ins there is no trend beside the weight, which would read as a second one', async (t) => {
+  const { body } = await aBody();
+  const s = text(await render(t, <BodyCard body={{ ...body, rate: null }} units={units} hide={false} due={null} onOpen={noop} onWeighIn={noop} />));
+  assert.doesNotMatch(s, /trend/);
 });
 
 async function aNight() {

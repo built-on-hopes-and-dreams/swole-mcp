@@ -6,7 +6,8 @@ import { Card } from '../../ui/Card';
 import { useCardWidth } from '../../ui/page';
 import { SectionTitle } from '../../ui/SectionTitle';
 import { TimeChart } from '../../ui/TimeChart';
-import { Body, Figure, Label } from '../../ui/Text';
+import { Amount } from '../../ui/Amount';
+import { Body, Label } from '../../ui/Text';
 import { weightText } from '../body/format';
 import { dayTitle } from '../diet/days';
 import { inRange, liftText, movedLift, onDays, relativeText, weekBests, type LiftView } from './lifts';
@@ -32,10 +33,10 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, 
   return (
     <View style={{ gap: t.space.lg }}>
       <Card gap="md">
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: t.space.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'space-between', gap: t.space.sm }}>
           <View>
             <Label>{hit ? dayTitle(keyOfDay(hit.x)) : 'Estimated 1-rep max'}</Label>
-            <Figure size={t.type.cardValue}>{liftText(l, hit ? hit.y : last.value, units)}</Figure>
+            <Amount value={liftText(l, hit ? hit.y : last.value, units)} />
           </View>
           {moved ? <Label>{moved === 'No change' ? moved : `${moved} in these weeks`}</Label> : null}
         </View>

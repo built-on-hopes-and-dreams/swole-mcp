@@ -5,10 +5,11 @@ import { View } from 'react-native';
 import { addDays } from '@swole/shared';
 import { useQuery } from '../../../../data/query';
 import { useLiveMarksOf } from '../../../../data/useMarks';
-import { quiet, takeBackWater } from '../../../../features/diet/actions';
+import { quiet, takeBackWater, undoableAll } from '../../../../features/diet/actions';
 import { followAutoStacks } from '../../../../features/diet/autoStacks';
 import { atOnDay } from '../../../../features/diet/days';
 import { FoodCard, type WaterStep } from '../../../../features/diet/FoodCard';
+import { cupText } from '../../../../features/diet/format';
 import { useLifestyleSettings, useShownFood } from '../../../../features/diet/hooks';
 import { measurementDue } from '../../../../features/body/rounds';
 import { useLastMeasurementDay } from '../../../../features/body/hooks';
@@ -68,7 +69,7 @@ function LifestyleDay() {
     else void takeBackWater(engine, food.water, units);
   };
   return (
-    <View style={{ gap: t.space.lg }}>
+    <View style={{ gap: t.space.md }}>
       <DayTop day={day} plans={plans} units={units} hide={hide} />
       <AgentAdding root="food_entries" thing="food" />
       <AgentAdding root="sleep_sessions" thing="a night of sleep" />
@@ -84,6 +85,7 @@ function LifestyleDay() {
             onOpen={() => router.push('/diet/day')}
             onLog={() => router.push('/diet/log')}
             onWater={water}
+            onGlass={(glassM3) => void undoableAll(engine, [{ name: 'update_lifestyle_settings', input: { glassM3 } }, { name: 'log_water', input: { glasses: 1, at: atOnDay(day, engine.now()) } }], `Logged ${cupText(glassM3, units)}`)}
           />
         </LiveRow>
       ) : (

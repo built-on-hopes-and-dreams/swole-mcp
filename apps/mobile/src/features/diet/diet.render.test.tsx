@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { KCAL } from '@swole/shared';
 import { scope } from '../../../test/stubs/user-scope';
+import { opened } from '../../../test/stubs/dialog';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
 import { FoodCard } from './FoodCard';
@@ -57,7 +58,7 @@ const render = async (t: TestContext, el: React.ReactElement) => {
 
 test('Food card: energy and macros against no target, water as an amount, with no bar to fill', async (t) => {
   const { day } = await aDay();
-  const r = await render(t, <FoodCard day={day} units={UNITS} hide={false} glassM3={0.00025} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} />);
+  const r = await render(t, <FoodCard day={day} units={UNITS} hide={false} glassM3={0.00025} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} onGlass={noop} />);
   const s = text(r);
   assert.match(s, /No targets yet/);
   assert.match(s, /Log a glass of water, 250 mL/);
@@ -67,18 +68,37 @@ test('Food card: energy and macros against no target, water as an amount, with n
 
 test('Food card: hide numbers hides energy and keeps protein', async (t) => {
   const { day } = await aDay();
-  const r = await render(t, <FoodCard day={day} units={UNITS} hide glassM3={null} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} />);
+  const r = await render(t, <FoodCard day={day} units={UNITS} hide glassM3={null} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} onGlass={noop} />);
   const s = text(r);
   assert.match(s, /Energy hidden/);
   assert.match(s, /Protein/);
-  assert.match(s, /Set your glass size/);
+});
+
+test('Food card: with no glass yet, the first water is picked by size in place, and is said to be their glass', async (t) => {
+  const { day } = await aDay();
+  opened.sheets.length = 0;
+  let picked = 0;
+  const r = await render(t, <FoodCard day={{ ...day, water: [] }} units={UNITS} hide={false} glassM3={null} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} onGlass={(m3) => (picked = m3)} />);
+  await act(async () => r.root.findByProps({ label: 'Water', glyph: 'plus' }).props.onPress());
+  const sheet = await render(t, <>{opened.sheets.at(-1)!()}</>);
+  await act(async () => sheet.root.findAll((n) => n.props.label === '300 mL' && n.props.onPress)[0]!.props.onPress());
+  assert.equal(picked, 0.0003);
+});
+
+test('a total with unlisted values carries a plus, said once, and in words to a screen reader', async (t) => {
+  const { day } = await aDay();
+  const some = { ...day, totals: day.totals.map((x) => (x.nutrient === 'protein_g' ? { ...x, total: 4, missing: 1 } : { ...x, missing: 0 })) };
+  const s = text(await render(t, <FoodCard day={some} units={UNITS} hide={false} glassM3={null} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} onGlass={noop} />));
+  assert.match(s, /"4\+ g"/);
+  assert.match(s, /Protein, at least 4 g/);
+  assert.equal(s.match(/\+ at least/g)?.length, 1);
 });
 
 test('Food card: past the target reads "above target", in the accent, never the danger tone', async (t) => {
   const { day } = await aDay({ plan: true });
   assert.ok(day.target, 'the plan is in force');
   const taps: string[] = [];
-  const r = await render(t, <FoodCard day={day} units={UNITS} hide={false} glassM3={0.00025} bottleM3={0.00075} onOpen={noop} onLog={noop} onWater={(w) => taps.push(w)} />);
+  const r = await render(t, <FoodCard day={day} units={UNITS} hide={false} glassM3={0.00025} bottleM3={0.00075} onOpen={noop} onLog={noop} onWater={(w) => taps.push(w)} onGlass={noop} />);
   const s = text(r);
   assert.match(s, /above target/);
   assert.doesNotMatch(s, /"tone":"danger"/);
