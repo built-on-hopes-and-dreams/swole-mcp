@@ -5,10 +5,12 @@ import { useShownDay } from '../../../../features/diet/days';
 import { useStacks } from '../../../../features/diet/StackPicker';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
+import { LifestyleReminder } from '../../../../features/notifications/LifestyleReminder';
 import { useClock } from '../../../../lib/clock';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Card, CardActions } from '../../../../ui/Card';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
+import { FormGroup } from '../../../../ui/FormGroup';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
@@ -55,6 +57,11 @@ export default function Stacks() {
         ) : (
           <Body tone="muted">No stacks yet. Make one for the supplements or drinks you have every day.</Body>
         )}
+        {stacks.length ? (
+          <FormGroup>
+            <LifestyleReminder kind="daily_stack" />
+          </FormGroup>
+        ) : null}
       </View>
     </Screen>
   );

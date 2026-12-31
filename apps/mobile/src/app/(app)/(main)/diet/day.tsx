@@ -48,6 +48,7 @@ export default function FoodDayScreen() {
             <TotalsCard day={food} units={units} hide={hide} onOpen={() => dialog.sheet(() => <LiveNutrientsSheet engine={engine} day={day} units={units} />)} />
             <NavList>
               <NavRow glyph="gauge" title={food.target ? 'Targets' : 'Set targets'} onPress={() => router.push('/diet/targets')} />
+              <NavRow glyph="food" title="Meals and reminders" onPress={() => router.push('/diet/meal-slots')} />
               <NavRow glyph="trend" title="Trends" onPress={() => router.push('/diet/trends')} />
             </NavList>
             <KindSwitch day={food} onKind={(kind) => setStatus({ kind })} onComplete={(complete) => setStatus({ complete })} />

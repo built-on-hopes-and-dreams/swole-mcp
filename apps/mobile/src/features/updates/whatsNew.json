@@ -1,5 +1,10 @@
 [
   {
+    "id": 20,
+    "date": "2026-12-31",
+    "items": ["Your sleep and step targets, water sizes, meals, measurement schedule and reminders are now on the pages they belong to", "Diet type and nutrient references are under Targets in Food"]
+  },
+  {
     "id": 19,
     "date": "2026-12-31",
     "items": ["Hold the cheer button to see who cheered", "Comments: write and send in one box, and the comment button on a post takes you straight to it", "A post shows each medal on the exercise and the set that earned it"]

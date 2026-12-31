@@ -29,6 +29,7 @@ export const FoodCard = memo(function FoodCard({
   onLog,
   onWater,
   onGlass,
+  onSizes,
 }: {
   day: FoodDay;
   units: DietUnits;
@@ -40,6 +41,8 @@ export const FoodCard = memo(function FoodCard({
   onWater: (what: WaterStep) => void;
   /** The size of their glass, picked with the first one they drink. */
   onGlass: (m3: number) => void;
+  /** The glass and bottle themselves, to change. */
+  onSizes: () => void;
 }) {
   const t = useTheme();
   const target = day.target;
@@ -50,13 +53,13 @@ export const FoodCard = memo(function FoodCard({
         <IntakeChart day={day} units={units} hide={hide} />
         {!target ? <Label>No targets yet. Set them on the food day.</Label> : null}
       </Pressable>
-      <Water day={day} units={units} glassM3={glassM3} bottleM3={bottleM3} onWater={onWater} onGlass={onGlass} />
+      <Water day={day} units={units} glassM3={glassM3} bottleM3={bottleM3} onWater={onWater} onGlass={onGlass} onSizes={onSizes} />
     </Card>
   );
 });
 
 /** Water against the day's target, a tap for each cup the user has set, and one to take the last back. */
-function Water({ day, units, glassM3, bottleM3, onWater, onGlass }: { day: FoodDay; units: DietUnits; glassM3: number | null; bottleM3: number | null; onWater: (what: WaterStep) => void; onGlass: (m3: number) => void }) {
+function Water({ day, units, glassM3, bottleM3, onWater, onGlass, onSizes }: { day: FoodDay; units: DietUnits; glassM3: number | null; bottleM3: number | null; onWater: (what: WaterStep) => void; onGlass: (m3: number) => void; onSizes: () => void }) {
   const t = useTheme();
   const dialog = useDialog();
   const goal = day.target?.waterM3 ?? null;
@@ -71,6 +74,7 @@ function Water({ day, units, glassM3, bottleM3, onWater, onGlass }: { day: FoodD
         {cups.map(({ what, m3 }) => (m3 ? <Chip key={what} active glyph={what} label={cupText(m3, units)} accessibilityLabel={`Log a ${what} of water, ${cupText(m3, units)}`} onPress={() => onWater(what)} /> : null))}
         {glassM3 || bottleM3 ? null : <Chip active glyph="plus" label="Water" onPress={() => dialog.sheet((close) => <GlassSheet units={units} onPick={(m3) => close(() => onGlass(m3))} />)} />}
         {day.water.length ? <Chip glyph="undo" label="Undo" accessibilityLabel="Take back the last water" onPress={() => onWater('back')} /> : null}
+        {glassM3 || bottleM3 ? <Chip glyph="edit" label="Sizes" accessibilityLabel="Glass and bottle sizes" onPress={onSizes} /> : null}
       </View>
     </View>
   );

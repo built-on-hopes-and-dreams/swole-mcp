@@ -13,7 +13,7 @@ const ROOTS = [
   'app/(app)/(main)/sleep',
   'app/(app)/(main)/(tabs)/lifestyle.tsx',
   'app/(app)/(main)/profile/lifestyle.tsx',
-  'app/(app)/(main)/profile/meal-slots.tsx',
+  'app/(app)/(main)/diet/meal-slots.tsx',
   'app/(app)/(main)/profile/health.tsx',
   'app/(app)/(main)/(tabs)/progress.tsx',
   'features/notifications/ReminderRow.tsx',

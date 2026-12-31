@@ -22,6 +22,7 @@ const bySuffix = [
   ['/src/user/UserScope.tsx', here('user-scope.tsx')],
   ['/src/lib/env.ts', here('env.ts')],
   ['/src/api/client.ts', here('api-client.ts')],
+  ['/src/features/notifications/permission.ts', here('notification-permission.ts')],
   ['/src/features/muscles/MuscleBody.tsx', here('muscle-body.ts')],
   ['/src/features/media/MediaStrip.tsx', here('post-media.ts')],
   ['/src/features/media/hooks.ts', here('post-media.ts')],

@@ -204,7 +204,7 @@ test('Sleep: a day’s sleep by week against the need; HRV only once something r
 test('Sleep and strength: counts always, the comparison only with enough sessions on each side', async (t) => {
   const points = [{ workoutId: 'b', nightS: 7 * 3600, change: 0.04 }];
   assert.match(words(await render(t, <SleepAndLifts perf={{ points, comparison: null }} needS={8 * 3600} />)), /1 session with sleep the night before.*after a few more sessions/s);
-  assert.match(words(await render(t, <SleepAndLifts perf={{ points, comparison: null }} needS={null} />)), /Set your sleep need/);
+  assert.match(words(await render(t, <SleepAndLifts perf={{ points, comparison: null }} needS={null} />)), /Set your sleep target/);
   assert.match(words(await render(t, <SleepAndLifts perf={{ points, comparison: { short: { mean: -0.01, n: 6 }, rested: { mean: 0.02, n: 7 } } }} needS={8 * 3600} />)), /After short nights −1% on average \(6 sessions\), after the rest \+2% \(7\)/);
   assert.equal(words(await render(t, <SleepAndLifts perf={{ points: [], comparison: null }} needS={null} />)), '');
 });

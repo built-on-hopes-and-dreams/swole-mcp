@@ -112,7 +112,7 @@ await use(async () => {
     await wait(2500);
     for (let i = 0; i < 9; i++) drag(W * 0.03, H * 0.8, W * 0.03, H * 0.2, 250);
     await wait(1500);
-    up(0.03, 400);
+    up(0.08, 400);
     await wait(1000);
     const bar = tabs();
     picture(`foot-of${path.replace('/', '-') || '-'}`);

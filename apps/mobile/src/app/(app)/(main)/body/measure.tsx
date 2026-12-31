@@ -76,7 +76,7 @@ export default function MeasureScreen() {
             );
           })}
           </FormGroup>
-          {consented ? <Chip label="Sites and schedule" onPress={() => router.push('/profile/sites')} /> : null}
+          {consented ? <Chip label="Sites and schedule" onPress={() => router.push('/body/sites')} /> : null}
         </View>
       )}
     </Screen>

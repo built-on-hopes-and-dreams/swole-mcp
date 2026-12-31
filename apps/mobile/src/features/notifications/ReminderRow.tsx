@@ -59,7 +59,7 @@ export function TimedReminder({
 }
 
 /**
- * One lifestyle reminder kind in Profile, Lifestyle (X-11). Turning one on starts it at
+ * One lifestyle reminder kind (X-11), on the page of its subject. Turning one on starts it at
  * REMINDERS.defaultTimes unless it had a time. `onChange` gets the whole setting.
  */
 export function ReminderRow({ kind, label, setting, onChange }: { kind: ReminderKind; label: string; setting: ReminderSetting | undefined; onChange: (next: ReminderSetting) => void }) {
@@ -81,7 +81,7 @@ export function ReminderRow({ kind, label, setting, onChange }: { kind: Reminder
 export function MealReminderRow({ slot, onChange }: { slot: { id: string; name: string; usualTime: string | null; reminderTime: string | null }; onChange: (reminderTime: string | null) => void }) {
   return (
     <TimedReminder
-      label={slot.name}
+      label="Remind me to log it"
       enabled={slot.reminderTime != null}
       time={slot.reminderTime}
       startTime={slot.usualTime}

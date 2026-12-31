@@ -10,6 +10,7 @@ import { measurementDue, roundSeries, type Series } from '../../../../features/b
 import { CycleMarks } from '../../../../features/body/CycleMarks';
 import { BODY_RANGES, useBody, useCycleDays, useLastMeasurementDay, useLatestReadings, usePhaseStart } from '../../../../features/body/hooks';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
+import { LifestyleReminder } from '../../../../features/notifications/LifestyleReminder';
 import { usePhotos } from '../../../../features/photos/hooks';
 import { useConsent } from '../../../../features/lifestyle/useConsent';
 import { useProfile } from '../../../../features/profile/data';
@@ -19,6 +20,7 @@ import { SectionTitle } from '../../../../ui/SectionTitle';
 import { Segmented } from '../../../../ui/Segmented';
 import { TextButton } from '../../../../ui/TextButton';
 import { NavList, NavRow } from '../../../../ui/NavRow';
+import { FormGroup } from '../../../../ui/FormGroup';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
@@ -115,8 +117,12 @@ export default function BodyScreen() {
         {consented || photos.length ? (
           <NavList>
             <NavRow glyph="camera" title="Progress photos" value={photos[0] ? dayTitle(photos[0].day) : undefined} onPress={() => router.push('/body/photos')} />
+            {consented ? <NavRow glyph="ruler" title="Sites and schedule" value={settings?.measurementCadenceDays ? `Every ${settings.measurementCadenceDays} days` : undefined} onPress={() => router.push('/body/sites')} /> : null}
           </NavList>
         ) : null}
+        <FormGroup>
+          <LifestyleReminder kind="weigh_in" />
+        </FormGroup>
       </View>
     </Screen>
   );

@@ -20,7 +20,7 @@ import { Screen } from '../../../../ui/Screen';
 import { SheetTitle } from '../../../../ui/SheetTitle';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Card } from '../../../../ui/Card';
-import { NavRow } from '../../../../ui/NavRow';
+import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Section } from '../../../../ui/Section';
 import { Body, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
@@ -88,6 +88,11 @@ export default function SleepDayScreen() {
       <PageNote>{total ? `${total.upTo ? 'Up to ' : ''}${durationText(total.totalSleepS)} in all${total.naps ? `, with ${total.naps} ${total.naps === 1 ? 'nap' : 'naps'}` : ''}` : undefined}</PageNote>
       <View style={{ gap: t.space.xl }}>
         <DayHeader day={day} />
+        {settings ? (
+          <NavList>
+            <NavRow glyph="sleep" title="Sleep target" value={settings.sleepNeedS ? durationText(settings.sleepNeedS) : 'Set'} onPress={() => router.push('/sleep/target')} />
+          </NavList>
+        ) : null}
         <AgentAdding root="sleep_sessions" thing="a night of sleep" />
         {!sleep ? (
           <Skeleton width="100%" height={t.size.hypnogram * 3} />

@@ -24,7 +24,7 @@ import { Display, Label } from '../Text';
  */
 export const DRAWER_SCREEN = { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const;
 /** Every route that is a drawer. */
-export const DRAWERS = ['workout/add', 'exercise/[id]', 'diet/portion', 'diet/entry', 'diet/quick', 'body/weigh', 'body/fat', 'sleep/log', 'sleep/checkin'] as const;
+export const DRAWERS = ['workout/add', 'exercise/[id]', 'diet/portion', 'diet/entry', 'diet/quick', 'body/weigh', 'body/fat', 'sleep/log', 'sleep/checkin', 'sleep/target', 'diet/step-target', 'diet/cups'] as const;
 
 /** Whether this drawer can be seen: nothing over it, or only other drawers. */
 function useInSight(): boolean {

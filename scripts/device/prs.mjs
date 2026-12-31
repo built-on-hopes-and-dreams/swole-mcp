@@ -58,9 +58,10 @@ await use(async () => {
     await wait(2000);
     picture('open-card');
   }
-  for (let i = 0; i < 2; i++) {
-    const open = await scrollTo(/^(\w+ )?Set (A|B)?1( [AB])? done$|^[AB]1 done$|^Set 1 done$/).catch(() => null);
-    if (open) tap(open);
+  // The superset's two ticks are the last ones above its "Add round".
+  for (const back of [-2, -1]) {
+    await scrollTo(/^Add round$/);
+    tap(seen().filter(like(/^Set 1 done$/)).at(back));
     await wait(2500);
   }
   picture('superset');

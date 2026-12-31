@@ -65,7 +65,7 @@ export const SleepAndLifts = memo(function SleepAndLifts({ perf, needS }: { perf
         {c ? (
           <Body>{`After short nights ${signedPct(c.short.mean)} on average (${c.short.n} sessions), after the rest ${signedPct(c.rested.mean)} (${c.rested.n}). A pattern, not proof.`}</Body>
         ) : needS == null ? (
-          <TextButton label="Set your sleep need to compare short nights" onPress={() => router.push('/profile/lifestyle')} />
+          <TextButton label="Set your sleep target to compare short nights" onPress={() => router.push('/sleep/target')} />
         ) : (
           <Label>Short nights are compared with the rest after a few more sessions.</Label>
         )}

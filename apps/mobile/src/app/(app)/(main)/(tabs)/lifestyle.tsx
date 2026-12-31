@@ -85,6 +85,7 @@ function LifestyleDay() {
             onOpen={() => router.push('/diet/day')}
             onLog={() => router.push('/diet/log')}
             onWater={water}
+            onSizes={() => router.push('/diet/cups')}
             onGlass={(glassM3) => void undoableAll(engine, [{ name: 'update_lifestyle_settings', input: { glassM3 } }, { name: 'log_water', input: { glasses: 1, at: atOnDay(day, engine.now()) } }], `Logged ${cupText(glassM3, units)}`)}
           />
         </LiveRow>

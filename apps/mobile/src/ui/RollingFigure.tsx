@@ -6,6 +6,7 @@ import { columnsOf, nextPlace, rollTime } from './roll';
 import { figureLineHeight } from './Text';
 
 const STRIP = '0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n0';
+const LINES = 11;
 
 /**
  * A number whose digits roll to a new value, as on a jackpot machine: each digit that changes in a column of its own, landing from left to
@@ -51,7 +52,8 @@ function Column({ digit, order, line, look }: { digit: number; order: number; li
       </Text>
       {/* A little wider than a narrow digit, so the ones rolling by are whole. */}
       <View style={{ position: 'absolute', top: 0, bottom: 0, left: -line / 4, right: -line / 4, overflow: 'hidden' }}>
-        <Animated.View style={strip}>
+        {/* As tall as all its lines: a text in a box one line high would draw only that one. */}
+        <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: LINES * line }, strip]}>
           <Text allowFontScaling={false} style={[look, { textAlign: 'center' }]}>
             {STRIP}
           </Text>

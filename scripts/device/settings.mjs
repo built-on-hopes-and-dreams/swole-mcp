@@ -106,7 +106,7 @@ await use(async () => {
   });
 
   await part('body measurements', async () => {
-    await show('sites', '/profile/sites', /^Days between rounds$/);
+    await show('sites', '/body/sites', /^Days between rounds$/);
     for (const site of [/^Neck$/, /^Waist at navel$/]) {
       const name = await scrollTo(site, 0.3);
       const track = seen().filter(like(/^Track$/)).sort((a, b) => Math.abs(a.y - name.y) - Math.abs(b.y - name.y))[0];
@@ -136,10 +136,14 @@ await use(async () => {
   });
 
   await part('the other screens that share these parts', async () => {
-    await show('lifestyle-settings', '/profile/lifestyle', /^Meal slots$/);
-    await down('lifestyle-settings-2');
-    await down('lifestyle-settings-3');
-    await down('lifestyle-settings-4');
+    await show('lifestyle-settings', '/profile/lifestyle', /^Hide numbers/);
+    await show('sleep-target', '/sleep/target', /^Work days$/);
+    back();
+    await show('step-target', '/diet/step-target', /^Steps a day/);
+    back();
+    await show('water-sizes', '/diet/cups', /^Glass \(ml\)/);
+    back();
+    await show('targets', '/diet/targets', /^Your diet/);
     await show('training-settings', '/profile/training', /^Warm-up$/);
     await hold(await find(/^Working is locked/), 'training-held');
     await show('lifts', '/progress/lifts', /^Lifts to follow$/i);
@@ -159,7 +163,7 @@ await use(async () => {
     await down('privacy-3');
     await down('privacy-4');
     await show('agents', '/profile/agents', /^Connected agents$/i);
-    await show('meal-slots', '/profile/meal-slots', /^Breakfast$/i);
+    await show('meal-slots', '/diet/meal-slots', /^Breakfast$/i);
     await show('timers-list', '/workout/timers', /^Carry,/);
     await show('templates-list', '/library/templates', /^New template$/i);
     await show('start-list', '/workout/start', /^Empty workout$/);
@@ -215,7 +219,7 @@ await use(async () => {
       await wait(1200);
       await scrollTo(/^Add checkpoint$/, 0.3);
       picture('narrow-timer-checkpoint');
-      await show('narrow-meal-slots', '/profile/meal-slots', /^Breakfast$/i);
+      await show('narrow-meal-slots', '/diet/meal-slots', /^Breakfast$/i);
       await show('narrow-privacy', '/social/privacy', /^Private$/);
       faults.push(...(await routineWeek('narrow-week')));
     } finally {

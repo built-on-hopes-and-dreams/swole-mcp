@@ -7,7 +7,7 @@
 Log a night or a nap in two prefilled fields (More for in bed, trying to sleep, awakenings, minutes awake), check in each morning in three taps, and see each night's stages, figures (each with its definition and source), vitals against your own normal, tags, naps, and over time: averages, need and debt, regularity and SRI, social jet lag, recovery signals and what affects your sleep.
 
 ## Where
-- mobile routes `apps/mobile/src/app/(app)/(main)/sleep/`: `day` (sleep day), `log`, `checkin` (drawers), `trends` (weeks, and how the lifts went after short nights); sleep need and work days in `profile/lifestyle`.
+- mobile routes `apps/mobile/src/app/(app)/(main)/sleep/`: `day` (sleep day), `log`, `checkin` (drawers), `trends` (weeks, and how the lifts went after short nights), `target` (drawer: hours a night and work days, ADR 0109).
 - mobile features `apps/mobile/src/features/sleep/`: `SleepParts.tsx` (stage bar, hypnogram, metric grid and definitions, vitals, tags, over time), `SleepTrends.tsx`, `format.ts`, `entry.ts` (manual times), `hooks.ts`, `types.ts`; `features/lifestyle/cards.tsx` (Sleep card).
 - shared: `sleep/metrics.ts`, `sleep/vocab.ts`, `commands/sleep.ts` (`list_sleep` computes every figure), `sources.ts`.
 

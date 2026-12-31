@@ -25,6 +25,7 @@ import { energyText, guardReasons, HIDDEN, pinnedText, rateText, targetsBrief, t
 import { useDietUnits, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
 import { FoldGroups } from '../../../../ui/FoldGroups';
 import { NutrientGroups } from '../../../../features/diet/NutrientGroups';
+import { DietBasis } from '../../../../features/diet/DietBasis';
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -88,6 +89,7 @@ export default function TargetsScreen() {
             {plans.current ? <GhostButton label="Edit" style={{ flex: 1 }} onPress={() => setOpen({ from: plans.current })} /> : null}
           </View>
           <Expenditure units={units} hide={hide} onMatch={(matchJ) => setOpen({ from: plans.current, matchJ })} />
+          <DietBasis />
           {plans.history.length > 1 ? (
             <View style={{ gap: t.space.sm }}>
               <Heading title="History" />
