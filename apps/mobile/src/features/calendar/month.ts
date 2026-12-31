@@ -13,13 +13,13 @@ export function addMonths(m: MonthKey, n: number): MonthKey {
 }
 
 /**
- * The month's page: six weeks of seven days from Monday, so every month is as tall as the next
- * and swiping between them doesn't jump. Days outside the month fill the first and last weeks.
+ * The month's page: every week from Monday that has a day of the month in it. Days outside the month fill the first and last weeks.
  */
 export function monthGrid(m: MonthKey): { day: DateKey; inMonth: boolean }[] {
   const first = `${m}-01`;
   const start = addDays(first, -WEEKDAYS.indexOf(weekdayOf(first)));
-  return Array.from({ length: 42 }, (_, i) => {
+  const weeks = Math.ceil((dayNumber(`${addMonths(m, 1)}-01`) - dayNumber(start)) / 7);
+  return Array.from({ length: weeks * 7 }, (_, i) => {
     const day = addDays(start, i);
     return { day, inMonth: monthOf(day) === m };
   });

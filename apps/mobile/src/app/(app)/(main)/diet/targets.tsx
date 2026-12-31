@@ -84,7 +84,7 @@ export default function TargetsScreen() {
       ) : (
         <View style={{ gap: t.space.xl }}>
           <ProposedPlans plans={plans.proposed} units={units} hide={hide} />
-          {plans.current ? <PlanCard plan={plans.current} units={units} hide={hide} title="In force" /> : <Body tone="muted">No targets yet. The calculator proposes them from your weight, height, age and activity.</Body>}
+          {plans.current ? <PlanCard plan={plans.current} units={units} hide={hide} title="Current plan" /> : <Body tone="muted">No targets yet. The calculator proposes them from your weight, height, age and activity.</Body>}
           <View style={{ flexDirection: 'row', gap: t.space.sm }}>
             <GhostButton label="Recalculate" tone="accent" solid style={{ flex: 1 }} onPress={() => setOpen({ from: null })} />
             {plans.current ? <GhostButton label="Edit" style={{ flex: 1 }} onPress={() => setOpen({ from: plans.current })} /> : null}
@@ -138,7 +138,7 @@ function Expenditure({ units, hide, onMatch }: { units: DietUnits; hide: boolean
           <GhostButton label="Update targets to match" onPress={() => onMatch(e.energyJ!)} />
         </>
       ) : (
-        <Label>{`${e.completeDays} of ${e.needs!.completeDays} complete days, ${e.weighInDays} of ${e.needs!.weighInDays} weigh-in days`}</Label>
+        <Label>{`${Math.min(e.completeDays, e.needs!.completeDays)} of ${e.needs!.completeDays} complete days, ${Math.min(e.weighInDays, e.needs!.weighInDays)} of ${e.needs!.weighInDays} weigh-in days`}</Label>
       )}
       {s.steps ? <Label>{`${Math.round(s.steps.mean).toLocaleString()} steps a day`}</Label> : null}
     </Card>

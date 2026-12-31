@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { SLEEP_TAGS, localIsoTime, type CommandInput } from '@swole/shared';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { dayTitle, today, useShownDay } from '../../../../features/diet/days';
-import { TAG_LABEL } from '../../../../features/sleep/format';
+import { QUALITY, RESTED, TAG_LABEL } from '../../../../features/sleep/format';
 import { useCheckin } from '../../../../features/sleep/hooks';
 import { useLiveMarkView } from '../../../../data/useMarks';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -16,9 +16,6 @@ import { Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
-/** What 1 to 5 is called. */
-const RESTED = ['Exhausted', 'Tired', 'OK', 'Rested', 'Fresh'];
-const QUALITY = ['Very poor', 'Poor', 'Fair', 'Good', 'Very good'];
 /** Tags the user adds; the automatic ones come from what was logged. */
 const USER_TAGS = SLEEP_TAGS.filter((x) => !x.automatic).map((x) => ({ value: x.id as string, label: TAG_LABEL[x.id] ?? x.id }));
 

@@ -7,6 +7,7 @@ import { NavList, NavRow } from '../../ui/NavRow';
 import { AgentRow } from '../live/AgentRow';
 import { headlineOf, lengthOf, statContextOf, workoutStats } from './format';
 import { dayDate } from '../../lib/dates';
+import { together } from '../../lib/together';
 
 /** Finished workouts as rows: date and length, then the name and its headline number, and its records' medal. Opens the detail. */
 export function WorkoutList({ workouts }: { workouts: readonly Workout[] }) {
@@ -22,8 +23,8 @@ export function WorkoutList({ workouts }: { workouts: readonly Workout[] }) {
         return (
           <AgentRow key={w.id} root="workouts" id={w.id}>
             <NavRow
-              badge="dumbbell" detail={`${dayDate(w.startedAt)} · ${lengthOf(w)}`}
-              title={`${w.name} · ${head.id === 'sets' ? `${head.text} sets` : head.text}`}
+              badge="dumbbell" detail={`${dayDate(w.startedAt)} · ${together(lengthOf(w))}`}
+              title={`${w.name} · ${head.id === 'sets' ? together(`${head.text} sets`) : together(head.text)}`}
               onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })}
               accessory={medal ? <Medal rank={medal} size={16} count={n} /> : undefined}
               accessoryLabel={medal ? `${n} ${n === 1 ? 'PR' : 'PRs'}, best ${MEDAL_NAMES[medal].toLowerCase()}` : undefined}

@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COUNTED_BY_DEFAULT } from './set-types.ts';
+import { MUSCLE_TOP_LEVEL_GROUP_IDS } from './muscles/taxonomy.ts';
 import { SLEEP } from './lifestyle-constants.ts';
 import { relativeSeries, sessionChanges, sleepVsPerformance, trainingFocus, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type TrainingSession } from './progress.ts';
 import type { ExerciseFacts, StatContext, Workout } from './workout.ts';
@@ -118,5 +119,6 @@ test('training focus: the muscle stimulus summed over the range by group, as sha
   assert.ok(Math.abs(total - 1) < 1e-9);
   assert.deepEqual(f.map((g) => g.share).slice().sort((a, b) => b - a), f.map((g) => g.share), 'biggest first');
   assert.equal(f[0]!.share, 0.5, 'the squat’s whole volume on one group');
+  assert.deepEqual(f.map((g) => g.groupId).sort(), [...MUSCLE_TOP_LEVEL_GROUP_IDS].sort(), 'every group once, also those with no work');
   assert.deepEqual(trainingFocus([], ctx), []);
 });

@@ -95,7 +95,7 @@ export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOp
   );
 });
 
-/** Every muscle group trained in the range and its share of the work, the most-worked first. */
+/** Every muscle group and its share of the range's work, the most-worked first. */
 export const MuscleShares = memo(function MuscleShares({ focus }: { focus: readonly FocusGroup[] }) {
   const t = useTheme();
   return (

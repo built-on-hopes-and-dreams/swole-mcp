@@ -20,7 +20,7 @@ export interface DayLook {
 }
 
 /**
- * Six weeks of days under their weekday letters: the one calendar of the app, for training, a routine, and picking a day. Today's number
+ * A month's weeks of days under their weekday letters: the one calendar of the app, for training, a routine, and picking a day. Today's number
  * stands on the accent, the day chosen on a soft field, and at most one mark above each number, in a place every day keeps free, so
  * the numbers of a week stand on one line.
  */
@@ -33,7 +33,7 @@ export function MonthDays({ month, today, selected, onSelect, lookOf }: { month:
   const place = Math.min(width / 7 - t.space.xs, NUMBER * Math.max(1, fontScale));
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ paddingBottom: t.space.xs }}>
         <Columns of={7}>
           {WEEKDAY_INITIALS.map((d, i) => (
             <Label key={i} style={{ textAlign: 'center' }}>{d}</Label>
@@ -68,7 +68,7 @@ function DayCell({ day, inMonth, today, selected, look: { mark, off, says }, pla
         // The mark stands on its number and clear of the one over it.
         <View style={{ alignItems: 'center', paddingVertical: t.space.xs, opacity: inMonth ? 1 : t.effects.faded }}>
           {selected || pressed ? <View style={[StyleSheet.absoluteFill, { borderRadius: t.radius.md, backgroundColor: selected ? t.colors.accentSoft : t.colors.raised }]} /> : null}
-          <View style={{ height: t.size.dayMark, justifyContent: 'center' }}>{mark ? <Mark is={mark} /> : null}</View>
+          <View style={{ height: t.size.dayMark, marginBottom: t.space.xxs, justifyContent: 'center' }}>{mark ? <Mark is={mark} /> : null}</View>
           <View style={{ width: place, height: place, borderRadius: t.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: today ? t.colors.accent : 'transparent' }}>
             <Body numberOfLines={1} weight={today ? '700' : '500'} maxFontSizeMultiplier={Math.max(1, place / NUMBER)} style={{ color: today ? t.colors.onAccent : off ? t.colors.inkMuted : t.colors.ink, lineHeight: NUMBER_LINE }}>
               {String(Number(day.slice(8)))}

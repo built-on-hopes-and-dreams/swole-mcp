@@ -18,7 +18,7 @@ import { dayDate } from '../../lib/dates';
 export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: { exercise: LibraryExercise; stats: ExerciseSummary | undefined; favorite: boolean; width: number; onPress: () => void }) {
   const t = useTheme();
   const history = historyLine(stats);
-  const lines = useWindowDimensions().fontScale > 1.2 ? 3 : 2;
+  const lines = useWindowDimensions().fontScale > 1.2 ? 4 : 2;
   const photo = width - 2 * t.space.md;
   // The marks on the photo, inside its corners.
   const edge = t.space.xs;
@@ -73,7 +73,7 @@ function TileHead({ glyph, says, lit, name }: { glyph: GlyphSlot; says: string; 
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Glyph name={glyph} size={t.type.kickerGlyph} color={lit ? t.colors.accent : t.colors.inkMuted} />
-        <Label tone={lit ? 'accent' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>
+        <Label tone={lit ? 'accent' : 'muted'} numberOfLines={2} style={{ flex: 1 }}>
           {says}
         </Label>
       </View>

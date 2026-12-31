@@ -8,7 +8,7 @@ import { useLifestyleSettings } from '../../../../features/diet/hooks';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { Hypnogram, METRICS, NightFigures, Nights, NightTags, OverTime, StageBar, VitalsPanel, type MetricId } from '../../../../features/sleep/SleepParts';
-import { durationText, clockText } from '../../../../features/sleep/format';
+import { durationText, clockText, QUALITY, RESTED } from '../../../../features/sleep/format';
 import { useCheckin, useNights, useSleepDay, useSleepSession, useSourceLabels } from '../../../../features/sleep/hooks';
 import { baselinesOf, nightsOf } from '../../../../features/sleep/types';
 import { setByApp, tagChange } from '../../../../features/sleep/tags';
@@ -105,7 +105,7 @@ export default function SleepDayScreen() {
         {main && sleep ? <VitalsPanel night={main} baselines={baselinesOf(sleep)} /> : null}
         <Section title="Check-in">
           <AgentRow root="sleep_checkins" id={day}>
-            <NavRow badge="note" title={checkin ? `Rested ${checkin.rested} of 5, quality ${checkin.quality} of 5` : 'Check in'} detail={checkin?.note || undefined} onPress={() => router.push('/sleep/checkin')} />
+            <NavRow badge="note" title={checkin ? `${RESTED[checkin.rested - 1]}, ${QUALITY[checkin.quality - 1]!.toLowerCase()} sleep` : 'Check in'} detail={checkin?.note || undefined} onPress={() => router.push('/sleep/checkin')} />
           </AgentRow>
         </Section>
         {naps.length ? (

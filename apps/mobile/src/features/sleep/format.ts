@@ -92,3 +92,7 @@ export function comparisonText(c: { tag: string; metric: string; difference: num
 }
 
 export { clockText };
+
+/** What 1 to 5 of a check-in is called. */
+export const RESTED = ['Exhausted', 'Tired', 'OK', 'Rested', 'Fresh'];
+export const QUALITY = ['Very poor', 'Poor', 'Fair', 'Good', 'Very good'];

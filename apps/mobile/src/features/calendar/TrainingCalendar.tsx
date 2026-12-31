@@ -26,6 +26,7 @@ import { useFirstWorkoutStart, useMonthWorkouts } from './hooks';
 import { MonthPage } from './MonthPage';
 import { addMonths, monthOf, monthTitle, trainingDays, type MonthKey } from './month';
 import { dayDate } from '../../lib/dates';
+import { together } from '../../lib/together';
 
 /**
  * Home's month of training (ADR 0041, 0113). A green tick stands above each day with a workout done, an empty ring above one a routine
@@ -122,7 +123,7 @@ function DayWorkout({ workout: w }: { workout: Workout }) {
     <NavRow
       badge="dumbbell"
       title={w.name}
-      detail={[`${time} · ${lengthOf(w)} · ${headline}`, groups.join(' · ')].filter(Boolean).join('\n')}
+      detail={[[time, lengthOf(w), headline].map(together).join(' · '), groups.join(' · ')].filter(Boolean).join('\n')}
       accessory={medal ? <Medal rank={medal} size={t.type.kickerGlyph} count={prs} /> : null}
       accessoryLabel={medal ? `${prs} ${prs === 1 ? 'PR' : 'PRs'}, best ${MEDAL_NAMES[medal].toLowerCase()}` : undefined}
       onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })}

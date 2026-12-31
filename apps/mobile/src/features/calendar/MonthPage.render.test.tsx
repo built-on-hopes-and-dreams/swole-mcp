@@ -41,12 +41,12 @@ test('each day says what was done or is planned on it, and only a day to come wi
   assert.doesNotMatch(JSON.stringify(r.toJSON()), /workouts? on|Trained|Weigh-in/, 'no line over it and no key under it');
 });
 
-test('six rows of seven, each day in its own weekday’s column', async (t) => {
+test('rows of seven, each day in its own weekday’s column', async (t) => {
   const { cells } = await month(t);
-  assert.equal(cells.length, 42);
+  assert.equal(cells.length, 35);
   const rowOf = (n: ReactTestInstance): ReactTestInstance => ((n.props.style as { flexDirection?: string } | undefined)?.flexDirection === 'row' && typeof n.type === 'string' ? n : rowOf(n.parent!));
   const rows = [...new Set(cells.map(rowOf))];
-  assert.deepEqual(rows.map((row) => cells.filter((c) => rowOf(c) === row).length), [7, 7, 7, 7, 7, 7]);
+  assert.deepEqual(rows.map((row) => cells.filter((c) => rowOf(c) === row).length), [7, 7, 7, 7, 7]);
   for (const row of rows) {
     assert.notEqual((row.props.style as { flexWrap?: string }).flexWrap, 'wrap');
     assert.deepEqual(cells.filter((c) => rowOf(c) === row).map((c) => String(c.props.accessibilityLabel).replace('Today, ', '').slice(0, 3)), DAYS);
