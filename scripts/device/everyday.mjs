@@ -384,7 +384,8 @@ await use(async () => {
     tap(await scrollTo(/^Comment(, \d+)?$/, 0.3));
     await find(/^Post$/);
     await wait(1500);
-    tap(await scrollTo(/^Add a comment$/, 0.4));
+    // The last thing on the page, so it can stand right at the foot.
+    tap(await scrollTo(/^Add a comment$/, 0.4, 0.97));
     await write(/^Add a comment$/, 'Nice work');
     // The last thing on the page: a running workout's bar floats over it until the page is at its end.
     for (let i = 0; i < 2; i++) {
