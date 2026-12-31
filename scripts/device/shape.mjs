@@ -70,8 +70,8 @@ export function offCentre(screen) {
     // Half off the screen: a row that slides sideways, or the page's next thing.
     if (b.x0 <= 0 || b.x1 >= W - 1 || b.y1 >= H - 2) continue;
     const parts = all.filter((n) => inside(n, b) && n.x1 > n.x0 && n.y1 > n.y0 && !all.some((c) => c.in === n.i));
-    // A count on its corner is meant to stand there.
-    if (parts.length !== 1) continue;
+    // A count on its corner is meant to stand there, and a day's number leaves room for the mark over it.
+    if (parts.length !== 1 || parts[0].text) continue;
     const [p] = parts;
     if (Math.abs(p.x - b.x) > near || Math.abs(p.y - b.y) > near) out.push(`${name(b)}: its icon is ${Math.round(p.x - b.x)}, ${Math.round(p.y - b.y)} px off its middle`);
   }
