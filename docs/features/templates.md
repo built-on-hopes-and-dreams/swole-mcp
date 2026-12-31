@@ -20,6 +20,8 @@ Library → Templates: list, summary (view mode), create, edit with the workout'
 
 - Exercises with a progression rule show its type, since it sets their numbers, and are left out of the update offer (ADR 0069). Supersets carry over both ways (ADR 0070).
 
+- Any form that asks for a template opens `TemplateSheet` (ADR 0101): search from nine on, the list as it is now.
+
 ## Gotchas
 - Store code must stay RN-free (take the `Engine`, never import `data/open`) so node tests can run it on `testEngine`.
 - The editor screen blocks leaving with unsaved changes (`usePreventRemove`); call its `allowLeave()` before navigating after a save.

@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import type { Template } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useDialog } from '../../ui/dialog/DialogHost';
+import { useLiveValue, type Live } from '../../ui/live';
 import { useKeyboardsGone } from '../../ui/keyboard/useKeyboardsGone';
 import { rowHeight, textPad } from '../../ui/nest';
 import { PageList } from '../../ui/PageList';
@@ -21,7 +22,8 @@ export interface PickTemplate {
   title: string;
   /** Under the title, and in its place all the while (the days it is for). */
   head?: ReactNode;
-  templates: readonly Choice[];
+  /** As they are now: one deleted while the sheet is open can't be picked. */
+  templates: Live<readonly Choice[]>;
   /** The one it is now: its id, null for `none`, undefined when there is no one answer. */
   picked?: string | null;
   /** A choice for no template, before them all. */
@@ -39,10 +41,12 @@ export function useTemplateSheet() {
   };
 }
 
-export function TemplateSheet({ kicker, title, head, templates, picked, none, onPick }: PickTemplate) {
+export function TemplateSheet({ kicker, title, head, templates: live, picked, none, onPick }: PickTemplate) {
   const t = useTheme();
+  const templates = useLiveValue(live);
+  // As the sheet opened (its height), whatever comes or goes meanwhile.
+  const [long] = useState(templates.length > SEARCH_FROM);
   const [query, setQuery] = useState('');
-  const long = templates.length > SEARCH_FROM;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const found = templates.filter((x) => words.every((w) => x.name.toLowerCase().includes(w)));
   const row = (x: Choice) => <Row key={x.id} label={x.name} detail={planSummary(x.exercises)} on={picked === x.id} onPress={() => onPick(x.id)} />;
@@ -50,7 +54,8 @@ export function TemplateSheet({ kicker, title, head, templates, picked, none, on
   return (
     <View style={{ gap: t.space.md, flex: long ? 1 : undefined }}>
       <SheetTitle kicker={kicker} title={title} />
-      {head}
+      {/* While something is searched its results need the room over the keyboard; the title still says the days. */}
+      {words.length ? null : head}
       {long ? <SearchField value={query} onChangeText={setQuery} placeholder="Search" accessibilityLabel="Search templates" /> : null}
       {long ? (
         <PageList

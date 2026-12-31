@@ -66,14 +66,16 @@ test('several days are lit in the sheet and get the template together', async (t
   assert.deepEqual(p.week(), { mon: 'push', thu: 'push', fri: 'push' });
 });
 
-test('a template opened from its own row is moved, or done on the days left lit', async (t) => {
+test('a template opened from its own row takes and gives its days at once, and another picked there gets them all', async (t) => {
   const p = await plan(t, { mon: 'push', thu: 'push', fri: 'legs' });
-  const less = await p.open(/^Push, /);
-  await less.press(/^For, Thursday/);
-  await less.press(/^Push/);
+  const s = await p.open(/^Push, /);
+  await s.press(/^For, Thursday/);
   assert.deepEqual(p.week(), { mon: 'push', fri: 'legs' });
-  await (await p.open(/^Legs, /)).press(/^Pull/);
-  assert.deepEqual(p.week(), { mon: 'push', fri: 'pull' });
+  await s.press(/^For, Friday, now Legs$/);
+  assert.deepEqual(p.week(), { mon: 'push', fri: 'push' });
+  assert.equal(s.all(/^For, Friday, now Push$/).length, 1, 'the sheet follows the form');
+  await s.press(/^Pull/);
+  assert.deepEqual(p.week(), { mon: 'pull', fri: 'pull' });
 });
 
 test('the last lit day stays lit, so there is always a day to pick for', async (t) => {
@@ -93,6 +95,25 @@ test('many templates can be searched by any words of their name', async (t) => {
   assert.equal(s.all(/^Rest day$/).length, 0);
   await s.press(/^Template 42/);
   assert.deepEqual(p.week(), { mon: 'template 42' });
+});
+
+test('a template deleted while the sheet is open is no longer there to pick', async (t) => {
+  let set!: (x: typeof few) => void;
+  function Form() {
+    const [now, put] = useState(few);
+    set = put;
+    return <WeekPlan week={{}} templates={now} onChange={() => {}} error={null} />;
+  }
+  let form!: ReactTestRenderer;
+  let sheet!: ReactTestRenderer;
+  await act(async () => void (form = create(<Form />)));
+  await act(async () => form.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Monday, Rest day')[0]!.props.onPress());
+  await act(async () => void (sheet = create(<>{opened.sheets.at(-1)!()}</>)));
+  t.after(() => act(async () => [form, sheet].forEach((r) => r.unmount())));
+  const rows = () => sheet.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'radio').map((n) => n.props.accessibilityLabel.split(',')[0]);
+  assert.deepEqual(rows(), ['Rest day', 'Push', 'Pull', 'Legs']);
+  await act(async () => set(few.slice(1)));
+  assert.deepEqual(rows(), ['Rest day', 'Pull', 'Legs']);
 });
 
 test('a deleted template is named so and its days can be given to another', async (t) => {

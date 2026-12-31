@@ -53,11 +53,11 @@ export function formFromRoutine(r: Routine | null, today: string): RoutineForm {
   };
 }
 
-/** These days given a template, or rest (null). `only`: the template they were opened as; given that one again, it is done on these days and no other. */
-export function giveDays(week: RoutineForm['weekly'], days: readonly Weekday[], id: string | null, only: string | null = null): RoutineForm['weekly'] {
+/** These days given a template, or rest (null). */
+export function giveDays(week: RoutineForm['weekly'], days: readonly Weekday[], id: string | null): RoutineForm['weekly'] {
   return Object.fromEntries(
     WEEKDAYS.flatMap((d) => {
-      const has = days.includes(d) ? id : only !== null && only === id && week[d] === only ? null : (week[d] ?? null);
+      const has = days.includes(d) ? id : (week[d] ?? null);
       return has === null ? [] : [[d, has]];
     }),
   );

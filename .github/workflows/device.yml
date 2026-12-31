@@ -17,16 +17,12 @@ on:
       - apps/mobile/src/data/**
       - apps/mobile/src/user/**
       - apps/mobile/test/fixtures/**
-      - apps/mobile/src/features/muscles/**
-      - apps/mobile/src/features/profile/**
+      - apps/mobile/src/features/**
       - apps/mobile/src/ui/**
       - apps/mobile/src/app/**
       - supabase/migrations/**
-      - apps/mobile/src/features/workout/**
-      - apps/mobile/src/features/media/**
       - apps/mobile/src/lib/storage/**
       - scripts/device/**
-      - apps/mobile/src/features/updates/**
       # Its pictures are look.yml's.
       - '!scripts/device/look.mjs'
       - .github/workflows/device.yml

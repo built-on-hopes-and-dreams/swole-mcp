@@ -63,14 +63,12 @@ test('reminder times', () => {
   assert.equal(reminderLabel('18:15'), '6:15 PM');
 });
 
-test('days get a template together, and one opened as its own is left on just those given it again', () => {
+test('days get a template or rest together, and the others keep theirs', () => {
   const week = giveDays(giveDays({}, ['mon', 'thu'], A), ['fri'], B);
   assert.deepEqual(week, { mon: A, thu: A, fri: B });
   assert.deepEqual(giveDays(week, ['thu'], B), { mon: A, thu: B, fri: B });
   assert.deepEqual(giveDays(week, ['mon', 'fri'], null), { thu: A });
-  assert.deepEqual(giveDays(week, ['mon'], A), week, 'a day alone says nothing about the others');
-  assert.deepEqual(giveDays(week, ['mon', 'sat'], A, A), { mon: A, fri: B, sat: A });
-  assert.deepEqual(giveDays(week, ['mon'], B, A), { mon: B, thu: A, fri: B });
+  assert.deepEqual(giveDays(week, ['mon'], A), week);
 });
 
 test('a week says each template once with its days', () => {

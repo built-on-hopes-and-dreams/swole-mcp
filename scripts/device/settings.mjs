@@ -17,6 +17,8 @@ async function part(name, run) {
     if (/the app (ended|froze)/.test(e.message)) throw e;
     faults.push(`${name}: ${e.message}`);
     console.log(`FAULT in ${name}: ${e.message}`);
+    // A sheet it left open lies over every page after it.
+    if (seen().some(like(/^Workout on$/i))) back();
   }
 }
 const back = () => sh('input', 'keyevent', '4');

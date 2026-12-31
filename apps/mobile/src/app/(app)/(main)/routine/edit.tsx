@@ -32,6 +32,7 @@ import { Field } from '../../../../ui/Field';
 import { ProblemText } from '../../../../ui/ProblemText';
 import { SelectField } from '../../../../ui/SelectField';
 import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
+import { useLive } from '../../../../ui/live';
 import { NavRow } from '../../../../ui/NavRow';
 import { Section } from '../../../../ui/Section';
 import { IconButton } from '../../../../ui/IconButton';
@@ -100,6 +101,7 @@ export default function RoutineEditor() {
   const names = useTemplateNames();
   const pickTemplate = useTemplateSheet();
   const choices = useMemo(() => templates.map((r) => r.template), [templates]);
+  const liveChoices = useLive(choices);
 
   const allowLeave = usePreventRemove(dirty, ({ repeat }) => {
     void dialog
@@ -172,9 +174,10 @@ export default function RoutineEditor() {
                             <TemplateSheet
                               kicker="In turn"
                               title={`Workout ${form.sequence.length + 1}`}
-                              templates={choices}
+                              templates={liveChoices}
                               onPick={(v) => {
-                                if (v) set({ sequence: [...form.sequence, v] });
+                                // Onto the steps as they are now, which an agent may have changed meanwhile.
+                                if (v) f.setForm((x) => (x.sequence.length < ROTATION_STEPS_MAX ? { ...x, sequence: [...x.sequence, v] } : x));
                                 close();
                               }}
                             />

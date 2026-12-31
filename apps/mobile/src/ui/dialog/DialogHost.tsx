@@ -135,6 +135,9 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
   const lift = useKeyboardLift();
   const [height, setHeight] = useState(0);
   const panel = useAnimatedStyle(() => ({ transform: [{ translateY: m.off.value }] }));
+  // One that fills grows with the keyboard too, as far as there is room, and its content ends above it.
+  const full = request.fills ? Math.min(screenH * t.size.drawer.xl, screenH - top) : 0;
+  const tall = useAnimatedStyle(() => (full ? { height: Math.min(screenH - top, full + Math.max(0, lift.value - insets.bottom)) } : {}), [full, screenH, top, insets.bottom]);
   const clear = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, lift.value - insets.bottom) }), [insets.bottom]);
 
   return (
@@ -154,7 +157,6 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
             right: 0,
             bottom: 0,
             maxHeight: screenH - top,
-            height: request.fills ? screenH * t.size.drawer.xl : undefined,
             backgroundColor: t.colors.surface,
             borderTopWidth: 3,
             borderColor: t.colors.accent,
@@ -163,6 +165,7 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
             ...glow(t, 'lg'),
             paddingBottom: insets.bottom + t.space.lg,
           },
+          tall,
           panel,
         ]}
       >
