@@ -145,7 +145,7 @@ await use(async () => {
     await wait(2500);
     for (let i = 0; i < 9; i++) drag(W * 0.03, H * 0.8, W * 0.03, H * 0.2, 250);
     await wait(1500);
-    up(0.08, 400);
+    carry(W * 0.03, H * 0.4, H * 0.48);
     await wait(1000);
     const row = tabs();
     picture(`foot-of${path.replace('/', '-') || '-'}`);
@@ -209,7 +209,7 @@ await use(async () => {
     down();
     await wait(1200);
     picture(`${name}-2-down`);
-    up(0.1);
+    carry(W * 0.03, H * 0.4, H * 0.5);
     await wait(1200);
     picture(`${name}-3-up`);
   }

@@ -137,6 +137,8 @@ await use(async () => {
     // The phone draws the app anew, at times from its start: Log food is opened again then, and some foods are picked again.
     if (!seen().some(like(LOG))) {
       go('/diet/log');
+      await find(/^Log food/, { ms: 30_000 });
+      await type(0, 'rice');
       await find(ADD, { ms: 30_000 });
       await wait(1500);
       for (const r of seen().filter((n) => like(ADD)(n) && n.y1 < H * 0.8 && n.y0 > H * 0.2).slice(0, 2)) {
