@@ -77,7 +77,14 @@ await use(async () => {
   await wait(1500);
   sh('input', 'keyevent', '4');
   await wait(1000);
-  if (!there(/^Post$/)) go('/network');
+  // With the keyboard gone already, that Back left the post: into it again, by its own way.
+  if (!there(/^Post$/)) {
+    tap(await scrollTo(/^Comment, 1$|^Comment$/));
+    await find(/^Post$/);
+    await wait(2000);
+    sh('input', 'keyevent', '4');
+    await wait(1000);
+  }
   picture('comments');
   const bin = await scrollTo(/^Delete comment$/).catch(() => null);
   check(!!bin, 'a bin on your own comment');

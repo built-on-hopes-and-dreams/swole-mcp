@@ -94,7 +94,15 @@ await use(async () => {
   down(0.45);
   down(0.45);
   await wait(1000);
+  // A small way up from the page's foot is enough.
+  const places = () => new Map(seen().filter((n) => n.text).map((n) => [n.text, n.y0]));
+  const before = places();
   up(0.05);
+  await wait(1000);
+  const after = places();
+  const moved = Math.max(0, ...[...after].map(([k, y]) => (before.has(k) ? y - before.get(k) : 0)));
+  check(tabs().length === 5, `back after a small way up from the foot (the page moved ${moved} px)`);
+  if (!tabs().length) up(0.15);
   await wait(1000);
   await press('Progress');
   await wait(1800);
