@@ -137,9 +137,11 @@ await use(async () => {
   // An invite's web link belongs to this app once Android has checked our address, which it can't from here: said by hand, as Android's settings can.
   const [{ host }] = JSON.parse(readFileSync('apps/mobile/app.json', 'utf8')).expo.android.intentFilters[0].data;
   sh('pm', 'set-app-links', '--package', APP, '2', host);
-  const opens = (url) => sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW', '-c', 'android.intent.category.BROWSABLE', '-d', url).includes(`${APP}/`);
-  if (!opens(`https://${host}/u/checklifter`)) fault('an invite link does not open the app');
-  if (opens(`https://${host}/get`)) fault('the app claims pages that are not invites');
+  // Which app a tap on a link opens. Android treats it as a tap on a link only with both categories, as every app sends it.
+  const taker = (url) => sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW', '-c', 'android.intent.category.DEFAULT', '-c', 'android.intent.category.BROWSABLE', '-d', url).trim().split('\n').at(-1);
+  const [invite, other] = ['/u/checklifter', '/get'].map((path) => taker(`https://${host}${path}`));
+  if (!invite.startsWith(`${APP}/`)) fault(`an invite link opens ${invite}, not the app; ${sh('pm', 'get-app-links', APP).trim().replace(/\s+/g, ' ')}`);
+  if (other.startsWith(`${APP}/`)) fault('the app claims pages that are not invites');
   go('/profile/themes');
   const card = await find(new RegExp(`^${THEME}$`), { ms: 30_000 });
   if (!card.checked) fault(`${THEME} is no longer the theme`);
