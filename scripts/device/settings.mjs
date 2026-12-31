@@ -265,7 +265,15 @@ await use(async () => {
     tap(await find(/^Start lifting$/i));
     await wait(1500);
     picture('onboarding-3-errors');
-    for (const [i, text] of ['178', '78', '12', '04', '1998'].entries()) await type(i, text);
+    for (const [i, text] of ['178', '78'].entries()) await type(i, text);
+    tap(await find(/^Date of birth: /));
+    await find(/^Date of birth Day$/);
+    // The sheet's three come after the page's own.
+    const before = seen().filter((n) => n.kind.includes('EditText')).length - 3;
+    for (const [i, text] of ['12', '04', '1998'].entries()) await type(before + i, text);
+    picture('onboarding-3-birth');
+    tap(await find(/^Done$/));
+    await wait(1200);
     tap(await scrollTo(/^Sex: /, 0.3));
     await wait(1200);
     tap(await find(/^Male$/));

@@ -282,7 +282,9 @@ await use(async () => {
     await submit(/^Save$/);
     await shows(/^Say how rested you feel$/, 'Save does not say what is missing');
     const step = async (label, n) => {
-      const line = await find(label);
+      await find(label);
+      // The slider carries the name of the line over it, and is as wide as the page.
+      const line = seen().find((v) => like(label)(v) && v.x1 - v.x0 > W * 0.6);
       tap({ x: line.x0 + (line.x1 - line.x0) * (0.05 + 0.9 * ((n - 1) / 4)), y: line.y });
     };
     await step(/^How rested$/, 4);

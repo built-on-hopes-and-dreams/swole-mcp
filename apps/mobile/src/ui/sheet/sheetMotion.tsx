@@ -3,6 +3,7 @@ import { View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { usePanGesture } from 'react-native-gesture-handler';
 import { Easing, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { withAlpha } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 
 /**
@@ -124,7 +125,7 @@ export function GrabBar() {
   const t = useTheme();
   return (
     <View style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: t.space.sm }}>
-      <View style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: t.colors.line }} />
+      <View style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: withAlpha(t.colors.edge, t.effects.atRest) }} />
     </View>
   );
 }

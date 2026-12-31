@@ -234,6 +234,8 @@ export async function scrollTo(what, by = 0.45, foot = 0.86) {
     const places = now.map((v) => `${v.kind} ${v.y0}`).join();
     still = places === before ? still + 1 : 0;
     before = places;
+    // The page is at its end: what stands whole on the screen there can come no higher.
+    if (still && n && n.y1 < H * 0.97 && n.y0 > H * 0.08) return n;
     // A drag that the slow phone took for a flick may have gone past it: back by what it stands too high.
     if (n && n.y0 <= H * 0.08) drag(W * 0.1, H * 0.3, W * 0.1, Math.min(H * 0.75, H * 0.42 - n.y0), 900);
     // Seen, but under the page's foot: up into view, whichever way the page was being gone through.

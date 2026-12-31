@@ -78,7 +78,7 @@ export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOp
                   last ? (
                     <>
                       <Body weight="700">{liftText(l, last.value, units)}</Body>
-                      <Label style={{ flex: 1 }}>{movedLift(l, pts, units) ?? ''}</Label>
+                      <Label style={{ flexGrow: 1 }}>{movedLift(l, pts, units) ?? ''}</Label>
                       {roomy ? <Sparkline values={pts.map((p) => p.value)} width={t.size.rowTrend.width} height={t.size.rowTrend.height} /> : null}
                     </>
                   ) : undefined

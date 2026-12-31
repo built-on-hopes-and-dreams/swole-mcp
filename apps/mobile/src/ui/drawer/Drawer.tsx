@@ -130,7 +130,7 @@ export function Drawer({ over, title, header, children, heightRatio, scroll = tr
                 header
               ) : (
                 <View style={{ gap: t.space.xs }}>
-                  <Label>{over || ' '}</Label>
+                  {over === undefined ? null : <Label>{over || ' '}</Label>}
                   <Display size={t.type.title} numberOfLines={2}>{title || ' '}</Display>
                 </View>
               )}
@@ -154,6 +154,8 @@ export function Drawer({ over, title, header, children, heightRatio, scroll = tr
 export function DrawerScroll({ children }: { children: ReactNode }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // A running workout's bar lies over the drawer's foot.
+  const foot = Math.max(useOverlayInset(), insets.bottom);
   const c = use(Ctx);
   if (!c) throw new Error('DrawerScroll must be inside a Drawer');
   const { onContent } = c;
@@ -163,7 +165,7 @@ export function DrawerScroll({ children }: { children: ReactNode }) {
   return (
     <KeypadScrollView rises={c.rises} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
       {/* The page's foot is part of what is measured, so the drawer ends where its content does. */}
-      <View ref={all} collapsable={false} onLayout={measure} style={{ paddingBottom: insets.bottom + t.space.lg }}>
+      <View ref={all} collapsable={false} onLayout={measure} style={{ paddingBottom: foot + t.space.lg }}>
         {children}
       </View>
     </KeypadScrollView>

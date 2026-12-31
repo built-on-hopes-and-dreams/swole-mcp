@@ -1,14 +1,14 @@
 /**
  * A new Android build installed from inside the app on a connected emulator (.github/workflows/device.yml, ADR 0086): Android's
  * question whether Swole may install apps, a No, then a Yes, the notification, and the new build with everything still in it. The phone
- * starts on the app that is live now, with a theme of its own and a workout the server hasn't got; the first try finds too little room.
+ * starts on the app that is live now, with a theme of its own and a weigh-in the server hasn't got; the first try finds too little room.
  *   node scripts/device/install.mjs <folder for the pictures> <the build after the installed one>
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { LIFTER } from './lifter.mjs';
-import { APP, find, go, like, logged, open, picture, reached, restarted, seen, sh, since, tap, use, wait, words } from './phone.mjs';
+import { APP, find, go, like, logged, open, picture, reached, restarted, seen, sh, since, tap, type, use, wait, words } from './phone.mjs';
 import { releases } from './releases.mjs';
 
 const FILE = process.argv[3];
@@ -27,7 +27,7 @@ const build = () => sh('dumpsys', 'package', APP).match(/versionCode=(\d+)/)?.[1
 const protocol = Number(readFileSync('packages/shared/src/sync.ts', 'utf8').match(/^export const SYNC_PROTOCOL = (\d+);/m)[1]);
 const apk = readFileSync(FILE);
 const server = (on) => [3000, 54321].forEach((port) => reached(port, on));
-const sent = () => Number(execFileSync('psql', [process.env.DB_URL, '-At', '-c', `select count(*) from app.workouts w join auth.users u on u.id = w.owner_id where u.email = '${LIFTER.email}'`], { encoding: 'utf8' }));
+const sent = () => Number(execFileSync('psql', [process.env.DB_URL, '-At', '-c', `select count(*) from app.body_measurements m join auth.users u on u.id = m.owner_id where u.email = '${LIFTER.email}'`], { encoding: 'utf8' }));
 /** Free space on the phone, and a file that takes all of it but `leave` MB. */
 const FILL = '/data/local/tmp/fill';
 const free = () => Number(sh('df', '-k', '/data').trim().split('\n').at(-1).trim().split(/\s+/)[3]) / 1024;
@@ -50,12 +50,19 @@ await use(async () => {
   // From here on only the new app can be fetched: what is done now waits on the phone for the server.
   const before = sent();
   server(false);
-  go('/workout/start');
-  await press(/Empty workout/i);
+  go('/body/weigh');
+  await find(/^Weight$/, { kind: 'EditText' });
+  await type(seen().filter((n) => n.kind.includes('EditText')).findIndex(like(/^Weight$/)), '80.2');
+  if (seen().some(like(/^Next$/))) {
+    tap(seen().filter(like(/^Done$/)).filter((n) => n.y1 > n.y0).at(-1));
+    await wait(1500);
+  }
+  tap(seen().filter(like(/^Save$/)).filter((n) => n.y1 > n.y0).at(-1));
   await wait(4000);
-  go('/');
-  await find(/^Resume workout$/i, { ms: 60_000 });
-  if (sent() !== before) fault('the workout reached the server, so nothing was left to lose');
+  go('/lifestyle');
+  await find(/^80\.2/, { ms: 60_000 });
+  picture('made-with-the-server-away');
+  if (sent() !== before) fault('the weigh-in reached the server, so nothing was left to lose');
 
   go('/profile/updates');
   await press(/^Check for updates$/);
@@ -100,7 +107,7 @@ await use(async () => {
   const began = since();
   open();
   restarted();
-  await find(/^Resume workout$/i, { ms: 120_000 });
+  await find(/^Start workout$/i, { ms: 120_000 });
   console.log(`the new build opened ${since() - began} s after it was started`);
   picture('opened-after-installing');
   const workouts = (s) => s.match(/Workouts, (\d+)/)?.[1];
@@ -118,9 +125,12 @@ await use(async () => {
   const card = await find(new RegExp(`^${THEME}$`), { ms: 30_000 });
   if (!card.checked) fault(`${THEME} is no longer the theme`);
   picture('its-theme');
+  go('/lifestyle');
+  await find(/^80\.2/, { ms: 60_000 });
+  picture('its-unsent-weigh-in');
   server(true);
   for (const until = Date.now() + 120_000; Date.now() < until && sent() === before; ) await wait(3000);
-  if (sent() !== before + 1) fault(`the server has ${sent()} workouts, ${before} before the one made offline`);
+  if (sent() !== before + 1) fault(`the server has ${sent()} measurements, ${before} before the one made offline`);
 }).catch((e) => fault(e.message));
 server(true);
 sh('rm', '-f', FILL);
