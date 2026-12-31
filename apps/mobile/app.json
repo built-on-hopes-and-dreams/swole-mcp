@@ -73,6 +73,7 @@
       "./plugins/withScreenTransitions",
       "./plugins/withOnDeviceModels",
       "./plugins/withBuildMemory",
+      "./plugins/withoutMemorySampler",
       "expo-web-browser",
       "expo-secure-store",
       [

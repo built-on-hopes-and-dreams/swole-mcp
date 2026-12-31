@@ -12,6 +12,7 @@
 - **What has no user leaves:** Big Shoulders, `react-native-pager-view`, `react-native-tab-view`, `masked-view`.
 - **An invite link opens the app** where it is installed (Android App Links): an intent filter with `autoVerify` for `/u/` on the API's address, and `/.well-known/assetlinks.json` there, which names the app and the certificate its builds are signed with. Without the app, or before Android has checked, the page of ADR 0111 opens as before.
 - **No strip behind Android's three buttons.** Android draws a near-white or near-black one unless told not to (`isNavigationBarContrastEnforced`); the pages already run to the edge.
+- **Android's memory sampler is off** (`gwpAsanMode`): on the x86_64 test phone about one start in a hundred ended in its walk over Hermes' own stack ([hermes#2225](https://github.com/meta/hermes/issues/2225)). Not seen on a real phone; the setting costs nothing there.
 
 ## Consequences
 - A new site (`INVITE_SITE`) needs its host in the intent filter, so an app build.
