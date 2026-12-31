@@ -55,7 +55,7 @@ const KINDS: { id: DayKind; label: string }[] = [
  * The day's kind (training, rest, fasting: D-6, D-12) and the Complete tick (only complete days count
  * toward the expenditure estimate, D-7). A day that has ended is fixed: both show, neither changes.
  */
-export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: (k: DayKind) => void; onComplete: (c: boolean) => void }) {
+export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; /** Its promise, null when the change was refused. */ onKind: (k: DayKind) => unknown; onComplete: (c: boolean) => void }) {
   if (day.fixed) {
     const kind = KINDS.find((k) => k.id === day.kind)!.label;
     return (

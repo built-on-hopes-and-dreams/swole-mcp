@@ -1,6 +1,6 @@
+import { useRef } from 'react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { SLEEP_TAGS, type CommandInput } from '@swole/shared';
 import { quiet } from '../../../../features/diet/actions';
 import { DayHeader } from '../../../../features/diet/DayHeader';
 import { useShownDay } from '../../../../features/diet/days';
@@ -10,7 +10,8 @@ import { AgentRow } from '../../../../features/live/AgentRow';
 import { Hypnogram, METRICS, NightFigures, Nights, NightTags, OverTime, StageBar, VitalsPanel, type MetricId } from '../../../../features/sleep/SleepParts';
 import { durationText, clockText } from '../../../../features/sleep/format';
 import { useCheckin, useNights, useSleepDay, useSleepSession, useSourceLabels } from '../../../../features/sleep/hooks';
-import { baselinesOf, nightsOf, type SleepNight } from '../../../../features/sleep/types';
+import { baselinesOf, nightsOf } from '../../../../features/sleep/types';
+import { setByApp, tagChange } from '../../../../features/sleep/tags';
 import { useClock } from '../../../../lib/clock';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -25,8 +26,6 @@ import { Body, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { useCardWidth } from '../../../../ui/page';
-
-const AUTOMATIC = new Set<string>(SLEEP_TAGS.filter((x) => x.automatic).map((x) => x.id));
 
 /**
  * The sleep day (lifestyle S-1…S-5, 2.10): the night's figures (tap one for its definition and source) with its stages, the last
@@ -65,15 +64,12 @@ export default function SleepDayScreen() {
       </View>
     ));
   };
-  const setTags = (n: SleepNight, tags: readonly string[]) => {
-    type In = CommandInput<'update_sleep'>;
-    // One the app set is taken off by name; the rest is the list as it is now.
-    const off = n.tags.filter((x) => AUTOMATIC.has(x) && !tags.includes(x));
-    void quiet(engine, 'update_sleep', {
-      sleepId: n.id,
-      tags: tags.filter((x) => !AUTOMATIC.has(x) || !n.tags.includes(x)) as In['tags'],
-      ...(off.length ? { removeTags: off as In['removeTags'] } : {}),
-    });
+  // The list stays open between ticks, so each one goes by what the night holds by then.
+  const night = useRef({ main, session });
+  night.current = { main, session };
+  const setTags = (chosen: readonly string[]) => {
+    const n = night.current;
+    if (n.main) void quiet(engine, 'update_sleep', { sleepId: n.main.id, ...tagChange(n.main.tags, n.session?.tags ?? [], chosen) });
   };
   const prefer = (sourceId: string) =>
     void quiet(engine, 'update_lifestyle_settings', { sourcePreferences: [...(settings?.sourcePreferences ?? []).filter((p) => p.dataKind !== 'sleep'), { dataKind: 'sleep', sourceId }] });
@@ -103,7 +99,7 @@ export default function SleepDayScreen() {
         {nightly.some((n) => n.totalSleepS != null) ? <Nights nights={nightly} needS={sleep?.needS ?? null} onTrends={() => router.push('/sleep/trends')} /> : null}
         {main ? (
           <Section title="Tags">
-            <NightTags tags={main.tags} onChange={(tags) => setTags(main, tags)} />
+            <NightTags tags={main.tags} byApp={setByApp(main.tags, session?.tags ?? [])} onChange={setTags} />
           </Section>
         ) : null}
         {main && sleep ? <VitalsPanel night={main} baselines={baselinesOf(sleep)} /> : null}

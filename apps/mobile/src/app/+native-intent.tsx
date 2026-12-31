@@ -1,4 +1,4 @@
-import { SWOLEGPT_OPEN, parseInvite, parseNotificationPath } from '@swole/shared';
+import { INVITE_PATH_PREFIX, SWOLEGPT_OPEN, parseInvite, parseNotificationPath } from '@swole/shared';
 import { OAUTH_CALLBACK_PATH } from '../auth/constants';
 import { env } from '../lib/env';
 import { importLink } from '../features/swolegpt/link';
@@ -23,5 +23,7 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
     pendingRoute.set(route);
     return initial ? '/' : null;
   }
+  // Android hands over every link of ours under /u/, a mistyped or cut one too: the friend can still be looked up by name.
+  if (path.toLowerCase().startsWith(`${env.apiBaseUrl}/${INVITE_PATH_PREFIX}`.toLowerCase())) return '/social/search';
   return path;
 }

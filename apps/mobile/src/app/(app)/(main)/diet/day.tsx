@@ -36,7 +36,7 @@ export default function FoodDayScreen() {
   const foods = useLocal(engine, FOOD_TABLES, () => new Map(foodBriefs(engine.sql, engine.owner, ids, true).map((b) => [b.id, b])), [ids.join(',')]);
   const then: Then = (render) => dialog.sheet(render);
   const offset = offsetOf(localIsoTime(engine.now()));
-  const setStatus = (x: { kind?: DayKind; complete?: boolean }) => void quiet(engine, 'set_day_status', { day, utcOffsetMin: offset, ...x });
+  const setStatus = (x: { kind?: DayKind; complete?: boolean }) => quiet(engine, 'set_day_status', { day, utcOffsetMin: offset, ...x });
   const log = (slotId?: string) => router.push({ pathname: '/diet/log', params: slotId ? { slot: slotId } : {} });
 
   return (
@@ -51,7 +51,7 @@ export default function FoodDayScreen() {
               <NavRow glyph="food" title="Meals and reminders" onPress={() => router.push('/diet/meal-slots')} />
               <NavRow glyph="trend" title="Trends" onPress={() => router.push('/diet/trends')} />
             </NavList>
-            <KindSwitch day={food} onKind={(kind) => setStatus({ kind })} onComplete={(complete) => setStatus({ complete })} />
+            <KindSwitch day={food} onKind={(kind) => setStatus({ kind })} onComplete={(complete) => void setStatus({ complete })} />
             <ChipWrap label="Other ways to log">
               <Chip label="Scan" glyph="camera" onPress={() => router.push('/diet/scan')} />
               <Chip label="Describe" glyph="note" onPress={() => router.push('/diet/describe')} />

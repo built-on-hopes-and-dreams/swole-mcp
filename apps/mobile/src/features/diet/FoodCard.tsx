@@ -77,7 +77,7 @@ function Water({ day, units, glassM3, bottleM3, onWater, onGlass, onSizes }: { d
         {day.water.length ? <Chip glyph="undo" label="Undo" accessibilityLabel="Take back the last water" onPress={() => onWater('back')} /> : null}
         {/* A mark alone, at the row's end: the three cups fill the row. */}
         <View style={{ marginLeft: 'auto' }}>
-          <IconButton glyph="edit" size={18} accessibilityLabel="Glass and bottle sizes" onPress={onSizes} />
+          <IconButton glyph="edit" size={t.type.mark} accessibilityLabel="Glass and bottle sizes" onPress={onSizes} />
         </View>
       </View>
     </View>

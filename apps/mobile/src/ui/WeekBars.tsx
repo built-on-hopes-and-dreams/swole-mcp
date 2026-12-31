@@ -40,7 +40,11 @@ export const WeekBars = memo(function WeekBars({ width, bars, label, selected, o
   const round = Math.min(barW / 2, t.radius.sm);
   const yOf = (v: number) => t.space.xs + (1 - v / hi) * (height - t.space.xs);
   const at = bars.findIndex((b) => b.key === selected);
-  const step = (by: number) => onSelect(bars[at < 0 ? bars.length - 1 : Math.max(0, Math.min(bars.length - 1, at + by))]!.key);
+  const step = (by: number) => {
+    const to = at < 0 ? bars.length - 1 : Math.max(0, Math.min(bars.length - 1, at + by));
+    // At either end there is nowhere further, and picking the picked one again would let go of it.
+    if (to !== at) onSelect(bars[to]!.key);
+  };
   const bar = (x: number, y: number) => {
     const r = Math.min(round, height - y);
     return `M${x} ${height}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + barW - r}Q${x + barW} ${y} ${x + barW} ${y + r}V${height}Z`;

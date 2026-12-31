@@ -27,7 +27,8 @@ export function Segmented<V extends string | number>({
   /** `says`: what a screen reader hears when the short label is not enough. */
   options: readonly { value: V; label: string; says?: string }[];
   value: V;
-  onChange: (value: V) => void;
+  /** A change that is stored and may be refused gives its promise back: null for refused, and the pill returns to what still holds. */
+  onChange: (value: V) => unknown;
   inCard?: boolean | 'top';
   /** Straight on a sheet, whose colour a track of its own would be lost in. */
   inSheet?: boolean;
@@ -44,7 +45,7 @@ export function Segmented<V extends string | number>({
   // Known before the first frame is drawn, so the pill never comes in late.
   const measure = useCallback(() => row.current?.measure((_x, _y, width) => setCell((width - 2 * t.space.xs) / (last + 1))), [last, t.space.xs]);
   useLayoutEffect(measure, [measure]);
-  // Chosen elsewhere, or a choice that was refused: the pill goes where the value is.
+  // Chosen elsewhere: the pill goes where the value is.
   useEffect(() => {
     at.value = withTiming(chosen, { duration: t.motion.base });
   }, [at, chosen, t.motion.base]);
@@ -52,8 +53,14 @@ export function Segmented<V extends string | number>({
     const o = options[i]!;
     if (o.value === value) return;
     haptic('go');
-    onChange(o.value);
+    const stored = onChange(o.value);
+    if (stored instanceof Promise)
+      void stored.then((done) => {
+        if (done === null) at.value = withTiming(now.current, { duration: t.motion.base });
+      });
   };
+  const now = useRef(chosen);
+  now.current = chosen;
   const latest = useRef(pick);
   latest.current = pick;
   const done = (i: number) => latest.current(i);

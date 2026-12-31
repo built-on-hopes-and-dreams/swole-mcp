@@ -190,7 +190,7 @@ test('the night’s tags: only the ones it has, each taken off by a tap, the app
   const main = nightsOf(sleep)[0]!;
   assert.ok(main.tags.includes('late_meal'));
   let now: string[] = [];
-  const r = await render(t, <NightTags tags={main.tags} onChange={(x) => (now = x)} />);
+  const r = await render(t, <NightTags tags={main.tags} byApp={new Set(["late_meal", "alcohol", "late_caffeine", "late_training"])} onChange={(x) => (now = x)} />);
   const labels = r.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.label === 'string' && n.props.onPress).map((n) => n.props.label);
   assert.deepEqual([...new Set(labels)], ['Late meal · from your log', 'Add tag']);
   await act(async () => r.root.findByProps({ accessibilityLabel: 'Remove Late meal', end: 'close' }).props.onPress());

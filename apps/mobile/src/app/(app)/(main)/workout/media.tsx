@@ -10,6 +10,7 @@ import { MediaImage, mediaSource, type MediaSource } from '../../../../features/
 import { useWorkoutMedia, type MediaItem } from '../../../../features/media/hooks';
 import { deleteMedia, kickMedia, mediaQueue } from '../../../../features/media/service';
 import { useStorageToken } from '../../../../lib/storage/phone';
+import { quiet } from '../../../../features/diet/actions';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
 import { IconAction } from '../../../../ui/IconAction';
@@ -104,7 +105,7 @@ function Viewer({ items, start, onShow }: { items: readonly MediaItem[]; start: 
               />
             </View>
           ) : null}
-          <Segmented label="Who sees it" options={WHO} value={m.own.audience} onChange={(audience) => void engine.run('set_workout_media_audience', { mediaId: m.id, audience })} />
+          <Segmented label="Who sees it" options={WHO} value={m.own.audience} onChange={(audience) => quiet(engine, 'set_workout_media_audience', { mediaId: m.id, audience })} />
         </View>
       ) : null}
     </Backing>

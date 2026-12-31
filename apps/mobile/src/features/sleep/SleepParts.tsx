@@ -219,8 +219,8 @@ export const VitalsPanel = memo(function VitalsPanel({ night, baselines }: { nig
 });
 
 /** The night's tags, only the ones it has, and a list to add more from. One the app set from what was logged says so (`why`). */
-export const NightTags = memo(function NightTags({ tags, onChange }: { tags: readonly string[]; onChange: (tags: string[]) => void }) {
-  return <PickedChips label="Tags" add="Add tag" kicker="Sleep" options={SLEEP_TAGS.map((x) => ({ value: x.id as string, label: TAG_LABEL[x.id] ?? x.id, why: x.automatic ? 'from your log' : undefined }))} value={tags} onChange={onChange} />;
+export const NightTags = memo(function NightTags({ tags, byApp, onChange }: { tags: readonly string[]; byApp: ReadonlySet<string>; onChange: (tags: string[]) => void }) {
+  return <PickedChips label="Tags" add="Add tag" kicker="Sleep" options={SLEEP_TAGS.map((x) => ({ value: x.id as string, label: TAG_LABEL[x.id] ?? x.id, why: byApp.has(x.id) ? 'from your log' : undefined }))} value={tags} onChange={onChange} />;
 });
 
 /**
