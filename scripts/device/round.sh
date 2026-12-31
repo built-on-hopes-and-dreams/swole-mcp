@@ -33,6 +33,7 @@ case "$1" in
     failed=0
     node scripts/device/front.mjs "$out/front" || failed=1
     node scripts/device/drive.mjs "$out" || failed=1
+    node scripts/device/log-food.mjs "$out/log-food" || failed=1
     exit $failed
     ;;
   *) echo "no round called $1" >&2; exit 1 ;;

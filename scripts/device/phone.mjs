@@ -165,6 +165,39 @@ export function pastEdges(title, screen = seen()) {
   // The sheet comes after the page behind it, whose words are its own affair.
   return now.slice(top).filter((n) => (n.x0 < margin || n.x1 > W - margin)).map((n) => `"${n.text}" from ${n.x0} to ${n.x1} of ${W}`);
 }
+/** The screen's own pixels, RGBA, a row after another. */
+const pixels = () => {
+  const raw = adb(['exec-out', 'screencap']);
+  const [w, h] = [raw.readUInt32LE(0), raw.readUInt32LE(4)];
+  return { w, at: raw.subarray(raw.length - w * h * 4) };
+};
+/**
+ * What stands still in the lower part of the screen while the page under it moves (`slide`), and shows that page through itself: the
+ * same words in the same place, drawn on other pixels. The phone's list of parts can't tell: it names what a solid bar hides, too.
+ */
+export async function showsThrough(slide, from = 0.45) {
+  const parts = () => seen().filter((n) => (n.text.trim() || n.says) && n.y1 > n.y0 && n.x1 > n.x0);
+  const key = (n) => `${n.text}|${n.says}|${n.x0},${n.y0},${n.x1},${n.y1}`;
+  const before = parts();
+  const a = pixels();
+  await slide();
+  await wait(2500);
+  const after = new Set(parts().map(key));
+  const b = pixels();
+  const still = before.filter((n) => after.has(key(n)) && n.y0 > H * from);
+  if (!before.some((n) => !after.has(key(n)))) throw new Error(`nothing moved, so nothing can be told. On the screen: ${words()}`);
+  if (!still.length) throw new Error(`nothing stands at the foot. On the screen: ${words()}`);
+  return still.flatMap((n) => {
+    let other = 0;
+    for (let y = n.y0; y < n.y1; y++)
+      for (let x = n.x0; x < n.x1; x++) {
+        const i = (y * a.w + x) * 4;
+        if (Math.abs(a.at[i] - b.at[i]) + Math.abs(a.at[i + 1] - b.at[i + 1]) + Math.abs(a.at[i + 2] - b.at[i + 2]) > 24) other++;
+      }
+    const share = other / ((n.x1 - n.x0) * (n.y1 - n.y0));
+    return share > 0.005 ? [`"${n.text || n.says}": the page shows through ${(share * 100).toFixed(1)}% of it`] : [];
+  });
+}
 export async function scrollTo(what, by = 0.45, foot = 0.86) {
   // Until the page no longer moves: how far a drag takes it depends on the page and on how slow the phone is, so a number of drags says nothing.
   let before = '';

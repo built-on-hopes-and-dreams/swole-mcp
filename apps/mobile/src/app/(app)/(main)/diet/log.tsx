@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useStore } from 'zustand';
 import { DIET, addDays, nearestSlot, scaled, type EntryOrigin } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { logStack, undoable } from '../../../../features/diet/actions';
@@ -68,6 +69,7 @@ export default function LogFood() {
   const meaning = useFoodMeaning(q);
   const results = useMemo(() => (q ? findFoods(engine, q, day, DIET.searchResults, meaning) : null), [engine, q, day, meaning]);
 
+  const waiting = useStore(tray, (s) => s.items.length > 0);
   const at = () => atOnDay(day, engine.now(), slot?.usualTime);
   const open = (f: FoodBrief, origin: EntryOrigin) => router.push({ pathname: '/diet/portion', params: { food: f.id, origin } });
   const add = (f: FoodBrief, last: LastUse | null, origin: EntryOrigin) => {
@@ -176,7 +178,7 @@ export default function LogFood() {
   }
 
   return (
-    <Screen title={`Log food, ${dayInWords(day)}`} scroll={false} footer={<TrayBar day={day} slotId={slotId} at={at} units={units} hide={hide} />}>
+    <Screen title={`Log food, ${dayInWords(day)}`} scroll={false} dock={waiting ? <TrayBar slot={slot} at={at} units={units} hide={hide} /> : null}>
       <View style={{ gap: t.space.md, flex: 1 }}>
         {slots.length ? (
           <ChipWrap label="Meal">

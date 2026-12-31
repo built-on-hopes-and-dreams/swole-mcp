@@ -4,7 +4,7 @@ import { BlurTargetView } from 'expo-blur';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
-import { edgeFade } from './energy';
+import { dockLook, edgeFade } from './energy';
 import { Ground } from './Ground';
 import { FloatingHeader, HEADER_H, headerRoom, type HeaderProps } from './FloatingHeader';
 import { KeypadScrollView } from './keypad/KeypadScrollView';
@@ -18,7 +18,8 @@ import { OverlayInsetProvider, useOverlayInset } from './overlayInset';
  * top edge so the clock stays readable. Scroll content and the footer clear anything floating at the bottom (the
  * In progress workout bar, ui/overlayInset); a non-scrolling screen's own list does that itself, with `useOverlayInset` inside the screen (ui/PageList).
  * The footer floats: the page runs on behind it, fading toward the bottom edge, and pads its end by the
- * footer's height, so its last row scrolls clear.
+ * footer's height, so its last row scrolls clear. A footer is buttons alone, each solid. Words, or anything else the page
+ * would show through, go in a `dock` instead: a solid panel along the bottom edge that hides what scrolls under it.
  *
  * With a `title` the page has a floating glass header (ui/FloatingHeader): it scrolls under the header and the
  * status bar, and starts below them.
@@ -26,7 +27,7 @@ import { OverlayInsetProvider, useOverlayInset } from './overlayInset';
  * Keyboard (ui/keyboard/covered): the footer rides on top of it, and the focused field scrolls clear of
  * both. A non-scrolling screen's content ends at the keyboard, so its own list shrinks. `refresh` adds pull-down refresh for server data.
  */
-export function Screen({ children, title, mark, about, action, root, footer, scroll = true, refresh }: PropsWithChildren<Partial<HeaderProps> & { footer?: ReactNode; scroll?: boolean; refresh?: () => Promise<unknown> }>) {
+export function Screen({ children, title, mark, about, action, root, footer, dock, scroll = true, refresh }: PropsWithChildren<Partial<HeaderProps> & { footer?: ReactNode; dock?: ReactNode; scroll?: boolean; refresh?: () => Promise<unknown> }>) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const overlay = useOverlayInset();
@@ -42,9 +43,10 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
         void refresh().finally(() => setRefreshing(false));
       }
     : undefined;
+  const foot = dock ?? footer;
   // The footer's bottom padding clears the navigation bar; on the keyboard it needs only a little air.
   const rest = Math.max(insets.bottom + t.space.md, overlay);
-  const hidden = footer ? rest - t.space.md : 0;
+  const hidden = foot ? rest - t.space.md : 0;
   const lift = useKeyboardLift(hidden);
   const [footerHeight, setFooterHeight] = useState(0);
   const riding = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value }] }));
@@ -52,15 +54,15 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
   const content = scroll ? (
     <KeypadScrollView
       covered={covered}
-      bottomOffset={fieldClearance({ air: t.space.lg, footer: footer ? footerHeight - hidden : 0 })}
+      bottomOffset={fieldClearance({ air: t.space.lg, footer: foot ? footerHeight - hidden : 0 })}
       keyboardShouldPersistTaps="handled"
       refreshControl={pull ? <RefreshControl refreshing={refreshing} progressViewOffset={covered} onRefresh={pull} tintColor={t.colors.inkMuted} colors={[t.colors.accent]} progressBackgroundColor={t.colors.surface} /> : undefined}
-      contentContainerStyle={{ flexGrow: 1, paddingTop: covered + (title ? t.space.lg : t.space.md), paddingBottom: t.space.lg + (footer ? footerHeight : Math.max(overlay, insets.bottom)), ...pad }}
+      contentContainerStyle={{ flexGrow: 1, paddingTop: covered + (title ? t.space.lg : t.space.md), paddingBottom: t.space.lg + (foot ? footerHeight : Math.max(overlay, insets.bottom)), ...pad }}
     >
       {children}
     </KeypadScrollView>
   ) : (
-    <OverlayInsetProvider value={footer ? footerHeight : Math.max(overlay, insets.bottom)}>
+    <OverlayInsetProvider value={foot ? footerHeight : Math.max(overlay, insets.bottom)}>
       <View style={{ flex: 1, paddingTop: covered + (title ? t.space.lg : t.space.md), ...pad }}>{children}</View>
     </OverlayInsetProvider>
   );
@@ -81,21 +83,21 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + t.space.lg, ...edgeFade(t, 'top') }} />
         </>
       )}
-      {footer ? (
+      {foot ? (
         <Animated.View
-          pointerEvents="box-none"
+          pointerEvents={dock ? 'auto' : 'box-none'}
           onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
           style={[
             {
               ...pad,
-              paddingTop: t.space.lg,
+              paddingTop: dock ? t.space.md : t.space.lg,
               paddingBottom: rest,
             },
-            { position: 'absolute', left: 0, right: 0, bottom: 0, ...edgeFade(t, 'bottom') },
+            { position: 'absolute', left: 0, right: 0, bottom: 0, ...(dock ? dockLook(t) : edgeFade(t, 'bottom')) },
             riding,
           ]}
         >
-          {footer}
+          {foot}
         </Animated.View>
       ) : null}
     </Animated.View>
