@@ -36,7 +36,8 @@ await use(async () => {
   if (after >= before - 20) throw new Error(`a drag up on the body did not scroll the page (${before} to ${after})`);
   drag(at(0.5, 0.3).x, at(0.5, 0.3).y, at(0.5, 0.6).x, at(0.5, 0.6).y, 400);
   await wait(900);
-  tap(await find(/^Turn the body around$/));
+  // The tabs come back on a way up, over the foot of the page: a button there is brought clear of them first.
+  tap(await scrollTo(/^Turn the body around$/, 0.2));
   await wait(1500);
   picture('body-other-side');
   const b2 = await find(BODY);
