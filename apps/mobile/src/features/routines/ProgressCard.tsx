@@ -25,7 +25,6 @@ export function ProgressCard({ routine, overview, today }: { routine: Routine; o
   const began = `${routine.startDate > today ? 'Starts' : 'Started'} ${day(routine.startDate)}`;
   const total = p.ends ? `${p.ends < today || routine.endedAt ? 'Ended' : 'Ends'} ${day(p.ends)}` : `${p.total} in total`;
   const missed = p.missed ? `${p.missed} missed` : null;
-  const live = p.marks.findIndex((m) => m === 'due' || m === 'upcoming');
   return (
     <Card gap="md" aura>
       <View accessible accessibilityRole="progressbar" accessibilityLabel={`${title}, ${count} done`} accessibilityValue={{ min: 0, max: p.of, now: p.done }} style={{ gap: t.space.md }}>
@@ -33,7 +32,7 @@ export function ProgressCard({ routine, overview, today }: { routine: Routine; o
           <Label>{title}</Label>
           <RollingFigure text={count} size={t.type.hero * Math.min(fontScale, FIXED_TEXT_MAX)} />
         </View>
-        <Rail parts={p.span === 'week' ? p.marks.map((m, i) => ({ key: String(i), fill: m === 'done' ? 1 : 0, live: i === live })) : [{ key: 'all', fill: p.done / p.of, live: p.done < p.of }]} />
+        <Rail tinted parts={p.span === 'week' ? p.marks.map((m, i) => ({ key: String(i), fill: m === 'done' ? 1 : 0 })) : [{ key: 'all', fill: p.done / p.of }]} />
       </View>
       <View style={{ flexDirection: 'row', gap: t.space.sm }}>
         <Label style={{ flex: 1 }}>{began}</Label>

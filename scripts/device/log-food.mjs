@@ -87,7 +87,7 @@ await use(async () => {
         picked.add(nameOf(r));
         tap(r);
         await wait(500);
-        if (count() !== had + 1) console.log(`${nameOf(r)} at ${r.x0},${r.y0} to ${r.x1},${r.y1} was tapped and the bar still says ${count()}`);
+        if (count() !== had + 1) faults.push(`${nameOf(r)} at ${r.x0},${r.y0} to ${r.x1},${r.y1} was tapped and the bar still says ${count()}`);
       }
     };
     await pickFrom();
