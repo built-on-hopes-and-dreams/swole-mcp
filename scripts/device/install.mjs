@@ -59,8 +59,8 @@ await use(async () => {
   }
   tap(seen().filter(like(/^Save$/)).filter((n) => n.y1 > n.y0).at(-1));
   await wait(4000);
-  go('/lifestyle');
-  await find(/^80\.2/, { ms: 60_000 });
+  go('/body');
+  await find(/80\.2/, { ms: 60_000 });
   picture('made-with-the-server-away');
   if (sent() !== before) fault('the weigh-in reached the server, so nothing was left to lose');
 
@@ -125,8 +125,8 @@ await use(async () => {
   const card = await find(new RegExp(`^${THEME}$`), { ms: 30_000 });
   if (!card.checked) fault(`${THEME} is no longer the theme`);
   picture('its-theme');
-  go('/lifestyle');
-  await find(/^80\.2/, { ms: 60_000 });
+  go('/body');
+  await find(/80\.2/, { ms: 60_000 });
   picture('its-unsent-weigh-in');
   server(true);
   for (const until = Date.now() + 120_000; Date.now() < until && sent() === before; ) await wait(3000);
