@@ -45,7 +45,7 @@ export const edgeFade = (t: Theme, edge: 'top' | 'bottom'): ViewStyle => ({
 });
 
 /** What lifts a thing off the page: a soft shadow under it and a faint light along its top edge. */
-const lift = (t: Theme) => `0 ${t.effects.elevation.drop}px ${t.effects.elevation.blur}px ${t.colors.shade}, inset 0 1px 0 ${t.colors.topLight}`;
+const lift = (t: Pick<Theme, 'colors' | 'effects'>) => `0 ${t.effects.elevation.drop}px ${t.effects.elevation.blur}px ${t.colors.shade}, inset 0 1px 0 ${t.colors.topLight}`;
 
 /** The one look of every card, group and tile (ADR 0074): a rounded surface raised off the page, never outlined. */
 export const cardLook = (t: Theme, pressed = false): ViewStyle => ({
@@ -60,7 +60,7 @@ export const cardLook = (t: Theme, pressed = false): ViewStyle => ({
  * upper corners, away from the words, and a hint of the same light at its edge. Still, and drawn by the phone once, so it costs nothing while
  * the page scrolls.
  */
-export const auraLook = (t: Theme): ViewStyle => {
+export const auraLook = (t: Pick<Theme, 'colors' | 'effects'>): ViewStyle => {
   const { wash, corner, corners, hint } = t.effects.aura;
   const [before, from, to, after] = t.colors.aura;
   const lit = (at: string, color: string) => `radial-gradient(circle at ${at} 0%, ${withAlpha(color, corner)} 0%, ${withAlpha(color, 0)} ${corners}%)`;
