@@ -68,6 +68,24 @@ export async function reachesDatabase(url, { tries = 1, waitMs = 10_000, fetchFn
   }
 }
 
+/** An invite as a friend and a chat's preview get it (ADR 0111): the page with its title, its picture, and the newest app's file. Throws on what doesn't answer. */
+export async function checkInvites(url, { fetchFn = fetch } = {}) {
+  const get = async (path, init) => {
+    const res = await fetchFn(new URL(path, url).href, { ...init, signal: AbortSignal.timeout(90_000) });
+    if (!res.ok) throw new Error(`Invites: ${path} answers HTTP ${res.status}.`);
+    return res;
+  };
+  const page = await (await get('/u/a_friend')).text();
+  const card = Object.fromEntries([...page.matchAll(/<meta property="og:(\w+)" content="([^"]*)">/g)].map(([, name, value]) => [name, value]));
+  if (card.title !== '@a_friend invited you to Swole') throw new Error('Invites: the page has no title for a chat to show.');
+  if (new URL(card.image).origin !== new URL(url).origin) throw new Error("Invites: the chat's picture is on another address.");
+  const picture = await get(card.image);
+  const app = await get('/get', { method: 'HEAD' });
+  const size = Number(app.headers.get('content-length'));
+  if (!(size > 1e7)) throw new Error(`Invites: Get the app leads to a file of ${size} bytes.`);
+  return `Invites answer: "${card.title}", a picture (${picture.headers.get('content-type')}), and the app's file (${Math.round(size / 1e6)} MB).`;
+}
+
 /** Deploys `commit` and resolves once it is live. */
 export async function deploy(render, id, commit, { pollMs = 10_000, limitMs = 25 * 60_000, log = console.log } = {}) {
   const recent = async () => (await render('GET', `/services/${id}/deploys?limit=20`)).map((x) => x.deploy);

@@ -11,6 +11,7 @@
 - **One setting says where links live:** `INVITE_SITE` in shared `social.ts`. Null is the API's own address. With a site set, that site serves the page and the old address answers 301 to it, so links already shared go on working. The app reads links on both.
 - **Get the app** (`/get`) goes to the file `latest.json` names (`RELEASE_URL`, the address the app itself asks, ADR 0085), so the link never names a build. An iPhone is told Swole is on Android for now, with no button.
 - **The QR code keeps `swole://`.** It is read in person, mostly by a phone that has Swole, and has to work with no connection.
+- **Every deploy of the API opens an invite as a friend would** (`checkInvites`): the page and its title, the picture, and that Get the app ends at a real file.
 - **The API's address, not a static host.** GitHub Pages never sleeps, but can't put the name in the chat's card, since that is read without running scripts, and has to be switched on by the owner. The free API sleeps after 15 quiet minutes, and then the first tap waits about a minute (https://render.com/docs/free).
 
 ## Later

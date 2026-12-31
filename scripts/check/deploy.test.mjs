@@ -10,7 +10,7 @@ import { progress } from '../deploy/app-build.mjs';
 import { appConfig, appEnv, usable } from '../deploy/mobile.mjs';
 import { LATEST, REPO, describe, notes, protocolIn, released } from '../deploy/release.mjs';
 import { line } from '../deploy/recent-saves.mjs';
-import { applySettings, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
+import { applySettings, checkInvites, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
 import { readSettings } from '../deploy/settings.mjs';
 import { READS, checkReads, checkWrites, sessionPooler } from '../deploy/supabase.mjs';
 
@@ -194,6 +194,20 @@ test('the API counts as live only once it reaches its database', async () => {
   assert.equal(await reachesDatabase('https://x', { fetchFn: answers(404) }), false, 'a version too old to say');
   assert.equal(await reachesDatabase('https://x', { tries: 3, waitMs: 0, fetchFn: answers(503, 200) }), true);
   assert.equal(await reachesDatabase('https://x', { tries: 2, waitMs: 0, fetchFn: async () => Promise.reject(new Error('down')) }), false);
+});
+
+test('a deploy looks at an invite as a friend gets it: the page, its picture for chats, and a real app file', async () => {
+  const site = (over = {}) => async (url, init) => {
+    const { pathname } = new URL(url);
+    if (over[pathname]) return over[pathname]();
+    if (pathname === '/u/a_friend') return new Response('<meta property="og:title" content="@a_friend invited you to Swole"><meta property="og:image" content="https://x/web/logo.jpg">');
+    if (pathname === '/get') return new Response(null, { headers: { 'content-length': init.method === 'HEAD' ? '156000000' : '0' } });
+    return new Response('jpg', { headers: { 'content-type': 'image/jpeg' } });
+  };
+  assert.match(await checkInvites('https://x', { fetchFn: site() }), /image\/jpeg.*156 MB/);
+  await assert.rejects(checkInvites('https://x', { fetchFn: site({ '/web/logo.jpg': () => new Response('', { status: 404 }) }) }), /logo\.jpg answers HTTP 404/);
+  await assert.rejects(checkInvites('https://x', { fetchFn: site({ '/get': () => new Response(null, { headers: { 'content-length': '120' } }) }) }), /120 bytes/);
+  await assert.rejects(checkInvites('https://x', { fetchFn: site({ '/u/a_friend': () => new Response('<h1>hi</h1>') }) }), /no title/);
 });
 
 test('the recent-saves check runs by hand on main alone, with the database keys only, and prints names, never a value', () => {
