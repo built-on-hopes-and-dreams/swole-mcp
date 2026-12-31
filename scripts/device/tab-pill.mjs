@@ -177,8 +177,11 @@ await use(async () => {
   const started = await find(/^(Start workout|End)$/i, { ms: 20_000 });
   if (/start/i.test(started.text || started.says)) tap(started);
   await wait(2500);
-  go('/');
+  // Home says so with its own button; every other tab has the bar.
+  go('/library');
   await wait(2500);
+  up(0.4);
+  await wait(1500);
   const running = () => seen().find((n) => /^Resume /.test(n.says) && n.y0 > H * 0.6 && n.y1 <= H);
   const stood = running();
   picture('workout-1-top');

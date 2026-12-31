@@ -23,7 +23,8 @@ const reach = (top) => {
   const now = seen();
   // The list starts under what stands above it: the chips, or while something is typed the search alone.
   const head = Math.max(...now.filter((n) => n.kind.includes('EditText') || /^(Scan|Describe|Quick add)$/.test(n.says || n.text)).map((n) => n.y1));
-  return now.filter((n) => like(ADD)(n) && n.y1 < top && n.y0 > head);
+  // One that scrolled up out of the list has its lower edge above its upper one.
+  return now.filter((n) => like(ADD)(n) && n.y1 < top && n.y0 >= head && n.y1 - n.y0 > dp(24));
 };
 const slide = (from, to) => drag(W * 0.1, H * from, W * 0.1, H * to, 700);
 const back = async () => {
