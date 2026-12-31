@@ -1,5 +1,10 @@
 [
   {
+    "id": 17,
+    "date": "2026-12-31",
+    "items": ["An exercise with a PR shows its medal beside its name, open or closed; tap it to see which"]
+  },
+  {
     "id": 16,
     "date": "2026-12-31",
     "items": ["The tabs are a floating glass bar that slides away as you scroll down and comes back as you scroll up", "The lit tab is always the one that's open; tap it to go to the top", "The 3D body stays whole and in the middle up close, with Whole body to go back"]

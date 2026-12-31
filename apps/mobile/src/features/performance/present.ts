@@ -1,4 +1,4 @@
-import { UNITS, formatSI, fromSI, perfMetric, type Medal, type PerfRank, type WorkoutRecord, type ResolvedUnits, type UnitId, type WorkoutExercise } from '@swole/shared';
+import { MEDALS, UNITS, formatSI, fromSI, perfMetric, recordAchievements, type Medal, type PerfRank, type WorkoutRecord, type ResolvedUnits, type UnitId, type WorkoutExercise } from '@swole/shared';
 import { unitFor } from '../workout/format';
 
 type Display = Pick<WorkoutExercise, 'display'>;
@@ -42,3 +42,12 @@ export function setMedals(records: readonly Pick<WorkoutRecord, 'setId' | 'rank'
   for (const r of records) if (r.setId && (best.get(r.setId) ?? 4) > r.rank) best.set(r.setId, r.rank as Medal);
   return best;
 }
+
+/** What of a workout one exercise earned: its PRs (a set or all its sets together, one each), how many, and the best medal. Every card counts with this, so they add up to the workout's PRs. */
+export function exercisePrs(records: readonly WorkoutRecord[], instances: ReadonlySet<string>): { records: WorkoutRecord[]; count: number; best: Medal | null } {
+  const mine = records.filter((r) => instances.has(r.exerciseInstanceId));
+  const prs = recordAchievements(mine);
+  return { records: mine, count: prs.length, best: prs.reduce<Medal | null>((b, p) => (b === null || p.rank < b ? p.rank : b), null) };
+}
+/** "2 PRs, best gold". */
+export const prsSay = (count: number, best: Medal) => `${count} ${count === 1 ? 'PR' : 'PRs'}, best ${MEDALS[best]}`;

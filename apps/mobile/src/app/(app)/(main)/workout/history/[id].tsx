@@ -72,6 +72,7 @@ export default function WorkoutDetail() {
       plan: 'workout',
       actions: null,
       media: w ? { engine, workoutId: w.id } : undefined,
+      records: w?.records,
       medal: (setId: string) => medals.get(setId),
       ranks: ranks ? (setId: string) => ranks.sets.get(setId) : undefined,
       share: share && {

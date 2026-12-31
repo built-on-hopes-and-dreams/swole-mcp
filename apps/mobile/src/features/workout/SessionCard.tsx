@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { bestMedal, formatSI, metric, recordAchievements, setLabels, setName, type MetricId, type ResolvedUnits, type Workout, type WorkoutExercise } from '@swole/shared';
+import { formatSI, metric, setLabels, setName, type MetricId, type ResolvedUnits, type Workout, type WorkoutExercise } from '@swole/shared';
 import { dayDate } from '../../lib/dates';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Badge, BADGE } from '../../ui/Badge';
@@ -10,7 +10,7 @@ import { MEDAL_NAMES, Medal } from '../../ui/Medal';
 import { Body, Label } from '../../ui/Text';
 import { WORKOUT, planFields } from '../live/fields';
 import { AgentRow } from '../live/AgentRow';
-import { setMedals } from '../performance/present';
+import { exercisePrs, perfValueText, prsSay, setMedals } from '../performance/present';
 import { unitFor } from './format';
 
 /** One finished workout as one exercise's history shows it: when, its sets with the medals they hold. A tap opens the workout at this exercise. */
@@ -20,9 +20,10 @@ export function SessionCard({ workout: w, exerciseId, units }: { workout: Workou
   const entries = w.exercises.filter((e) => e.exerciseId === exerciseId);
   const ids = new Set(entries.map((e) => e.id));
   // Its PRs (ADR 0024) by the workout list's rule: the best medal, and how many sets or session totals of this exercise hold one.
-  const mine = w.records.filter((r) => ids.has(r.exerciseInstanceId));
-  const best = bestMedal(mine);
-  const prs = best ? recordAchievements(mine).length : 0;
+  const { records: mine, count: prs, best } = exercisePrs(w.records, ids);
+  // Held by all its sets together: no set's own.
+  const whole = mine.filter((r) => r.setId === null).sort((a, b) => a.rank - b.rank)[0];
+  const wholeSays = whole && perfValueText(whole.kind, whole.value, units, entries[0]!);
   const medals = setMedals(mine);
   const lines = entries.map((e) => {
     const labels = setLabels(e.sets);
@@ -31,8 +32,9 @@ export function SessionCard({ workout: w, exerciseId, units }: { workout: Workou
   const says = [
     w.name,
     dayDate(w.startedAt),
-    ...(best ? [`${prs} ${prs === 1 ? 'PR' : 'PRs'}, best ${MEDAL_NAMES[best].toLowerCase()}`] : []),
+    ...(best ? [prsSay(prs, best)] : []),
     ...lines.flat().map((l) => `${setName(l.set.type, l.label)} ${l.says}${l.medal ? `, ${MEDAL_NAMES[l.medal]} medal` : ''}`),
+    ...(whole ? [`All sets together ${wholeSays}, ${MEDAL_NAMES[whole.rank as 1 | 2 | 3]} medal`] : []),
   ].join(', ');
   return (
     <AgentRow root="workouts" id={w.id} radius={t.radius.lg} only={[WORKOUT.name, WORKOUT.startedAt, WORKOUT.records, ...entries.flatMap((e) => planFields('workout').exercise(e.id))]}>
@@ -67,6 +69,14 @@ export function SessionCard({ workout: w, exerciseId, units }: { workout: Workou
             ))}
           </View>
         ))}
+        {whole ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
+            <View style={{ width: BADGE, alignItems: 'center' }}>
+              <Medal rank={whole.rank as 1 | 2 | 3} size={16} />
+            </View>
+            <Body style={{ flexShrink: 1, fontVariant: ['tabular-nums'] }}>{`All sets together ${wholeSays}`}</Body>
+          </View>
+        ) : null}
       </Pressable>
     </AgentRow>
   );

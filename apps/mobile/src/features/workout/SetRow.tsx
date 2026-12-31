@@ -237,8 +237,8 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
                     </Body>
                     {s.restSec ? <RestLine workoutId={ed.mode === 'live' ? ed.live?.workoutId : undefined} set={s} /> : null}
                     {medal ? (
-                      <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: ROW_RIM, right: 0 }}>
-                        <Medal rank={medal} size={12} />
+                      <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: s.restSec ? ROW_RIM : 0, bottom: s.restSec ? undefined : 0, right: -4, justifyContent: 'center' }}>
+                        <Medal rank={medal} size={15} />
                       </View>
                     ) : null}
                   </>

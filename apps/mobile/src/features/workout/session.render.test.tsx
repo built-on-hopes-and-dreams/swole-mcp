@@ -47,3 +47,16 @@ test('a session opens its workout at the first card of this exercise, and only a
   const medals = r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'image').map((n) => n.props.accessibilityLabel);
   assert.deepEqual(medals, ['1 gold medal', 'Gold medal']);
 });
+
+test('a record of all its sets together has its own line, so every PR in the count can be found', async (t) => {
+  scope.engine = lifestyleEngine().engine;
+  scope.marks = createLiveMarks({ versionOf: () => null });
+  const whole = { ...w, records: [{ kind: 'session_volume', rank: 1, value: 1140, setId: null, exerciseInstanceId: 'e3', exerciseId: 'cat-bench' }] } as unknown as Workout;
+  let r!: ReactTestRenderer;
+  await act(async () => void (r = create(<SessionCard workout={whole} exerciseId="cat-bench" units={resolveUnits({ system: 'metric', custom: {} })} />)));
+  t.after(() => act(async () => r.unmount()));
+  const card = r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button')[0]!;
+  assert.match(card.props.accessibilityLabel, /^Push, Wed, 30 Dec, 1 PR, best gold, .*All sets together 1,140 kg, Gold medal$/);
+  const medals = r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'image').map((n) => n.props.accessibilityLabel);
+  assert.deepEqual(medals, ['1 gold medal', 'Gold medal']);
+});

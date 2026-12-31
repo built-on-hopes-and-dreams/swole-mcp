@@ -1,6 +1,6 @@
 import { createContext, use, type ReactNode } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
-import type { Medal, PerfRank, WorkoutExercise } from '@swole/shared';
+import type { Medal, PerfRank, WorkoutExercise, WorkoutRecord } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import type { PlanKind } from '../live/fields';
 import type { LiveRecordsState } from '../performance/live';
@@ -40,6 +40,8 @@ export interface PlanEditor {
   exercises?: () => readonly WorkoutExercise[];
   /** The user's own workout (running or finished): its photos and videos, shown on the cards and added there (ADR 0088). */
   media?: { engine: Engine; workoutId: string };
+  /** View only: the finished workout's records, for each exercise's PRs (ADR 0024). */
+  records?: readonly WorkoutRecord[];
   /** View only: the medal a set earned (ADR 0024). */
   medal?: (setId: string) => Medal | undefined;
   /** View only: how a completed set ranked, metric by metric (the set detail). */
