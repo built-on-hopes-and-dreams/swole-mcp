@@ -184,8 +184,9 @@ export function pastEdges(title, screen = seen()) {
 }
 /** The digits behind a number's one place, rolled to the right one (ui/RollingFigure): meant to be longer than what shows them. */
 const ROLL = /^0\s1\s2\s3\s/;
-/** The words that run out of the card, row or box that holds them, or off the screen, by 2 px and more. What slides sideways (a shelf, chips) is meant to, and what is typed in moves inside its box. */
-export const runsOut = (screen = seen()) => screen.filter((n) => n.text.trim() && !n.kind.includes('EditText') && !ROLL.test(n.text) && n.y1 > n.y0 && n.out > 1).map((n) => `"${n.text}" by ${n.out} px`);
+/** The words that run out of the card, row or box that holds them, or off the screen. What slides sideways (a shelf, chips) is meant to, and what is typed in moves inside its box. */
+// The layout rounds a text's box outwards, up to a pixel at each side, and what holds it to the nearest: two pixels are its rounding, not a cut.
+export const runsOut = (screen = seen()) => screen.filter((n) => n.text.trim() && !n.kind.includes('EditText') && !ROLL.test(n.text) && n.y1 > n.y0 && n.out > 2).map((n) => `"${n.text}" by ${n.out} px`);
 /** The screen's own pixels, RGBA, a row after another. */
 const pixels = () => {
   const raw = adb(['exec-out', 'screencap']);
