@@ -55,6 +55,15 @@ export const cardLook = (t: Theme, pressed = false): ViewStyle => ({
   boxShadow: lift(t),
 });
 
+/** A panel along the bottom edge that the page scrolls under and never shows through (ui/Screen `dock`). */
+export const dockLook = (t: Theme): ViewStyle => ({
+  borderTopLeftRadius: t.radius.lg,
+  borderTopRightRadius: t.radius.lg,
+  borderCurve: 'continuous',
+  backgroundColor: t.colors.surface,
+  boxShadow: `0 -${t.effects.elevation.drop}px ${t.effects.elevation.blur}px ${t.colors.shade}, inset 0 1px 0 ${t.colors.topLight}`,
+});
+
 /** One row's part of such a surface, in a list too long to stand on one (ui/FormGroup GroupSlice): only its first and last row are rounded, and no shadow, which would fall on the row above. */
 export const sliceLook = (t: Theme, first: boolean, last: boolean): ViewStyle => ({
   borderTopLeftRadius: first ? t.radius.lg : 0,

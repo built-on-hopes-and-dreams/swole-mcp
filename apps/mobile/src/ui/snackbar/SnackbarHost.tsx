@@ -7,17 +7,18 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Body } from '../Text';
 import { TextButton } from '../TextButton';
 import { glow } from '../energy';
-import { useOverlayInset } from '../overlayInset';
+import { dockRoom, useOverlayInset } from '../overlayInset';
 import { SNACK_MS, snackbar } from './snackbar';
 
 /**
- * Draws the snackbar over everything at the bottom, above the keypad's and the workout bar's place:
+ * Draws the snackbar over everything at the bottom, above the keypad's and the workout bar's place, and a page's dock:
  * what happened, and Undo. It slides up, stays for its time and slides away; Undo runs and closes it.
  */
 export function SnackbarHost() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const overlay = useOverlayInset();
+  const dock = useStore(dockRoom);
   const s = useStore(snackbar, (x) => x.snack);
   useEffect(() => {
     if (!s) return;
@@ -26,7 +27,7 @@ export function SnackbarHost() {
     return () => clearTimeout(id);
   }, [s]);
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, overlay) + t.space.md, paddingHorizontal: t.space.md }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, overlay, dock) + t.space.md, paddingHorizontal: t.space.md }}>
       {s ? (
         <Animated.View
           key={s.seq}

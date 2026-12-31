@@ -176,7 +176,7 @@ test('an agent editing an entry shows on its row', async (t) => {
   assert.match(text(r), /Claude is editing/);
 });
 
-test('the tray shows what waits, and Add logs it all with one Undo', async (t) => {
+test('the tray stays one line, opens to show and take out what waits, and logs it all with one Undo', async (t) => {
   const { engine, day } = await aDay();
   const { tray } = await import('./tray');
   const { TrayBar } = await import('./TrayBar');
@@ -184,10 +184,24 @@ test('the tray shows what waits, and Add logs it all with one Undo', async (t) =
   tray.clear();
   tray.add({ foodId: 'f-in-roti', name: 'Roti', amount: 40, portionId: null, quantity: null, text: '40 g', energyJ: 100 * KCAL, proteinG: 3, origin: 'search' });
   tray.add({ foodId: 'f-in-dal-tadka', name: 'Dal', amount: 150, portionId: null, quantity: null, text: '150 g', energyJ: null, proteinG: 9, origin: 'recent' });
-  const r = await render(t, <TrayBar day={DAY} slotId={day.mealSlots[2]!.id} at={() => `${DAY}T17:00:00.000+05:30`} units={UNITS} hide={false} />);
-  assert.match(text(r), /Add 2/);
+  const r = await render(t, <TrayBar slot={day.mealSlots[2]!} at={() => `${DAY}T17:00:00.000+05:30`} units={UNITS} hide={false} />);
+  const name = `Log to ${day.mealSlots[2]!.name}`;
+  assert.match(text(r), /2 foods/);
   assert.match(text(r), /at least 100 kcal/, 'the dal lists no energy');
-  const add = r.root.findAll((n) => n.props?.label === 'Add 2' && typeof n.props?.onPress === 'function')[0]!;
+  assert.doesNotMatch(text(r), /Roti/, 'more than one is counted, so it stays one line');
+  // Opened: each with its amount, one that lists no energy says so, and a cross takes it out.
+  opened.sheets.length = 0;
+  await act(async () => r.root.findByProps({ accessibilityHint: 'Shows what you picked' }).props.onPress());
+  const sheet = await render(t, <>{opened.sheets.at(-1)!()}</>);
+  assert.match(text(sheet), /40 g · 100 kcal/);
+  assert.match(text(sheet), /150 g · energy not listed/);
+  assert.match(text(sheet), /at least 100 kcal · 12 g protein/);
+  const [roti] = tray.getState().items;
+  await act(async () => sheet.root.findAll((n) => n.props?.accessibilityLabel === 'Remove Roti, 40 g' && n.props.onPress)[0]!.props.onPress());
+  assert.match(text(r), /Dal/, 'a lone food is named');
+  assert.ok(r.root.findAll((n) => n.props?.accessibilityLabel === 'Remove Dal').length);
+  await act(async () => tray.add(roti!));
+  const add = r.root.findAll((n) => n.props?.label === name && typeof n.props?.onPress === 'function')[0]!;
   await act(async () => add.props.onPress());
   await engine.settled();
   assert.equal(tray.getState().items.length, 0);

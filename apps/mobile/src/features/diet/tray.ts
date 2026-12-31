@@ -1,6 +1,5 @@
 /**
- * The multi-add tray at the foot of Log food (lifestyle 2.10: "Multi-add tray at the bottom ('Add
- * 3')"): foods picked from search, recents, a scan or Describe wait here with their portion, and one
+ * The multi-add tray at the foot of Log food (lifestyle 2.10, ADR 0104): foods picked from search, recents, a scan or Describe wait here with their portion, and one
  * tap logs them all as one change (one Undo). RN-free; the screens draw it.
  */
 import { createStore } from 'zustand/vanilla';

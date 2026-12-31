@@ -13,7 +13,7 @@ Log food fast (search in English, Indian names and Hinglish, recents, frequent p
 - shared: `commands/diet.ts`, `diet/*` (targets, totals, search, label parser), `assistant.ts` (Describe job).
 
 ## Decisions
-- ADR 0052 (units, energy in J), 0053 (food pack), 0055 (the screens and their departures), 0093 (trends live here, not in Progress), 0094 (one component for nutrients, in groups that fold).
+- ADR 0052 (units, energy in J), 0053 (food pack), 0055 (the screens and their departures), 0093 (trends live here, not in Progress), 0094 (one component for nutrients, in groups that fold), 0104 (the tray is a solid dock of one height).
 
 ## Gotchas
 - Dialog sheets render outside the user scope and the keypad: pass the engine in; use a drawer route for keypad fields.

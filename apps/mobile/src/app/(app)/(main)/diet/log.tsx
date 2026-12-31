@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useStore } from 'zustand';
 import { DIET, addDays, nearestSlot, scaled, type EntryOrigin } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { logStack, undoable } from '../../../../features/diet/actions';
@@ -68,6 +69,7 @@ export default function LogFood() {
   const meaning = useFoodMeaning(q);
   const results = useMemo(() => (q ? findFoods(engine, q, day, DIET.searchResults, meaning) : null), [engine, q, day, meaning]);
 
+  const waiting = useStore(tray, (s) => s.items.length > 0);
   const at = () => atOnDay(day, engine.now(), slot?.usualTime);
   const open = (f: FoodBrief, origin: EntryOrigin) => router.push({ pathname: '/diet/portion', params: { food: f.id, origin } });
   const add = (f: FoodBrief, last: LastUse | null, origin: EntryOrigin) => {
@@ -178,7 +180,7 @@ export default function LogFood() {
   }
 
   return (
-    <Screen title={`Log food, ${dayInWords(day)}`} scroll={false} footer={<TrayBar day={day} slotId={slotId} at={at} units={units} hide={hide} />}>
+    <Screen title={`Log food, ${dayInWords(day)}`} scroll={false} dock={waiting ? <TrayBar slot={slot} at={at} units={units} hide={hide} /> : null}>
       <View style={{ gap: t.space.md, flex: 1 }}>
         {slots.length ? (
           <ChipWrap label="Meal">
@@ -190,11 +192,14 @@ export default function LogFood() {
           <Skeleton width={t.size.columns.title} height={t.size.skeleton.line} />
         )}
         <SearchField value={query} onChangeText={setQuery} placeholder="Roti, dal, paneer…" accessibilityLabel="Search foods" autoFocus />
-        <ChipWrap>
-          <Chip label="Scan" glyph="camera" onPress={() => router.push('/diet/scan')} />
-          <Chip label="Describe" glyph="note" onPress={() => router.push({ pathname: '/diet/describe', params: slotId ? { slot: slotId } : {} })} />
-          <Chip label="Quick add" glyph="plus" onPress={() => router.push({ pathname: '/diet/quick', params: slotId ? { slot: slotId } : {} })} />
-        </ChipWrap>
+        {/* While something is searched its results need the room over the keyboard. */}
+        {q ? null : (
+          <ChipWrap>
+            <Chip label="Scan" glyph="camera" onPress={() => router.push('/diet/scan')} />
+            <Chip label="Describe" glyph="note" onPress={() => router.push({ pathname: '/diet/describe', params: slotId ? { slot: slotId } : {} })} />
+            <Chip label="Quick add" glyph="plus" onPress={() => router.push({ pathname: '/diet/quick', params: slotId ? { slot: slotId } : {} })} />
+          </ChipWrap>
+        )}
         <PageList
           style={{ flex: 1 }}
           data={items}
