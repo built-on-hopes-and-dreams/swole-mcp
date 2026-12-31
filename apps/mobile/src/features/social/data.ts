@@ -29,6 +29,7 @@ import {
   type MyPrivacyResponse,
   type PrivacyPatch,
   type ReportRequest,
+  type RequestsResponse,
 } from '@swole/shared';
 import { api, json } from '../../api/client';
 import { useLocal } from '../../data/hooks';
@@ -202,6 +203,10 @@ interface Standing {
 /** A server that sleeps takes about a minute to wake. */
 const RELATION_MS = 90_000;
 
+/** Takes an answered or cancelled request out of the lists, before they are read again: a second tap would find nothing to answer. */
+const settleRequest = (qc: QueryClient, id: string) =>
+  qc.setQueryData<RequestsResponse>(k.requests, (d) => d && { incoming: d.incoming.filter((x) => x.id !== id), sent: d.sent.filter((x) => x.id !== id) });
+
 /**
  * Every relationship change touches the same few lists (a profile, search, requests, friends, the
  * feed), so they share one mutation: it shows the new relationship at once, then refreshes them
@@ -209,7 +214,7 @@ const RELATION_MS = 90_000;
  * person's state), so they never queue offline: the buttons say so instead (useOnline).
  * A request is the exception: it reads as sent once the server has it (`landed`), not before.
  */
-function useRelation<V, R>(name: string, call: (v: V, signal: AbortSignal) => Promise<R>, optimistic?: (v: V) => Standing | null, landed?: (v: V, r: R) => Standing | null, /** Its form says a failure itself. */ said = false) {
+function useRelation<V, R>(name: string, call: (v: V, signal: AbortSignal) => Promise<R>, optimistic?: (v: V) => Standing | null, landed?: (v: V, r: R) => Standing | null, /** Its form says a failure itself. */ said = false, /** The request it answers or takes back. */ request?: (v: V) => string) {
   const qc = useQueryClient();
   const cards = { queryKey: k.all, predicate: (q: { queryKey: QueryKey }) => q.queryKey[1] !== 'me' };
   const show = (s: Standing & { requestId?: string | null }) => qc.setQueriesData(cards, (d: unknown) => setRelationEverywhere(d, s.userId, s.relationship, s.requestId));
@@ -230,6 +235,7 @@ function useRelation<V, R>(name: string, call: (v: V, signal: AbortSignal) => Pr
     onSuccess: (r, v) => {
       const now = landed?.(v, r);
       if (now) show(now);
+      if (request) settleRequest(qc, request(v));
     },
     // Not waited for: the change is over once the server answered or could not be reached, however long the lists then take.
     onSettled: () => void qc.invalidateQueries({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' }),
@@ -248,10 +254,18 @@ export const useAnswerRequest = () =>
     'answer',
     ({ id, accept }: { id: string; accept: boolean; userId?: string }) => api(`/v1/social/requests/${enc(id)}/${accept ? 'accept' : 'decline'}`, ok, { method: 'POST' }),
     (v) => (v.userId ? { userId: v.userId, relationship: v.accept ? 'friends' : 'none' } : null),
+    undefined,
+    false,
+    (v) => v.id,
   );
 export const useCancelRequest = () =>
-  useRelation('cancel', ({ id }: { id: string; userId?: string }) => api(`/v1/social/requests/${enc(id)}`, ok, { method: 'DELETE' }), (v) =>
-    v.userId ? { userId: v.userId, relationship: 'none' } : null,
+  useRelation(
+    'cancel',
+    ({ id }: { id: string; userId?: string }) => api(`/v1/social/requests/${enc(id)}`, ok, { method: 'DELETE' }),
+    (v) => (v.userId ? { userId: v.userId, relationship: 'none' } : null),
+    undefined,
+    false,
+    (v) => v.id,
   );
 export const useRemoveFriend = () =>
   useRelation('remove', (id: string) => api(`/v1/social/friends/${enc(id)}`, ok, { method: 'DELETE' }), (id) => ({ userId: id, relationship: 'none' }));

@@ -55,7 +55,7 @@ export function PrsMark({ exercise: e, best, count, records, units }: { exercise
       accessibilityLabel={`${e.name}: ${prsSay(count, best)}`}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
-      <Medal rank={best} size={20} count={count > 1 ? count : undefined} />
+      <Medal rank={best} size={20} count={count > 1 ? count : undefined} heard={false} />
     </Pressable>
   );
 }

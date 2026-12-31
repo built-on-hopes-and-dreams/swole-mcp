@@ -49,7 +49,7 @@ export function PostSets({ workout: w, units, named = true }: { workout: SharedW
       {w.exercises.map((e) => {
         // The PRs the owner made visible, on the exercise and on the set that earned each.
         const prs = exercisePrs(w.records, new Set([e.id]));
-        const whole = prs.records.find((r) => r.setId === null);
+        const { whole } = prs;
         return (
           <View key={e.id} style={{ gap: t.space.xs }}>
             {named ? (

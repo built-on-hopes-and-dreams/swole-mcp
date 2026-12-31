@@ -6,7 +6,7 @@ import { useLiveMarkView } from '../../../../data/useMarks';
 import { LiveMark } from '../../../../ui/AgentEdit';
 import { useRoutine } from '../../../../features/routines/hooks';
 import { dayLabel, templateName } from '../../../../features/routines/format';
-import { reminderLabel, todayHere, WEEKDAY_SHORT } from '../../../../features/routines/form';
+import { reminderLabel, WEEKDAY_SHORT } from '../../../../features/routines/form';
 import { ProgressCard } from '../../../../features/routines/ProgressCard';
 import { RoutineCalendar } from '../../../../features/routines/RoutineCalendar';
 import { openPreview } from '../../../../features/workout/preview';
@@ -45,8 +45,7 @@ export default function RoutineOverviewScreen() {
       </Screen>
     );
   }
-  const { routine: r, overview: o, deleted } = found;
-  const today = todayHere();
+  const { routine: r, overview: o, deleted, today } = found;
   const next = o.next;
   const nextMissing = next ? !names.has(next.templateId) : false;
   const schedule =

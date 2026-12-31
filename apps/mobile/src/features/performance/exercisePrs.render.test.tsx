@@ -6,6 +6,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { createStore } from 'zustand/vanilla';
 import { recordAchievements, resolveUnits, type Workout, type WorkoutExercise, type WorkoutRecord } from '@swole/shared';
 import { ExerciseName } from '../workout/ExerciseName';
+import { opened } from '../../../test/stubs/dialog';
 import { PlanEditorProvider, type PlanEditor } from '../workout/PlanContext';
 import type { LiveRecordsState } from './live';
 
@@ -22,7 +23,8 @@ async function names(t: TestContext, ed: Partial<PlanEditor>) {
   const value = { mode: 'view', plan: 'workout', actions: null, ...ed } as PlanEditor;
   await act(async () => void (r = create(<PlanEditorProvider value={value}>{exercises.map((e) => <ExerciseName key={e.id} exercise={e} units={units} />)}</PlanEditorProvider>)));
   t.after(() => act(async () => r.unmount()));
-  return () => r.root.findAll((n) => (n.type as unknown) === 'Pressable').map((b) => b.props.accessibilityLabel as string);
+  const buttons = () => r.root.findAll((n) => (n.type as unknown) === 'Pressable');
+  return Object.assign(() => buttons().map((b) => b.props.accessibilityLabel as string), { press: (i: number) => act(async () => (buttons()[i]!.props.onPress as () => void)()) });
 }
 const SAID = ['Butterfly: 1 PR, best gold', 'Bench: 3 PRs, best silver'];
 
@@ -30,6 +32,19 @@ test('finished: a medal on each exercise with a PR, none on one without, and the
   const says = await names(t, { records });
   assert.deepEqual(says(), SAID);
   assert.equal(says().reduce((n, s) => n + Number(/(\d+) PR/.exec(s)![1]), 0), recordAchievements((({ records }) as unknown as Workout).records).length);
+});
+
+test('a tap lists the exercise’s own', async (t) => {
+  opened.sheets = [];
+  const says = await names(t, { records });
+  await says.press(1);
+  let r!: ReactTestRenderer;
+  await act(async () => void (r = create(<>{opened.sheets[0]!()}</>)));
+  t.after(() => act(async () => r.unmount()));
+  const text = JSON.stringify(r.toJSON());
+  assert.match(text, /Bench/);
+  assert.match(text, /All sets together/);
+  assert.doesNotMatch(text, /Butterfly/);
 });
 
 test('running: they come and go with the ticks', async (t) => {

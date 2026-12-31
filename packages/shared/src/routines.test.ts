@@ -297,7 +297,11 @@ test('how far: the whole of a routine with an end, one week of an open one, and 
   // Begun on a Saturday with nothing left this week.
   assert.equal(far(base({ endDate: null, startDate: '2026-12-12' }), done(), '2026-12-12').week, '2026-12-14');
   const ended = far({ ...open, endedAt: '2026-12-11T03:00:00.000Z' }, done([0, '2026-12-07']), '2026-12-15');
-  assert.deepEqual([ended.span, ended.done, ended.ends], ['whole', 1, '2026-12-11']);
+  // Friday's workout was not planned any more once it was ended that morning; Wednesday's was missed.
+  assert.deepEqual([ended.span, ended.done, ended.of, ended.missed, ended.ends], ['whole', 1, 2, 1, '2026-12-11']);
+  // Carried, and this week holds nothing but the day it was missed on: the week it moved to.
+  const mondays = base({ endDate: null, missedPolicy: 'carry', schedule: { kind: 'weekly', days: { mon: A } } });
+  assert.deepEqual([far(mondays, done(), '2026-12-08')].map((p) => [p.week, p.done, p.of, p.missed]), [['2026-12-14', 0, 1, 1]]);
 });
 
 test('the schema checks dates, zone and reminder time; a routine needs a name, days and templates', () => {

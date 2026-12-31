@@ -1,7 +1,8 @@
 import { AccessibilityInfo } from 'react-native';
 import { KeyboardEvents } from 'react-native-keyboard-controller';
 import { makeMutable, withTiming } from 'react-native-reanimated';
-import { scheduleOnUI } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { createStore } from 'zustand/vanilla';
 import type { TabName } from '../../navigation/tabs';
 import { scrolled, type PillScroll } from './hide';
 
@@ -11,6 +12,14 @@ const MS = 220;
 
 /** 0: it stands there; 1: it is away. What stands on it (a running workout, an update, an Undo) moves with it. */
 export const pillAway = makeMutable(0);
+/**
+ * Where it came to rest, for React: a slide moves only what is drawn, and what a tap is measured against follows with the next thing React
+ * draws. Without one a tap that moves a little is taken for one that left the button, for a second or more.
+ */
+export const pillRests = createStore<{ away: boolean }>(() => ({ away: false }));
+const rests = (away: boolean) => pillRests.setState({ away });
+/** The tab whose page moves the pill. The others stay in memory, and one that was left in full swing goes on scrolling. */
+const openTab = makeMutable<TabName | null>(null);
 const state = makeMutable<PillScroll>({ hidden: false, turn: 0 });
 /** For someone who hears the screen or asked for less motion it never goes. */
 const stays = makeMutable(false);
@@ -18,22 +27,37 @@ const stays = makeMutable(false);
 const put = (next: PillScroll) => {
   'worklet';
   const was = state.value;
-  if (next.hidden !== was.hidden) pillAway.value = withTiming(next.hidden ? 1 : 0, { duration: MS });
+  if (next.hidden !== was.hidden) {
+    const away = next.hidden;
+    pillAway.value = withTiming(away ? 1 : 0, { duration: MS }, (there) => {
+      'worklet';
+      if (there) scheduleOnRN(rests, away);
+    });
+  }
   state.value = next;
 };
 
-/** A tab's page is at `y` of `end`. */
-export const pageAt = (y: number, end: number) => {
+/** `tab`'s page is at `y` of `end`. */
+export const pageAt = (tab: TabName, y: number, end: number) => {
   'worklet';
-  if (!stays.value) put(scrolled(state.value, y, end));
+  if (tab === openTab.value && !stays.value) put(scrolled(state.value, y, end));
 };
 
-/** Back it comes, whatever the page does: another tab, a sheet or the keyboard closed. The page has to go down anew to send it away. */
-export const showPill = () =>
-  scheduleOnUI(() => {
+const back = (only: TabName | null) => {
+  'worklet';
+  if (only === null || only === openTab.value) put({ hidden: false, turn: Number.MAX_SAFE_INTEGER });
+};
+/** Back it comes, whatever the page does: a sheet or the keyboard closed. The page has to go down anew to send it away. */
+export const showPill = () => scheduleOnUI(back, null);
+/** `tab` is open now: the pill comes back, and goes with that tab's page alone. */
+export const tabOpened = (tab: TabName) =>
+  scheduleOnUI((now: TabName) => {
     'worklet';
-    put({ hidden: false, turn: Number.MAX_SAFE_INTEGER });
-  });
+    openTab.value = now;
+    back(null);
+  }, tab);
+/** `tab`'s page became too short to scroll. */
+export const tooShort = (tab: TabName) => scheduleOnUI(back, tab);
 
 const reasons = { hears: false, calm: false };
 const keep = (who: keyof typeof reasons) => (on: boolean) => {

@@ -14,6 +14,7 @@ export interface DurationPopoverOptions {
   /** Used as the start when there is no value yet. */
   fallback: number;
   maxSec: number;
+  /** 60: hours and minutes alone. */
   secondStep?: number;
   /** Called on close when the value changed. */
   onCommit: (sec: number) => void;
@@ -45,7 +46,7 @@ export function useDurationPopover() {
       const hours = o.maxSec >= 3600;
       const start = o.value ?? o.fallback;
       // Live value, step by step: a tap outside keeps the step showing at that instant, even mid-fling.
-      const dial = createDialCapture({ start, maxSec: o.maxSec });
+      const dial = createDialCapture({ start, maxSec: o.maxSec, units: (o.secondStep ?? 1) >= 60 ? ['hours', 'minutes'] : undefined });
       const Wheel = captureFlatList(dial, WHEEL_ROW, WHEEL_PAD);
       let cleared = false;
       const picker: { current: TimerPickerRef | null } = { current: null };

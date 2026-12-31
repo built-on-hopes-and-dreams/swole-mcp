@@ -21,3 +21,6 @@ The light followed the tab view's `position`, the place its pages have slid to. 
 - Pages end above the pill as before; while it is away they use its place.
 - `@react-native-masked-view/masked-view` has no user left. It stays in `package.json` until the next app build, since taking native code out changes what an update can be sent to.
 - `scripts/device/tab-pill.mjs` checks all of this on a phone, with the swipe bar and with three buttons.
+
+## Later
+- 2026-12-31, from a review: only the open tab's page moves the pill (the others stay in memory, and one left in full swing goes on scrolling). When it comes to rest React draws once (`pillRests`), because a slide moves only what is drawn, and a tap is measured against what React knows.

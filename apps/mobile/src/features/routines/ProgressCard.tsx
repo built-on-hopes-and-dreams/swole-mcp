@@ -16,6 +16,8 @@ export function ProgressCard({ routine, overview, today }: { routine: Routine; o
   const t = useTheme();
   const { fontScale } = useWindowDimensions();
   const p = routineProgress(routine, overview, today);
+  // Ended before its first day: nothing was ever planned.
+  if (!p.of) return null;
   const day = (key: DateKey) => shortDate(key, new Date(`${today}T12:00:00`));
   const now = mondayOf(today);
   const title = p.span === 'whole' ? 'Workouts' : p.week === now ? 'This week' : p.week === addDays(now, 7) ? 'Next week' : `Week of ${day(p.week!)}`;

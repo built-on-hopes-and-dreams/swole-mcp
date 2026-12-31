@@ -62,6 +62,7 @@ await use(async () => {
   open();
   await wait(2500);
   await pill('three-buttons');
+  const bar = Math.round(tabs()[0].y);
 
   // The light: tapped again, after another tab, after a page over it, after the app was away.
   for (const [when, first] of [
@@ -106,6 +107,28 @@ await use(async () => {
   await wait(1500);
   check(seen().map((n) => `${n.text}${n.y0}`).join() === top, 'a tap on the open tab goes to the top');
 
+  // Left in full swing: the page that is gone doesn't take the pill with it.
+  go('/library');
+  await wait(2000);
+  for (let i = 0; i < 3; i++) {
+    sh(`input swipe ${W * 0.03} ${Math.round(H * 0.75)} ${W * 0.03} ${Math.round(H * 0.25)} 60; am start -a android.intent.action.VIEW -d swole:/// com.swolemcp.app`);
+    await wait(2500);
+    check(tabs().length === 5, `another tab opened in the middle of a fast scroll, ${i + 1}`);
+    up(0.3);
+    go('/library');
+    await wait(1500);
+    up(0.4);
+  }
+  // Just back, tapped by a finger that moves a little: it opens the tab.
+  for (const to of ['Progress', 'Dashboard', 'Progress']) {
+    down();
+    await wait(1200);
+    const place = { Progress: 0.7, Dashboard: 0.5 }[to];
+    sh(`input swipe ${W * 0.03} ${Math.round(H * 0.4)} ${W * 0.03} ${Math.round(H * 0.5)} 250; input swipe ${Math.round(W * place)} ${bar} ${Math.round(W * place) + 6} ${bar + 5} 90`);
+    await wait(1500);
+    lit(to, 'a tap that moves a little, just as the pill is back');
+  }
+
   // The foot of every page clears the pill.
   for (const path of ['/', '/lifestyle', '/progress', '/library', '/network']) {
     go(path);
@@ -114,15 +137,15 @@ await use(async () => {
     await wait(1500);
     up(0.08, 400);
     await wait(1000);
-    const bar = tabs();
+    const row = tabs();
     picture(`foot-of${path.replace('/', '-') || '-'}`);
-    check(bar.length === 5, `${path}: there near its foot, or on a page too short to scroll`);
+    check(row.length === 5, `${path}: there near its foot, or on a page too short to scroll`);
   }
 
   // The 3D body.
   go('/');
   await wait(1500);
-  const title = await scrollTo(/^Muscles trained$/, 0.4, 0.45);
+  const title = await scrollTo(/^Muscles trained$/, 0.25, 0.45);
   await wait(4000);
   // The thighs: a tap there once left legs at the side of the card, with nothing that said how to get back.
   sh('input', 'tap', String(Math.round(W * 0.46)), String(Math.round(title.y1 + H * 0.29)));

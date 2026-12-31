@@ -60,17 +60,20 @@ await use(async () => {
   await wait(1500);
   check(!!there(/^Take back your cheer$/), 'the cheer is still there after the hold');
 
+  // With the phone's own keyboard up, as a user has it: the box stands above it.
+  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   tap(await scrollTo(/^Comment$/));
   const box = await says(/^Add a comment$/);
   await wait(2500);
   picture('to-write');
   const at = there(/^Add a comment$/);
-  check(!!box && !!at && at.focused, 'the comment button opens the post with its box ready to write in');
+  check(!!box && !!at && at.focused && at.y1 < H * 0.65, 'the comment button opens the post with its box ready to write in');
   sh('input', 'text', 'Strong%sset!');
   await wait(800);
   picture('written');
   tap(await find(/^Send comment$/));
   check(!!(await says(/^Strong set!$/)), 'the comment is there');
+  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
   await wait(1500);
   sh('input', 'keyevent', '4');
   await wait(1000);

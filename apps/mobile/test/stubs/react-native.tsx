@@ -91,6 +91,7 @@ export const Animated = {
 };
 
 /** A phone-sized window. */
+export const PixelRatio = { get: () => 1 };
 export const useWindowDimensions = () => ({ width: 400, height: 800, scale: 2, fontScale: 1 });
 
 /** The phone's Back button: the newest listener is asked first, until one says it dealt with it. */

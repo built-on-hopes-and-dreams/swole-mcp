@@ -20,9 +20,7 @@ export function SessionCard({ workout: w, exerciseId, units }: { workout: Workou
   const entries = w.exercises.filter((e) => e.exerciseId === exerciseId);
   const ids = new Set(entries.map((e) => e.id));
   // Its PRs (ADR 0024) by the workout list's rule: the best medal, and how many sets or session totals of this exercise hold one.
-  const { records: mine, count: prs, best } = exercisePrs(w.records, ids);
-  // Held by all its sets together: no set's own.
-  const whole = mine.filter((r) => r.setId === null).sort((a, b) => a.rank - b.rank)[0];
+  const { records: mine, count: prs, best, whole } = exercisePrs(w.records, ids);
   const wholeSays = whole && perfValueText(whole.kind, whole.value, units, entries[0]!);
   const medals = setMedals(mine);
   const lines = entries.map((e) => {

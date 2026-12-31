@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Text, View, type TextStyle } from 'react-native';
+import { PixelRatio, Text, View, type TextStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { columnsOf, nextPlace, rollTime } from './roll';
@@ -15,8 +15,10 @@ const LINES = 11;
  */
 export function RollingFigure({ text, size }: { text: string; /** Its size on this screen, px: already grown with the phone's text size and fitted (see `Figure`). */ size: number }) {
   const t = useTheme();
-  const line = figureLineHeight(t, size);
-  const look: TextStyle = { fontFamily: t.fonts.display, fontWeight: '900', fontSize: size, letterSpacing: size * t.type.figure.tracking, lineHeight: line, color: t.colors.ink, includeFontPadding: false };
+  // The phone rounds a line up to whole pixels. A line of just that many, written a little short, is the same in a digit's column of eleven as in one.
+  const pixels = PixelRatio.get();
+  const line = Math.ceil(figureLineHeight(t, size) * pixels) / pixels;
+  const look: TextStyle = { fontFamily: t.fonts.display, fontWeight: '900', fontSize: size, letterSpacing: size * t.type.figure.tracking, lineHeight: line - 0.25 / pixels, color: t.colors.ink, includeFontPadding: false };
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row' }}>
       {columnsOf(text).map((c) =>
@@ -35,7 +37,7 @@ export function RollingFigure({ text, size }: { text: string; /** Its size on th
 function Column({ digit, order, line, look }: { digit: number; order: number; line: number; look: TextStyle }) {
   const still = useReducedMotion();
   const at = useSharedValue(still ? digit : 0);
-  const goes = useRef(at.value);
+  const goes = useRef(still ? digit : 0);
   const shown = useRef<number | null>(null);
   useEffect(() => {
     if (shown.current === digit) return;

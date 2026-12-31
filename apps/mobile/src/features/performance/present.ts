@@ -44,10 +44,10 @@ export function setMedals(records: readonly Pick<MedalRecord, 'setId' | 'rank'>[
 }
 
 /** What of a workout one exercise earned: its PRs (a set or all its sets together, one each), how many, and the best medal. Every card counts with this, so they add up to the workout's PRs. */
-export function exercisePrs<R extends MedalRecord>(records: readonly R[], instances: ReadonlySet<string>): { records: R[]; count: number; best: Medal | null } {
+export function exercisePrs<R extends MedalRecord>(records: readonly R[], instances: ReadonlySet<string>): { records: R[]; count: number; best: Medal | null; /** The best of those held by all its sets together, no set's own. */ whole: R | null } {
   const mine = records.filter((r) => instances.has(r.exerciseInstanceId));
   const prs = recordAchievements(mine);
-  return { records: mine, count: prs.length, best: prs.reduce<Medal | null>((b, p) => (b === null || p.rank < b ? p.rank : b), null) };
+  return { records: mine, count: prs.length, best: prs.reduce<Medal | null>((b, p) => (b === null || p.rank < b ? p.rank : b), null), whole: mine.filter((r) => r.setId === null).sort((a, b) => a.rank - b.rank)[0] ?? null };
 }
 /** "2 PRs, best gold". */
 export const prsSay = (count: number, best: Medal) => `${count} ${count === 1 ? 'PR' : 'PRs'}, best ${MEDALS[best]}`;

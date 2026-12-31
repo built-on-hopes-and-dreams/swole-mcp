@@ -3,7 +3,7 @@ import { TimerPicker, type TimerPickerRef } from 'react-native-timer-picker';
 import { splitSec, wheelsBackTo, type createDialCapture } from './dialCapture';
 import { dialTick } from './WheelPanel';
 
-/** Hours (from an hour up), minutes and seconds on wheels, never past `maxSec`. What shows goes to `dial`. */
+/** Hours (from an hour up), minutes and seconds (unless the step is a minute) on wheels, never past `maxSec`. What shows goes to `dial`. */
 export function DurationWheels({ picker, dial, list, start, maxSec, secondStep, rows, labels, styles }: {
   picker: RefObject<TimerPickerRef | null>;
   dial: ReturnType<typeof createDialCapture>;
@@ -29,7 +29,8 @@ export function DurationWheels({ picker, dial, list, start, maxSec, secondStep, 
       padHoursWithZero={!labels}
       maximumHours={hours ? Math.floor(maxSec / 3600) : undefined}
       maximumMinutes={hours ? 59 : Math.floor(maxSec / 60)}
-      secondInterval={secondStep}
+      hideSeconds={secondStep >= 60}
+      secondInterval={secondStep >= 60 ? 1 : secondStep}
       padWithNItems={rows}
       disableInfiniteScroll
       // Without these the lists still repeat (×3/×7) and wrap visually, e.g. "2" above "0".

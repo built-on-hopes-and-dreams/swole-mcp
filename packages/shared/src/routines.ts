@@ -334,15 +334,18 @@ export interface RoutineOverview {
 }
 
 export function routineOverview(r: Routine, resolved: ResolvedRoutine, today: DateKey): RoutineOverview {
-  const ended = r.endedAt != null;
+  const stopped = endedOn(r);
+  const ended = stopped != null;
+  // Ended on a training day before its workout was done: that one is not planned any more, so it was not missed either.
+  const off = (date: DateKey) => date === stopped;
   const days: RoutineDay[] = [
     ...r.history.map((h) => ({ date: h.date, templateId: h.templateId, status: h.status, occurrence: null })),
     ...resolved.occurrences.flatMap((o): RoutineDay[] =>
-      o.date == null || o.status === 'dropped' || (ended && (o.status === 'due' || o.status === 'upcoming'))
+      o.date == null || o.status === 'dropped' || (ended && (o.status === 'due' || o.status === 'upcoming')) || (o.status === 'missed' && off(o.date))
         ? []
         : [{ date: o.date, templateId: o.templateId, status: o.status === 'missed' ? 'skipped' : o.status, occurrence: o.status === 'due' || o.status === 'upcoming' ? o.occurrence : null }],
     ),
-    ...resolved.missed.map((m) => ({ date: m.date, templateId: m.templateId, status: 'missed' as const, occurrence: null })),
+    ...resolved.missed.filter((m) => !off(m.date)).map((m) => ({ date: m.date, templateId: m.templateId, status: 'missed' as const, occurrence: null })),
   ];
   // Stable: within a day, history, then the plan's order, then misses.
   days.sort((a, b) => a.date.localeCompare(b.date));
@@ -384,10 +387,10 @@ export function routineProgress(r: Routine, { counts, days, next }: RoutineOverv
     // A missed day under carry is a day, not a workout: that workout stands on a later one.
     return { ...same, span: 'whole', done: counts.done, of: counts.done + counts.skipped + counts.ahead + counts.dropped, marks: [], week: null, ends: !r.endedAt && last && last > end ? last : end };
   }
-  const has = (monday: DateKey) => days.some((d) => mondayOf(d.date) === monday);
+  const on = (monday: DateKey) => days.filter((d) => d.status !== 'missed' && mondayOf(d.date) === monday).map((d) => d.status);
   const now = mondayOf(today);
-  const week = has(now) || !next ? now : mondayOf(next.date);
-  const marks = days.filter((d) => d.status !== 'missed' && mondayOf(d.date) === week).map((d) => d.status);
+  const week = on(now).length || !next ? now : mondayOf(next.date);
+  const marks = on(week);
   return { ...same, span: 'week', done: marks.filter((m) => m === 'done').length, of: marks.length, marks, week, ends: null };
 }
 

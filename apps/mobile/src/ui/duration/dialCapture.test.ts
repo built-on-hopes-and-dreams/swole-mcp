@@ -15,6 +15,18 @@ test('the centred number from a scroll offset, rounding to the nearest row', () 
   assert.equal(valueAtOffset(seconds, 20 * ROW, ROW, 1), null); // past the end
 });
 
+test('a night is chosen in hours and minutes, and closing without a change saves nothing', () => {
+  const night = (before: number | undefined, start = 8 * 3600) => createDialCapture({ start: before ?? start, maxSec: 16 * 3600, units: ['hours', 'minutes'] });
+  const d = night(8 * 3600);
+  assert.equal(toCommit({ before: 8 * 3600, shown: d.freeze(), cleared: false }), null);
+  const hours = ['', ...Array.from({ length: 17 }, (_, i) => String(i)), ''];
+  const e = night(8 * 3600);
+  assert.deepEqual([e.unitOf(hours), e.unitOf(minutes)], ['hours', 'minutes']);
+  e.scrolled('hours', 7);
+  e.scrolled('minutes', 30);
+  assert.equal(toCommit({ before: 8 * 3600, shown: e.freeze(), cleared: false }), 7.5 * 3600);
+});
+
 test('tap outside mid-fling keeps the step showing at the tap, not where the fling stops', () => {
   const shown: number[] = [];
   const d = createDialCapture({ start: 60, maxSec: 3599, onShow: (s) => shown.push(s) });

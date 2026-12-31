@@ -15,12 +15,14 @@ export function useMedalColor(rank: MedalRank) {
  * A record medal (ADR 0024): gold, silver or bronze, with an optional count beside it ("3"). The
  * colour and the art come from the theme. Screen readers hear "Gold medal" or "3 gold medals".
  */
-export function Medal({ rank, size = 16, count }: { rank: MedalRank; size?: number; count?: number }) {
+export function Medal({ rank, size = 16, count, heard = true }: { rank: MedalRank; size?: number; count?: number; /** False inside something that already says it. */ heard?: boolean }) {
   const color = useMedalColor(rank);
   const name = MEDAL_NAMES[rank].toLowerCase();
   return (
     <View
-      accessible
+      accessible={heard}
+      importantForAccessibility={heard ? 'auto' : 'no-hide-descendants'}
+      accessibilityElementsHidden={!heard}
       accessibilityRole="image"
       accessibilityLabel={count != null ? `${count} ${name} ${count === 1 ? 'medal' : 'medals'}` : `${MEDAL_NAMES[rank]} medal`}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}

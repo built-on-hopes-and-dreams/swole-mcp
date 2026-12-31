@@ -74,7 +74,7 @@ function Water({ day, units, glassM3, bottleM3, onWater, onGlass, onSizes }: { d
         {cups.map(({ what, m3 }) => (m3 ? <Chip key={what} active glyph={what} label={cupText(m3, units)} accessibilityLabel={`Log a ${what} of water, ${cupText(m3, units)}`} onPress={() => onWater(what)} /> : null))}
         {glassM3 || bottleM3 ? null : <Chip active glyph="plus" label="Water" onPress={() => dialog.sheet((close) => <GlassSheet units={units} onPick={(m3) => close(() => onGlass(m3))} />)} />}
         {day.water.length ? <Chip glyph="undo" label="Undo" accessibilityLabel="Take back the last water" onPress={() => onWater('back')} /> : null}
-        {glassM3 || bottleM3 ? <Chip glyph="edit" label="Sizes" accessibilityLabel="Glass and bottle sizes" onPress={onSizes} /> : null}
+        <Chip glyph="edit" label="Sizes" accessibilityLabel="Glass and bottle sizes" onPress={onSizes} />
       </View>
     </View>
   );

@@ -3,7 +3,7 @@ import type { ScrollViewProps } from 'react-native';
 import Animated, { useAnimatedRef, useEvent, type ScrollEvent } from 'react-native-reanimated';
 import type { TabName } from '../../navigation/tabs';
 import { LEAST_PX } from './hide';
-import { hasTop, pageAt, showPill } from './pill';
+import { hasTop, pageAt, tooShort } from './pill';
 
 /** The tab whose page this is; none on every other page. */
 export const TabPage = createContext<TabName | null>(null);
@@ -22,7 +22,7 @@ export function TabScrollView({ ref, onContentSizeChange, onLayout, ...props }: 
   const heard = useEvent<ScrollEvent>(
     (e) => {
       'worklet';
-      pageAt(e.contentOffset.y, e.contentSize.height - e.layoutMeasurement.height);
+      pageAt(tab, e.contentOffset.y, e.contentSize.height - e.layoutMeasurement.height);
     },
     ['onScroll'],
   ) as unknown as Heard;
@@ -48,7 +48,7 @@ export function TabScrollView({ ref, onContentSizeChange, onLayout, ...props }: 
   const size = useRef({ page: 0, room: 0 });
   const sized = (now: Partial<typeof size.current>) => {
     size.current = { ...size.current, ...now };
-    if (size.current.page - size.current.room < LEAST_PX) showPill();
+    if (size.current.page - size.current.room < LEAST_PX) tooShort(tab);
   };
   return (
     <Animated.ScrollView

@@ -13,7 +13,7 @@ const createAnimatedComponent =
 const Animated = { View: AnimatedView, createAnimatedComponent };
 export default Animated;
 
-export const motion = { reduce: false };
+export const motion = { reduce: false, /** How many animations were asked for. */ timings: 0 };
 export const useReducedMotion = () => motion.reduce;
 export function useSharedValue<T>(v: T) {
   const r = useRef<{ value: T } | null>(null);
@@ -25,6 +25,7 @@ export const makeMutable = <T,>(value: T) => ({ value });
 export const cancelAnimation = () => {};
 /** Where it ends, and its callback right after, as an animation nothing interrupts. */
 export const withTiming = (v: number, _config?: object, done?: (finished: boolean) => void) => {
+  motion.timings += 1;
   if (done) queueMicrotask(() => done(true));
   return v;
 };

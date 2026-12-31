@@ -83,7 +83,7 @@ export function usePlannedDays(): ReadonlyMap<DateKey, readonly PlannedDay[]> {
 }
 
 /** One routine with its plan, deleted ones included. */
-export function useRoutine(id: string | null | undefined): (RoutineRow & { deleted: boolean; version: string }) | null {
+export function useRoutine(id: string | null | undefined): (RoutineRow & { deleted: boolean; version: string; /** The day it is in the routine's own zone. */ today: DateKey }) | null {
   const data = useRoutineData(
     (engine) => {
       const e = id ? engine.aggregate('routine', { id }) : null;
@@ -96,7 +96,7 @@ export function useRoutine(id: string | null | undefined): (RoutineRow & { delet
     if (!data) return null;
     const today = dateKeyAt(Date.now(), data.routine.timeZone);
     const overview = routineOverview(data.routine, resolveRoutine(data.routine, doneOccurrences(data.routine, data.scheduled), today), today);
-    return { routine: data.routine, deleted: data.deleted, version: data.version, overview };
+    return { routine: data.routine, deleted: data.deleted, version: data.version, overview, today };
   }, [data, days]); // eslint-disable-line react-hooks/exhaustive-deps -- `days` is when "today" changes
 }
 

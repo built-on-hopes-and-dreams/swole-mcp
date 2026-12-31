@@ -8,7 +8,7 @@ import { RollingFigure } from './RollingFigure';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const LINE = 31;
+const LINE = 32;
 /** What the strips stand at, and what stands still, read left to right. */
 const reads = (r: ReactTestRenderer) =>
   r.root
@@ -19,6 +19,7 @@ const reads = (r: ReactTestRenderer) =>
 for (const calm of [false, true])
   test(`it ends on the last number it was given${calm ? ', with reduced motion too' : ''}`, async (t) => {
     motion.reduce = calm;
+    motion.timings = 0;
     t.after(() => (motion.reduce = false));
     let r!: ReactTestRenderer;
     await act(async () => void (r = create(<RollingFigure text="2" size={26} />)));
@@ -29,5 +30,6 @@ for (const calm of [false, true])
       await act(async () => r.update(<RollingFigure text={text} size={26} />));
       assert.equal(reads(r), text);
     }
+    assert.equal(motion.timings === 0, calm, 'with reduced motion nothing rolls');
     assert.equal(r.root.findAll((n) => typeof n.type === 'string')[0]!.props.importantForAccessibility, 'no-hide-descendants');
   });
