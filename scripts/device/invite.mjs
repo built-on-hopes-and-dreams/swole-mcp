@@ -29,7 +29,8 @@ try {
     picture('invite-message');
     sh('input', 'keyevent', 'BACK');
 
-    // A browser just installed asks about accounts and defaults first; this one is past that.
+    // A browser just installed asks about accounts, defaults and notifications first; this one is past that.
+    sh('pm', 'grant', BROWSER, 'android.permission.POST_NOTIFICATIONS');
     sh('am', 'set-debug-app', '--persistent', BROWSER);
     sh('sh', '-c', `'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'`);
     sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', `${API}/u/${FRIEND.username}`, BROWSER);
