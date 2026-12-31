@@ -76,7 +76,12 @@ const doors =
       throw e;
     });
 
-    app.get('/v1/swolegpt', { config: { forUndo: true } }, async (req) => it.view(req.auth.claims.sub, (await accessOf(req.auth.claims.sub)) === 'open'));
+    app.get('/v1/swolegpt', { config: { forUndo: true } }, async (req, reply) => {
+      const open = (await accessOf(req.auth.claims.sub)) === 'open';
+      const view = await it.view(req.auth.claims.sub, open);
+      // The last undo ended since the gate let them by: there is nothing left for them here.
+      return !open && view.state === 'start' ? refuse(reply) : view;
+    });
     app.post('/v1/swolegpt/start', async (req, reply) => {
       const p = swoleGptStartSchema.safeParse(req.body);
       return p.success ? it.start(req.auth.claims.sub, p.data.timeZone) : bad(reply, p.error);

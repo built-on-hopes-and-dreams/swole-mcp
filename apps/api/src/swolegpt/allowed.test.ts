@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import Fastify from 'fastify';
+import { SWOLEGPT_CLOSED } from '@swole/shared';
+import type { SwoleGptImport } from './import.js';
+import { swoleGptRoutes } from './routes.js';
 import { allowedFrom, isAllowed, isAnyoneAllowed, requireSwoleGpt } from './allowed.js';
 
 const [A, B] = ['3f2b8c1e-5d6a-4b7c-8e9f-0a1b2c3d4e5f', '7a1b2c3d-4e5f-4a6b-9c8d-1e2f3a4b5c6d'] as const;
@@ -37,4 +41,16 @@ test('the server doesn’t start with a list it can’t read, and says why', () 
 test('it ships closed, and the pipeline never sets who may', () => {
   const render = readFileSync(new URL('../../../../render.yaml', import.meta.url), 'utf8');
   assert.doesNotMatch(render, /key: SWOLEGPT_/);
+});
+
+test('an undo that ends while they ask leaves them outside, not at the start', async () => {
+  const imports = { undoable: async () => true, view: async () => ({ state: 'start', needs: null, timeZone: null, zones: [] }) } as unknown as SwoleGptImport;
+  for (const [allowed, status] of [[new Set<string>(), 403], ['everyone', 200]] as const) {
+    const app = Fastify();
+    app.addHook('onRequest', async (req) => void Object.assign(req, { auth: { claims: { sub: A } } }));
+    await app.register(swoleGptRoutes(imports, allowed));
+    const res = await app.inject({ method: 'GET', url: '/v1/swolegpt' });
+    assert.deepEqual([res.statusCode, res.json().code], [status, status === 403 ? SWOLEGPT_CLOSED : undefined]);
+    await app.close();
+  }
 });
