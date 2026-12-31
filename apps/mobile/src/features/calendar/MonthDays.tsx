@@ -2,12 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { contrastRatio, mixColor, type DateKey } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Columns } from '../../ui/Columns';
 import { Body, Label } from '../../ui/Text';
 import { monthGrid, type MonthKey } from './month';
 import { dayDate } from '../../lib/dates';
 
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const CELL = `${100 / 7}%` as const;
 
 /** What a day looks like. A day left out is a plain number. */
 export interface DayLook {
@@ -33,18 +33,18 @@ export function MonthDays({ month, today, selected, onSelect, lookOf }: { month:
   const room = width / 7 - t.space.xs - 2 * t.effects.stroke;
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <View style={{ flexDirection: 'row' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {WEEKDAY_INITIALS.map((d, i) => (
-          <Label key={i} style={{ width: CELL, textAlign: 'center' }}>
-            {d}
-          </Label>
-        ))}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Columns of={7}>
+          {WEEKDAY_INITIALS.map((d, i) => (
+            <Label key={i} style={{ textAlign: 'center' }}>{d}</Label>
+          ))}
+        </Columns>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+      <Columns of={7}>
         {monthGrid(month).map(({ day, inMonth }) => (
           <DayCell key={day} day={day} inMonth={inMonth} today={day === today} selected={day === selected} look={lookOf(day) ?? PLAIN} room={room} onPress={() => onSelect(day)} />
         ))}
-      </View>
+      </Columns>
     </View>
   );
 }
@@ -66,8 +66,8 @@ function DayCell({ day, inMonth, today, selected, look: { fill = 0, ring, missed
       accessibilityLabel={[`${today ? 'Today, ' : ''}${dayDate(day)}`, says].filter(Boolean).join(', ')}
       disabled={off}
       onPress={onPress}
-      // A seventh of the row, as tall as it is wide.
-      style={{ width: CELL, aspectRatio: 1, padding: t.space.xs / 2 }}
+      // As tall as its column is wide.
+      style={{ aspectRatio: 1, padding: t.space.xs / 2 }}
     >
       {({ pressed }) => (
         <View

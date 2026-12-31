@@ -1,5 +1,10 @@
 [
   {
+    "id": 23,
+    "date": "2026-12-31",
+    "items": ["The calendar keeps every date under its own weekday at any screen zoom"]
+  },
+  {
     "id": 22,
     "date": "2026-12-31",
     "items": ["Your invite link can be tapped in any chat: it opens your profile in Swole, or gets the app"]

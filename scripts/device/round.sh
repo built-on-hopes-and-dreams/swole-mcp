@@ -45,6 +45,7 @@ case "$1" in
     failed=0
     node scripts/device/front.mjs "$out/front" || failed=1
     node scripts/device/drive.mjs "$out" || failed=1
+    node scripts/device/calendar.mjs "$out/calendar" || failed=1
     node scripts/device/tab-pill.mjs "$out/tab-pill" || failed=1
     node --conditions=@swole/source --import tsx scripts/device/long-day.mjs && node scripts/device/tabs.mjs "$out/tabs" || failed=1
     # After the long day: food is logged only once the lifter has agreed to the notice, which that day does.

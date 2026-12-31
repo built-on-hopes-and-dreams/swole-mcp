@@ -10,6 +10,7 @@ import { keyOfPhrase, phraseOf, PHRASE_WORDS } from '../../../../features/photos
 import { savePhotoKey, unlockPhotos } from '../../../../features/photos/service';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
+import { Columns } from '../../../../ui/Columns';
 import { Field } from '../../../../ui/Field';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
@@ -39,14 +40,14 @@ export default function PhotoKeyScreen() {
 function Words({ words }: { words: readonly string[] }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.sm }} accessibilityLabel={`Recovery phrase: ${words.join(' ')}`}>
+    <Columns of={3} rowGap={t.space.sm} label={`Recovery phrase: ${words.join(' ')}`}>
       {words.map((w, i) => (
-        <View key={i} style={{ width: t.size.columns.three, flexDirection: 'row', gap: t.space.xs }}>
+        <View key={i} style={{ flexDirection: 'row', gap: t.space.xs }}>
           <Label>{`${i + 1}.`}</Label>
           <Body weight="500">{w}</Body>
         </View>
       ))}
-    </View>
+    </Columns>
   );
 }
 

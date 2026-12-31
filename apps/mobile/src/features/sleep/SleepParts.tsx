@@ -13,6 +13,7 @@ import { SLEEP, SLEEP_TAGS, type Baseline, type NightMetrics, type TagComparison
 import { useClock } from '../../lib/clock';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
+import { Columns } from '../../ui/Columns';
 import { StatCell } from '../../ui/StatStrip';
 import { Card } from '../../ui/Card';
 import { GroupRow } from '../../ui/FormGroup';
@@ -134,13 +135,13 @@ export const MetricGrid = memo(function MetricGrid({ metrics, onPick }: { metric
   const values = metricValues(metrics, clock);
   const shown = METRICS.filter((m) => values[m.id] != null);
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.md }}>
+    <Columns of={2} gap={t.space.sm} rowGap={t.space.md}>
       {shown.map((m) => (
-        <Pressable key={m.id} accessibilityRole="button" accessibilityHint="Shows what it means and where it came from" onPress={() => onPick(m.id)} style={{ width: t.size.columns.half, paddingRight: t.space.sm }}>
+        <Pressable key={m.id} accessibilityRole="button" accessibilityHint="Shows what it means and where it came from" onPress={() => onPick(m.id)}>
           <StatCell stat={{ label: m.label, value: values[m.id]! }} />
         </Pressable>
       ))}
-    </View>
+    </Columns>
   );
 });
 

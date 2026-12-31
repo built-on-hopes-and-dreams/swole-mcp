@@ -59,7 +59,7 @@ function Timeline({ photos, width }: { photos: readonly Photo[]; width: number }
     <View style={{ gap: t.space.lg }}>
       {days.map((day) => {
         const row = photos.filter((p) => p.day === day).sort((a, b) => PHOTO_POSES.indexOf(a.pose as never) - PHOTO_POSES.indexOf(b.pose as never));
-        const tileW = Math.min((width - t.space.sm * 2) / 3, (tileH * 3) / 4);
+        const tileW = Math.min(Math.floor((width - t.space.sm * 2) / 3), (tileH * 3) / 4);
         return (
           <View key={day} style={{ gap: t.space.sm }}>
             <Heading title={dayTitle(day)} />

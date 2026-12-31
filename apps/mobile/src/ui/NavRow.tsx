@@ -6,6 +6,7 @@ import { FormGroup, RowLine, usePlace } from './FormGroup';
 import { CHIP_H } from './Chip';
 import { rowHeight, textPad, tuckEnd } from './nest';
 import { Badge } from './Badge';
+import { Columns } from './Columns';
 import { Body, Label } from './Text';
 
 /** A list of NavRows or ToggleRows, as one group (settings-style menu). */
@@ -110,14 +111,14 @@ export function NavRow({
   const body = facts?.length ? (
     <View style={{ flex: 1, gap: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>{line}</View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.sm }}>
+      <Columns of={2} gap={t.space.sm}>
         {facts.map((f) => (
-          <View key={f.label} style={{ width: '50%', paddingRight: t.space.sm }}>
+          <View key={f.label}>
             <Label>{f.label}</Label>
             <Body weight="700">{f.value}</Body>
           </View>
         ))}
-      </View>
+      </Columns>
     </View>
   ) : (
     line

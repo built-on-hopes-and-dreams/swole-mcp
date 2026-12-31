@@ -13,6 +13,8 @@ const RULES: [string, RegExp][] = [
   ['a surface (cardLook)', /backgroundColor: t\.colors\.surface/],
   ['caps (Text)', /textTransform|toUpperCase\(\)\}/],
   ['a gradient (energy.ts)', /linear-gradient|radial-gradient/],
+  // Shares of a wrapping row add up to a hair more than the row at some screen zooms, and the last one drops to the next.
+  ['columns of its own (ui/Columns)', /100 ?\/ ?\d|width: '(50|33|25|20)[\d.]*%'/],
 ];
 /** What says something to a person, wherever it is written: also outside a component. */
 const WORDS: [string, RegExp][] = [
