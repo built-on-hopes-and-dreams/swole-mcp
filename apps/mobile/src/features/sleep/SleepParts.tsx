@@ -18,6 +18,7 @@ import { Card } from '../../ui/Card';
 import { GroupRow } from '../../ui/FormGroup';
 import { NavRow } from '../../ui/NavRow';
 import { Section } from '../../ui/Section';
+import { LineKey } from '../../ui/LineKey';
 import { SectionTitle } from '../../ui/SectionTitle';
 import { TextButton } from '../../ui/TextButton';
 import { PickedChips } from '../../ui/PickedChips';
@@ -194,12 +195,7 @@ export const Nights = memo(function Nights({ nights, needS, onTrends }: { nights
           selected={at?.day ?? null}
           onSelect={(d) => setDay(d === day ? null : d)}
         />
-        {needS ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-            <View style={{ width: t.space.md, height: t.size.line / 2, backgroundColor: t.colors.ink }} />
-            <Label>{`Target ${durationText(needS)}`}</Label>
-          </View>
-        ) : null}
+        <LineKey solid={needS ? `Target ${durationText(needS)}` : null} />
       </Card>
     </View>
   );

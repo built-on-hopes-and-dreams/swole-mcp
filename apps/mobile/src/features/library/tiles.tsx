@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import type { ExerciseSummary, GlyphSlot, RoutineOverview, WorkoutExercise } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { ProgressBar } from '../../ui/ProgressBar';
@@ -18,6 +18,7 @@ import { dayDate } from '../../lib/dates';
 export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: { exercise: LibraryExercise; stats: ExerciseSummary | undefined; favorite: boolean; width: number; onPress: () => void }) {
   const t = useTheme();
   const history = historyLine(stats);
+  const lines = useWindowDimensions().fontScale > 1.2 ? 3 : 2;
   const photo = width - 2 * t.space.md;
   // The marks on the photo, inside its corners.
   const edge = t.space.xs;
@@ -39,7 +40,7 @@ export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: {
         ) : null}
       </ExercisePhoto>
       <View style={{ gap: t.space.xs }}>
-        <Body weight="700" numberOfLines={2}>
+        <Body weight="700" numberOfLines={lines}>
           {e.name}
         </Body>
         <Label tone="muted" numberOfLines={1}>

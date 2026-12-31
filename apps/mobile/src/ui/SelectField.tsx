@@ -1,8 +1,8 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, type About } from './FieldFrame';
-import { FieldText, VALUE_FILLS } from './FieldLine';
+import { FieldText, FieldValue } from './FieldLine';
 import { usePlace } from './FormGroup';
 import { useKeyboardsGone } from './keyboard/useKeyboardsGone';
 import { useOpenPicker, type PickerOption } from './picker/PickerHost';
@@ -62,18 +62,16 @@ export function SelectField<V extends string>({
 
   return (
     <FieldFrame label={label} about={about} covered={isOpen} error={error} hint={hint} labelRef={labelRef} boxRef={boxRef}>
-      <Pressable
+      <FieldValue
         onPress={() => void show()}
-        accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label ?? placeholder}`}
         accessibilityState={{ expanded: isOpen }}
-        style={{ ...VALUE_FILLS, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
         {current?.mark ? <SetMark mark={current.mark.text} color={current.mark.color} size={24} /> : null}
         <FieldText quiet={!current}>{current?.label ?? placeholder}</FieldText>
         {current?.detail ? <Label tone="ink">{current.detail}</Label> : null}
         <Glyph name="chevron.down" size={18} color={isOpen ? t.colors.accent : t.colors.inkMuted} />
-      </Pressable>
+      </FieldValue>
     </FieldFrame>
   );
 }

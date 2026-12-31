@@ -7,6 +7,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { dockLook, edgeFade } from './energy';
 import { Ground } from './Ground';
 import { FloatingHeader, HEADER_H, headerRoom, type HeaderProps } from './FloatingHeader';
+import { PageFoot } from './PageFoot';
 import { KeypadScrollView } from './keypad/KeypadScrollView';
 import { fieldClearance, useKeyboardLift } from './keyboard/covered';
 import { pageEdge } from './page';
@@ -88,6 +89,7 @@ export function Screen({ children, title, mark, about, action, root, footer, doc
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + t.space.lg, ...edgeFade(t, 'top') }} />
         </>
       )}
+      {dock || ofTab ? null : <PageFoot />}
       {foot ? (
         <Animated.View
           pointerEvents={dock ? 'auto' : 'box-none'}

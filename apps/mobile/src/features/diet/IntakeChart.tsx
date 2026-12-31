@@ -46,7 +46,7 @@ export function IntakeChart({ day, units, hide }: { day: FoodDay; units: DietUni
     <View style={{ flexDirection: beside ? 'row' : 'column', alignItems: 'center', gap: beside ? t.space.lg : t.space.md }}>
       <TargetRing share={hide ? null : share} size={t.size.ring} accessibilityLabel={hide ? 'Energy hidden' : `Energy ${atLeast(eaten, energy.missing)} ${unit}${goal ? ` of ${goal}` : ''}${above ? ', above target' : ''}`}>
         {/* As wide as the ring is open where its second line stands. */}
-        <View style={{ width: t.size.ring * 0.74, alignItems: 'center' }}>
+        <View style={{ width: t.size.ring * 0.68, alignItems: 'center' }}>
           <Display size={shown.length >= t.type.ring.longFrom ? t.type.ring.longSize : t.type.ring.size} tabular maxFontSizeMultiplier={FIXED_TEXT_MAX}>
             {shown}
           </Display>

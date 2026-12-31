@@ -30,7 +30,7 @@ export const SleepWeeks = memo(function SleepWeeks({ weeks, whole, needS }: { we
     <WeeksCard
       weeks={weeks}
       metrics={[
-        metric('Sleep a day', (w) => w.totalSleepS, durationText, 'No sleep logged', needS ? { marks: weeks.map(() => [needS]), legend: `Line: your need, ${durationText(needS)}` } : {}),
+        metric('Sleep a day', (w) => w.totalSleepS, durationText, 'No sleep logged', needS ? { marks: weeks.map(() => [needS]), legend: { solid: `Target ${durationText(needS)}` } } : {}),
         metric('Efficiency', (w) => w.efficiency, pct, 'Not measured', { about: 'The share of your time in bed that you slept.' }),
         metric('Steadiness', (w) => w.midpointSdMin, minutes, 'Needs two nights', { about: 'How much the middle of your sleep moves from night to night. Lower is steadier.' }),
         metric('HRV', (w) => w.hrvMs, (ms) => `${Math.round(ms)} ms`, 'Not measured', { about: 'Heart rate variability overnight (RMSSD), from your watch or ring.' }),

@@ -108,6 +108,12 @@ await use(async () => {
   go('/profile/updates');
   await find(/^This version: 1\.0\.0 \(2\)$/, { ms: 60_000 });
   picture('the-new-build');
+  // An invite's web link belongs to this app once Android has checked our address, which it can't from here: said by hand, as Android's settings can.
+  const [{ host }] = JSON.parse(readFileSync('apps/mobile/app.json', 'utf8')).expo.android.intentFilters[0].data;
+  sh('pm', 'set-app-links', '--package', APP, '2', host);
+  const opens = (url) => sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW', '-c', 'android.intent.category.BROWSABLE', '-d', url).includes(`${APP}/`);
+  if (!opens(`https://${host}/u/checklifter`)) fault('an invite link does not open the app');
+  if (opens(`https://${host}/get`)) fault('the app claims pages that are not invites');
   go('/profile/themes');
   const card = await find(new RegExp(`^${THEME}$`), { ms: 30_000 });
   if (!card.checked) fault(`${THEME} is no longer the theme`);

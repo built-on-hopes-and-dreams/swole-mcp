@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 import { haptic } from '../lib/haptics';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { useTooltip } from './float/Tooltip';
-import { FieldLine, FieldText, VALUE_FILLS } from './FieldLine';
+import { FieldLine, FieldText, FieldValue } from './FieldLine';
 import { GroupRow, usePlace } from './FormGroup';
 import { Body } from './Text';
 
@@ -11,15 +11,14 @@ import { Body } from './Text';
  * the lock shows why, above the finger, until it lifts; the screen itself carries no rule.
  */
 export function LockedField({ label, value, why }: { label: string; value: string; why: string }) {
-  const t = useTheme();
   return (
     <GroupRow control>
       <FieldLine name={<Body>{label}</Body>}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-          <View style={VALUE_FILLS} accessible accessibilityLabel={`${label}: ${value}`}>
-            <FieldText quiet>{value}</FieldText>
-          </View>
-          <Lock what={label} why={why} />
+        <View style={{ flexDirection: 'row' }}>
+          <FieldValue>
+            <FieldText quiet whole={!value.includes(' ')} accessibilityLabel={`${label}: ${value}`}>{value}</FieldText>
+            <Lock what={label} why={why} />
+          </FieldValue>
         </View>
       </FieldLine>
     </GroupRow>

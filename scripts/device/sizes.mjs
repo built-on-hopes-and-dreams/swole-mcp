@@ -25,9 +25,15 @@ const SIZES = [
 await use(async () => {
   const faults = new Set();
   const own = density();
-  const look = (name, page, at) => {
-    const now = seen();
-    const found = [...wrong(now), ...(at === 'end' ? emptyEnd(now) : [])];
+  const look = async (name, page, at) => {
+    let now = seen();
+    // The tabs alone say nothing: a page that is still empty after ten seconds would stay so.
+    const says = () => now.filter((n) => n.text.trim()).length > 6;
+    for (let i = 0; i < 5 && !says(); i++) {
+      await wait(2000);
+      now = seen();
+    }
+    const found = [...(says() ? [] : ['nearly nothing on it']), ...wrong(now), ...(at === 'end' ? emptyEnd(now) : [])];
     for (const f of found) {
       faults.add(`${name}, ${page}: ${f}`);
       console.log(`FAULT ${name}, ${page}, ${at}: ${f}`);
@@ -45,16 +51,16 @@ await use(async () => {
       for (const page of [...TABS, ...PAGES]) {
         go(page);
         await wait(2500);
-        look(name, page, 'top');
+        await look(name, page, 'top');
         for (let i = 0; i < 6; i++) drag(W * 0.02, H * 0.8, W * 0.02, H * 0.15, 200);
         await wait(1300);
-        look(name, page, 'end');
+        await look(name, page, 'end');
         if (!TABS.includes(page)) sh('input', 'keyevent', '4');
       }
       for (const page of SHEETS) {
         go(page);
         await wait(2500);
-        look(name, page, 'top');
+        await look(name, page, 'top');
         sh('input', 'keyevent', '4');
         await wait(900);
       }

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef } fro
 import { View, type LayoutChangeEvent } from 'react-native';
 import { Figure } from './Text';
 
-/** Text is laid out in whole pixels: what a value may come out wider than measured, dp. */
+/** Text is laid out in whole pixels: what a value may come out wider than measured, dp (and a twentieth with the phone's bold text on). */
 const SLACK = 2;
 /** Wider than any value, so measuring never wraps or cuts one. */
 const UNBOUND = 4000;
@@ -19,7 +19,7 @@ export function useOneSize(values: readonly string[], full: number, scaled = fal
   const said = values.join('|');
   const measure = useCallback(() => {
     let most = 0;
-    for (const v of refs.current) v?.measure((_x, _y, width) => void (most = Math.max(most, Math.ceil(width))));
+    for (const v of refs.current) v?.measure((_x, _y, width) => void (most = Math.max(most, Math.ceil(width * 1.05))));
     setLongest(most);
   }, []);
   useLayoutEffect(measure, [measure, said, full]);

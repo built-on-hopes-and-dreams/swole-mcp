@@ -39,7 +39,7 @@ export const FoodTrends = memo(function FoodTrends({ weeks, whole, summary, unit
       const e = spent.get(w.to);
       return e?.lowJ != null && e.highJ != null ? { low: e.lowJ, high: e.highJ } : null;
     }),
-    legend: [weeks.some((w) => w.targetJ != null) ? 'Line: target' : null, [...spent.values()].some((e) => e.expenditureJ != null) ? 'Dashed: burned, estimated' : null].filter(Boolean).join(' · ') || undefined,
+    legend: { solid: weeks.some((w) => w.targetJ != null) ? 'Target' : null, dashed: [...spent.values()].some((e) => e.expenditureJ != null) ? 'Burned, estimated' : null },
     none: 'No complete days',
     about: 'The average of the days you marked complete.',
   };
@@ -82,7 +82,7 @@ export const StepsTrend = memo(function StepsTrend({ weeks, whole, target }: { w
           format: stepsText,
           none: 'No steps',
           marks: weeks.map(() => [target]),
-          legend: target ? `Line: target, ${stepsText(target)}` : undefined,
+          legend: { solid: target ? `Target ${stepsText(target)}` : null },
         },
       ]}
     />

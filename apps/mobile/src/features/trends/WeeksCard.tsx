@@ -6,6 +6,7 @@ import { Card } from '../../ui/Card';
 import { InfoButton } from '../../ui/InfoButton';
 import { useCardWidth } from '../../ui/page';
 import { StatStrip } from '../../ui/StatStrip';
+import { LineKey } from '../../ui/LineKey';
 import { Label } from '../../ui/Text';
 import { WeekBars, type WeekBar } from '../../ui/WeekBars';
 import { weekText } from './range';
@@ -29,8 +30,8 @@ export interface WeekMetric {
   marks?: readonly (readonly (number | null)[])[];
   /** More on the whole range, beside its days ("5 PRs"). */
   note?: string;
-  /** A line under the chart: what the marks are ("Line: target"). */
-  legend?: string;
+  /** What the marks are, under the chart. */
+  legend?: { solid?: string | null; dashed?: string | null };
   /** What the figure means, behind an ⓘ. */
   about?: string;
 }
@@ -68,7 +69,7 @@ export const WeeksCard = memo(function WeeksCard({ weeks, metrics: all }: { week
         {at < 0 ? m.note ? <Label>{m.note}</Label> : null : <Label tone="ink" style={{ fontWeight: '700' }}>{says(at)}</Label>}
       </View>
       <WeekBars width={width} label={`${m.label} by week`} bars={bars} selected={at < 0 ? null : weeks[at]!.to} onSelect={(to) => setWeek(to === week ? null : to)} />
-      {m.legend ? <Label>{m.legend}</Label> : null}
+      <LineKey {...m.legend} />
     </Card>
   );
 });

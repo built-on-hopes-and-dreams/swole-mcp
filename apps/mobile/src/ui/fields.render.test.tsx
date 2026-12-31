@@ -21,7 +21,7 @@ test('a value stands at the end of its row, and one with no room there goes unde
   const r = await render(t, <FormGroup><LockedField label="Email" value={EMAIL} why="It comes from the account you sign in with." /></FormGroup>);
   const value = () => r.root.findAll((n) => typeof n.type === 'string' && n.props.children === EMAIL)[0]!;
   assert.equal(styleOf(value()).textAlign, 'right');
-  assert.equal(value().props.numberOfLines, undefined);
+  assert.ok(value().props.adjustsFontSizeToFit, 'an email has nowhere to break, so it gets smaller before it is cut');
   const [place] = r.root.findAll((n) => typeof n.type === 'string' && !!n.props.onLayout);
   await act(async () => place!.props.onLayout({ nativeEvent: { layout: { x: 0, y: 40, width: 320, height: 40 } } }));
   assert.equal(styleOf(value()).textAlign, 'left');

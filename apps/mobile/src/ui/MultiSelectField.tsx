@@ -4,7 +4,7 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { GhostButton } from './Button';
 import { useDialog } from './dialog/DialogHost';
 import { FieldFrame, type About } from './FieldFrame';
-import { FieldText, VALUE_FILLS } from './FieldLine';
+import { FieldText, FieldValue } from './FieldLine';
 import { usePlace } from './FormGroup';
 import { IconButton } from './IconButton';
 import { useKeyboardsGone } from './keyboard/useKeyboardsGone';
@@ -65,18 +65,16 @@ export function MultiSelectField<V extends string>({
   const chosen = options.flatMap((o) => [o, ...(o.parts ?? [])]).filter((o) => value.includes(o.value)).map((o) => o.label);
   return (
     <FieldFrame label={label} about={about} error={error} hint={hint}>
-      <Pressable
+      <FieldValue
         onPress={() => {
           onOpen?.();
           void open({ kicker, title: label, options, value, onChange });
         }}
-        accessibilityRole="button"
         accessibilityLabel={`${label}: ${chosen.join(', ') || placeholder}`}
-        style={{ ...VALUE_FILLS, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
         <FieldText quiet={!chosen.length}>{chosen.join(', ') || placeholder}</FieldText>
         <Glyph name="chevron.down" size={18} color={t.colors.inkMuted} />
-      </Pressable>
+      </FieldValue>
     </FieldFrame>
   );
 }

@@ -209,7 +209,7 @@ test('Steps: the whole days with a count, not today so far', async (t) => {
   const s = words(r);
   assert.match(s, /Steps a day \| 8,667/, '9,000, 11,000 and 6,000');
   assert.match(s, /Last 7 days \| 10,000/);
-  assert.match(s, /target, 8,000/);
+  assert.match(s, /Target 8,000/);
 });
 
 test('Sleep: a day’s sleep by week against the need; HRV only once something records it', async (t) => {
@@ -219,7 +219,7 @@ test('Sleep: a day’s sleep by week against the need; HRV only once something r
   const s = words(r);
   assert.match(s, /Sleep a day \| 7 h 20 min/, '7, 8 and 7 hours');
   assert.match(s, /Last 7 days \| 7 h 30 min/);
-  assert.match(s, /your need, 8 h/);
+  assert.match(s, /Target 8 h/);
   assert.doesNotMatch(s, /HRV/);
   // A night with no time in bed has no efficiency: the figure is left out, not drawn empty.
   const none = { ...sleep.whole, efficiency: null };

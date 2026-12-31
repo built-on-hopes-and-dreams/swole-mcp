@@ -60,7 +60,7 @@ export function StatStrip({ stats, size, columns: most, picked, onPick, onOpen }
       if (!width) return;
       const wide = (v: ComponentRef<typeof View>) => {
         let w = 0;
-        v.measure((_vx, _vy, own) => void (w = Math.ceil(own)));
+        v.measure((_vx, _vy, own) => void (w = Math.ceil(own * BOLDER)));
         return w;
       };
       const cells = labels.current.flatMap((l, i) => (l && values.current[i] ? [{ label: wide(l), value: wide(values.current[i]) }] : []));
@@ -113,6 +113,8 @@ export function StatStrip({ stats, size, columns: most, picked, onPick, onOpen }
 
 /** Wider than any row's labels and values together, so measuring never wraps or cuts one. */
 const UNBOUND = 4000;
+/** Android draws text a little wider than it measures it when the phone's bold text is on. */
+const BOLDER = 1.05;
 
 /** A stat's name, its glyph before it. */
 function StatLabel({ stat: s }: { stat: Stat }) {

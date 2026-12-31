@@ -12,7 +12,7 @@ import { TABS, type TabName } from '../../navigation/tabs';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import type { BlurTarget } from '../backdrop/Backdrop';
 import { CountDot } from '../CountDot';
-import { footFade } from '../energy';
+import { PageFoot } from '../PageFoot';
 import { Glass } from '../Glass';
 import { Label } from '../Text';
 import { followPhone, PILL_H, pillAway, pillRests, tabOpened, toTop } from './pill';
@@ -75,7 +75,7 @@ export function Pill({ over, badges, state, emitter, open }: Bar & { over: BlurT
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: bottom + PILL_H, justifyContent: 'flex-end' }}>
       {/* The page is gone behind the phone's own buttons and under the pill's foot, with the pill or without. */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + t.space.lg, ...footFade(t, t.space.lg) }} />
+      <PageFoot always />
       {/* Its name changes as it comes to rest, so that React draws it there (`pillRests`). */}
       <Animated.View nativeID={rests ? 'pill-away' : 'pill'} style={[{ marginHorizontal: t.space.sm + t.space.xs, marginBottom: bottom }, moving]}>
         <Glass over={over} style={{ height: PILL_H }}>
