@@ -282,14 +282,13 @@ await use(async () => {
     await submit(/^Save$/);
     await shows(/^Say how rested you feel$/, 'Save does not say what is missing');
     const step = async (label, n) => {
-      await find(label);
-      // The slider carries the name of the line over it, and is as wide as the page.
-      const line = seen().find((v) => like(label)(v) && v.x1 - v.x0 > W * 0.6);
+      // The slider says the name of the line over it, and then its value.
+      const line = await find(new RegExp(`^${label}, `));
       tap({ x: line.x0 + (line.x1 - line.x0) * (0.05 + 0.9 * ((n - 1) / 4)), y: line.y });
     };
-    await step(/^How rested$/, 4);
+    await step('How rested', 4);
     await wait(700);
-    await step(/^Sleep quality$/, 2);
+    await step('Sleep quality', 2);
     await wait(700);
     picture('check-in');
     await submit(/^Save$/);
