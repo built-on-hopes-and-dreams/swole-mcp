@@ -4,7 +4,7 @@ import { UNITS, joinToSI, splitSI, type Unit, type UnitId } from '@swole/shared'
 import { useTheme } from '../theme/ThemeProvider';
 import { FIXED_TEXT_MAX, VALUE_W, VALUE_W_WIDE } from './cellSize';
 import { fieldBoxStyle } from './FieldFrame';
-import { fieldTextStyle } from './fieldText';
+import { fieldTextStyle, typingLook } from './fieldText';
 import { usePlace } from './FormGroup';
 import { SettingRow } from './SettingRow';
 import { Label } from './Text';
@@ -82,8 +82,7 @@ export function QuantityField({
             keyboardType={p.decimals > 0 ? 'decimal-pad' : 'number-pad'}
             placeholder="0"
             placeholderTextColor={t.colors.inkMuted}
-            selectionColor={t.colors.accent}
-            cursorColor={t.colors.accent}
+            {...typingLook(t)}
             maxFontSizeMultiplier={FIXED_TEXT_MAX}
             accessibilityLabel={`${label} ${p.symbol}`}
             style={[fieldTextStyle(t), { flex: 1, fontVariant: ['tabular-nums'] }]}

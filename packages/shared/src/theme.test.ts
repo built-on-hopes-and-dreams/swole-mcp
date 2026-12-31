@@ -74,6 +74,7 @@ for (const theme of BUNDLED) {
   test(`${theme.id}: an input is darker than the card it lies on, and apart from a loading block`, () => {
     const c = themeColors(theme.colors, theme.tint);
     assert.ok(contrastRatio('#FFFFFF', c.well) > contrastRatio('#FFFFFF', c.surface), 'darker');
+    assert.ok(contrastRatio(c.raised, c.canvas) >= 1.12, 'a quiet button or a chip stands apart from the page');
     assert.ok(contrastRatio(c.well, c.surface) >= 1.09, `${contrastRatio(c.well, c.surface)}`);
   });
 

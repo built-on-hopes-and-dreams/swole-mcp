@@ -4,7 +4,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { InfoButton } from './InfoButton';
 import { useProblemInView } from './keypad/KeypadScrollView';
 import { SettingRow, ValueCell } from './SettingRow';
-import { Label } from './Text';
+import { Label, NameOver } from './Text';
 
 /**
  * A number in a form: its name and one value cell (NumberCell), as small as the number needs. In a row the
@@ -30,7 +30,7 @@ export function CellField({ label, about, hint, error, active, stack, children }
   return (
     <View ref={problem} collapsable={false} style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Label tone={error ? 'danger' : active ? 'accent' : 'muted'} style={{ flexShrink: 1 }}>{label}</Label>
+        <NameOver tone={error ? 'danger' : active ? 'accent' : 'muted'} style={{ flexShrink: 1 }}>{label}</NameOver>
         {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
       </View>
       {cell}

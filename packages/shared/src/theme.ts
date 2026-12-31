@@ -125,6 +125,9 @@ export interface ThemeTokens {
     aura: { wash: number; corner: number; corners: number; hint: { strength: number; reach: number } };
     /** How far a page fades to its canvas behind its floating footer, at the bottom edge (0–1). */
     edgeShade: number;
+    /** How strong an input's outline is while nobody types in it (0–1), and the accent behind marked words. */
+    atRest: number;
+    marked: number;
     /** How far a raised card stands off the page: its shadow's drop and blur, px. */
     elevation: { drop: number; blur: number };
     /** Thickness of a progress rail: the active workout's exercise rail. */

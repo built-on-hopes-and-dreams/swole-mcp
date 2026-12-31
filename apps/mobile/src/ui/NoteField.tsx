@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TextInput, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldBoxStyle } from './FieldFrame';
-import { fieldTextStyle } from './fieldText';
+import { fieldTextStyle, typingLook } from './fieldText';
 import { usePlace } from './FormGroup';
 import { Body, Label } from './Text';
 import { useTextSpotlight } from './focus/textSpotlight';
@@ -88,8 +88,7 @@ export function NoteField({
       }}
       placeholder={placeholder}
       placeholderTextColor={t.colors.inkMuted}
-      selectionColor={t.colors.accent}
-      cursorColor={t.colors.accent}
+      {...typingLook(t)}
       accessibilityLabel={label ?? 'Note'}
       autoFocus={autoFocus}
       multiline

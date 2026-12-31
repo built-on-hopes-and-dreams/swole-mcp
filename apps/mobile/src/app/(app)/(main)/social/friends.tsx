@@ -29,7 +29,7 @@ export default function Friends() {
 
   return (
     <SocialScreen title="Friends">
-      <PageNote>{r.data ? `${r.data.length} ${r.data.length === 1 ? 'friend' : 'friends'}` : undefined}</PageNote>
+      <PageNote>{r.data?.length ? `${r.data.length} ${r.data.length === 1 ? 'friend' : 'friends'}` : undefined}</PageNote>
       {r.data === undefined ? (
         r.isError ? <Body tone="danger">Couldn't load friends. {whyFailed(r.error)}</Body> : <UserRowsSkeleton />
       ) : r.data.length === 0 ? (

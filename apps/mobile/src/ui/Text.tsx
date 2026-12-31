@@ -58,6 +58,11 @@ export function Label({ tone = 'muted', style, ...p }: TextProps & { tone?: Tone
   return <Text {...p} style={[{ fontFamily: t.fonts.body, fontWeight: '500', fontSize: t.type.detail, lineHeight: 17, color }, style]} />;
 }
 
+/** A name over its box, never broken in two: smaller where the box is narrower than the word. */
+export function NameOver(p: TextProps & { tone?: Tone }) {
+  return <Label numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} {...p} />;
+}
+
 /** A small bold line that says what the thing under or beside it is ("In progress", a card's date). */
 export function Kicker({ tone = 'accent', style, ...p }: TextProps & { tone?: Tone }) {
   return <Label tone={tone} {...p} style={[{ fontWeight: '700' }, style]} />;

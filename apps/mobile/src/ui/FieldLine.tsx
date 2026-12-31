@@ -1,7 +1,7 @@
 import { createContext, use, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
 import { Pressable, TextInput, View, type LayoutChangeEvent, type PressableProps, type TextInputProps, type TextProps } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { fieldTextStyle } from './fieldText';
+import { fieldTextStyle, typingLook } from './fieldText';
 import { usePlace } from './FormGroup';
 import { Body } from './Text';
 
@@ -52,8 +52,7 @@ export function FieldInput({ style, ref, ...p }: TextInputProps & { ref?: Ref<Co
   return (
     <TextInput
       placeholderTextColor={t.colors.inkMuted}
-      selectionColor={t.colors.accent}
-      cursorColor={t.colors.accent}
+      {...typingLook(t)}
       {...p}
       ref={ref}
       style={[fieldTextStyle(t, usePlace() !== 'none'), FILLS, { textAlign: atEnd ? 'right' : 'left' }, style]}

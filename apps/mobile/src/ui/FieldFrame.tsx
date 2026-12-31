@@ -1,3 +1,4 @@
+import { withAlpha } from '@swole/shared';
 import type { ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
 import { useProblemInView } from './keypad/KeypadScrollView';
 import { View, type ViewStyle } from 'react-native';
@@ -6,7 +7,7 @@ import { FieldLine } from './FieldLine';
 import { GroupRow, usePlace } from './FormGroup';
 import { InfoButton, type AboutItem } from './InfoButton';
 import { controlHeight, controlRadius } from './nest';
-import { Body, Label } from './Text';
+import { Body, NameOver } from './Text';
 
 /** What a field's ⓘ says: a line, or a sheet of its own with several things named. */
 export type About = string | { title: string; about: readonly AboutItem[] };
@@ -51,7 +52,7 @@ export function FieldFrame({
   const name = (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
       <View ref={labelRef} collapsable={false} style={{ flexShrink: 1 }}>
-        {beside ? <Body tone={tone}>{label}</Body> : <Label tone={tone}>{label}</Label>}
+        {beside ? <Body tone={tone}>{label}</Body> : <NameOver tone={tone}>{label}</NameOver>}
       </View>
       {about ? <InfoButton {...(typeof about === 'string' ? { title: label, about: [{ text: about }] } : about)} /> : null}
     </View>
@@ -100,7 +101,7 @@ interface BoxState {
 }
 
 /** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else what its look has at rest. */
-export const outline = (t: Theme, { active, error, look = 'outlined' }: BoxState) => (error ? t.colors.danger : active ? t.colors.accent : look === 'outlined' ? t.colors.line : 'transparent');
+export const outline = (t: Theme, { active, error, look = 'outlined' }: BoxState) => (error ? t.colors.danger : active ? t.colors.accent : look === 'outlined' ? withAlpha(t.colors.edge, t.effects.atRest) : 'transparent');
 
 /** The same in a row of a group: its words and marks end where the row's do, and the outline of the one being edited stands around them. */
 const ROW_PAD = 8;

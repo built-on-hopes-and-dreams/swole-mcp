@@ -124,7 +124,7 @@ export function Drawer({ over, title, header, children, heightRatio, scroll = tr
           ]}
         >
           <GestureDetector gesture={m.drag}>
-            <View ref={top} collapsable={false} onLayout={measureHead} style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.sm }}>
+            <View ref={top} collapsable={false} onLayout={measureHead} style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.md }}>
               <GrabBar />
               {title === undefined ? (
                 header

@@ -7,7 +7,7 @@ import type { ThemeSourceColors, ThemeTint } from './theme.ts';
 export const ATLAS_COLORS: ThemeSourceColors = {
   canvas: '#EBE0CA',
   surface: '#FBF7EC',
-  raised: '#E9DDC5',
+  raised: '#DDCFB2',
   panel: '#FDFAF2',
   edge: '#82705A',
   ink: '#33271B',

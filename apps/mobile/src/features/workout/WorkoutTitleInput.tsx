@@ -5,6 +5,7 @@ import { FIXED_TEXT_MAX } from '../../ui/cellSize';
 import { Body } from '../../ui/Text';
 import { useTextSpotlight } from '../../ui/focus/textSpotlight';
 import { outline } from '../../ui/FieldFrame';
+import { typingLook } from '../../ui/fieldText';
 
 /** The outline's distance from the letters in the header, whose margin is narrow; elsewhere it is wider, clear of the pill's curve. */
 const HEADER_GAP = 6;
@@ -64,8 +65,7 @@ export function WorkoutTitleInput({
       maxLength={80}
       maxFontSizeMultiplier={row === undefined ? undefined : FIXED_TEXT_MAX}
       returnKeyType="done"
-      selectionColor={t.colors.accent}
-      cursorColor={t.colors.accent}
+      {...typingLook(t)}
       accessibilityLabel={label}
       style={{
         ...font,

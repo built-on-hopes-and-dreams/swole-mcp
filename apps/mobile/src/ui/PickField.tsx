@@ -32,7 +32,7 @@ export function PickField({ label, about, hint, error, glyph = 'timer', aside, s
         accessibilityLabel={`${label}: ${shown}${aside ? `, ${aside}` : ''}`}
         accessibilityState={{ expanded: isOpen }}
       >
-        <FieldText quiet={empty} style={{ fontVariant: ['tabular-nums'] }}>
+        <FieldText quiet={empty} whole={!!aside} style={{ fontVariant: ['tabular-nums'] }}>
           {aside ? <Label>{`${aside}   `}</Label> : null}
           {shown}
         </FieldText>
