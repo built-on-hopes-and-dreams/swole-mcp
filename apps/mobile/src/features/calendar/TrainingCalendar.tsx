@@ -18,14 +18,11 @@ import { NavList, NavRow } from '../../ui/NavRow';
 import { Heading } from '../../ui/Section';
 import { PeriodHeader } from '../../ui/PeriodHeader';
 import { Body } from '../../ui/Text';
-import { pickDay } from '../diet/days';
-import { Chip } from '../../ui/Chip';
-import { ChipWrap } from '../../ui/ChipWrap';
 import { templateName } from '../routines/format';
 import { usePlannedDays, type PlannedDay } from '../routines/hooks';
 import { PlannedRow } from '../routines/PlannedRow';
 import { useTemplateNames } from '../templates/hooks';
-import { useFirstWorkoutStart, useMonthMarks, useMonthWorkouts } from './hooks';
+import { useFirstWorkoutStart, useMonthWorkouts } from './hooks';
 import { MonthPage } from './MonthPage';
 import { addMonths, monthOf, monthTitle, trainingDays, type MonthKey } from './month';
 import { dayDate } from '../../lib/dates';
@@ -72,26 +69,19 @@ export function TrainingCalendar() {
 
 const NOTHING: readonly PlannedDay[] = [];
 
-/** Food and sleep show the day Lifestyle is on, so it goes there first. */
-const openDay = (path: '/diet/day' | '/sleep/day', day: DateKey) => {
-  pickDay(day);
-  router.push(path);
-};
-
-/** The chosen day: what was done on it, what a routine plans or planned for it, and what else was logged. A tap opens each. */
+/** The chosen day: what was done on it, and what a routine plans or planned for it. A tap opens each. */
 function DayPlan({ day, tz, today, planned }: { day: DateKey; tz: string; today: DateKey; planned: readonly PlannedDay[] }) {
   const t = useTheme();
   const workouts = useMonthWorkouts(monthOf(day), tz);
   const done = useMemo(() => trainingDays(workouts, tz).get(day)?.workouts ?? [], [workouts, tz, day]);
   const names = useTemplateNames();
-  const marks = useMonthMarks(monthOf(day)).get(day);
   return (
     <View style={{ gap: t.space.sm }}>
       <Heading title={day === today ? `Today, ${dayDate(day)}` : dayDate(day)} />
       {done.length + planned.length === 0 ? (
         <FormGroup>
           <GroupRow>
-            <Body tone="muted">{day === today ? 'Nothing logged yet today.' : 'No workout this day.'}</Body>
+            <Body tone="muted">{day === today ? 'No workout yet today.' : 'No workout this day.'}</Body>
           </GroupRow>
         </FormGroup>
       ) : (
@@ -108,13 +98,6 @@ function DayPlan({ day, tz, today, planned }: { day: DateKey; tz: string; today:
           ))}
         </NavList>
       )}
-      {marks ? (
-        <ChipWrap label="Also logged">
-          {marks.food ? <Chip glyph="food" label={marks.food === 'complete' ? 'Food day complete' : 'Food logged'} onPress={() => openDay('/diet/day', day)} /> : null}
-          {marks.sleep ? <Chip glyph="sleep" label="Sleep" onPress={() => openDay('/sleep/day', day)} /> : null}
-          {marks.weighIn ? <Chip glyph="scale" label="Weigh-in" onPress={() => router.push('/body')} /> : null}
-        </ChipWrap>
-      ) : null}
     </View>
   );
 }

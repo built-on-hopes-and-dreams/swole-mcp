@@ -55,6 +55,23 @@ export const cardLook = (t: Theme, pressed = false): ViewStyle => ({
   boxShadow: lift(t),
 });
 
+/**
+ * The soft light behind the one card a page opens on: the accent gradient and its neighbours, each from its own corner, blending behind the
+ * card's edges. Still, and drawn by the phone once, so it costs nothing while the page scrolls.
+ */
+export const auraLook = (t: Theme): ViewStyle => {
+  const { strength, reach } = t.effects.aura;
+  const off = reach / 3;
+  const from = [[-off, -off], [-off, off], [off, -off], [off, off]] as const;
+  return { boxShadow: [lift(t), ...t.colors.aura.map((c, i) => `${from[i]![0]}px ${from[i]![1]}px ${reach}px ${withAlpha(c, strength)}`)].join(', ') };
+};
+
+/** A thin upright line between two sides of a card, gone toward its ends. */
+export const middleLine = (t: Theme): ViewStyle => {
+  const none = withAlpha(t.colors.line, 0);
+  return { width: t.effects.hairline, backgroundImage: `linear-gradient(180deg, ${none}, ${t.colors.line} 25%, ${t.colors.line} 75%, ${none})` };
+};
+
 /** A panel along the bottom edge that the page scrolls under and never shows through (ui/Screen `dock`). */
 export const dockLook = (t: Theme): ViewStyle => ({
   borderTopLeftRadius: t.radius.lg,

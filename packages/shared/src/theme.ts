@@ -41,6 +41,8 @@ export interface ThemeTokens {
     wash: string;
     /** Colour of the light thrown by lit things: primary actions, agent edits, the focused cell. Derived (ADR 0038). */
     glow: string;
+    /** The soft light behind the one card a page opens on: the accent gradient with the colours that lie on either side of it. Derived. */
+    aura: readonly [string, string, string, string];
     onAccent: string;
     danger: string;
     /** Done / complete (finished sets, all-sets badge). */
@@ -117,6 +119,8 @@ export interface ThemeTokens {
     glassBlur: number;
     /** How much of the surface lies in the tabs' pill, so its names read over any page (0–1). */
     pillFill: number;
+    /** The light behind a card (`colors.aura`): how strong it is where it starts (0–1), and how far it reaches, px. */
+    aura: { strength: number; reach: number };
     /** How far a page fades to its canvas behind its floating footer, at the bottom edge (0–1). */
     edgeShade: number;
     /** How far a raised card stands off the page: its shadow's drop and blur, px. */
@@ -352,7 +356,7 @@ export const GLYPH_SLOTS = [
 export type GlyphSlot = (typeof GLYPH_SLOTS)[number];
 
 /** The colours the framework works out from a theme's accent (ADR 0038); a source does not write them. */
-export type DerivedColor = 'line' | 'well' | 'accentSoft' | 'wash' | 'glow' | 'glass' | 'glassEdge' | 'topLight';
+export type DerivedColor = 'line' | 'well' | 'accentSoft' | 'wash' | 'glow' | 'aura' | 'glass' | 'glassEdge' | 'topLight';
 
 /**
  * What a theme author writes (ADR 0038). Colours that should carry the accent are not chosen
@@ -393,10 +397,27 @@ export function themeColors(colors: ThemeSourceColors, tint: ThemeTint): ThemeTo
     accentSoft: withAlpha(colors.accent, tint.soft),
     wash: withAlpha(colors.accent, tint.wash),
     glow: withAlpha(colors.accent, tint.glow),
+    aura: [turnHue(colors.accent, -AURA_TURN), colors.accent, colors.accentEnd, turnHue(colors.accentEnd, AURA_TURN)],
     glass: withAlpha(colors.light, tint.glass),
     glassEdge: withAlpha(colors.ink, tint.glassEdge),
     topLight: withAlpha(colors.light, tint.topLight),
   };
+}
+
+/** How far beside the accent gradient the outer colours of `aura` lie, degrees. */
+const AURA_TURN = 45;
+
+/** A colour turned round the colour wheel, as light and as strong as before. */
+export function turnHue(hex: string, degrees: number): string {
+  const [r, g, b] = rgb(hex).map((v) => v / 255) as [number, number, number];
+  const [hi, lo] = [Math.max(r, g, b), Math.min(r, g, b)];
+  const d = hi - lo;
+  if (d === 0) return hex;
+  const at = hi === r ? ((g - b) / d) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const h = (((at * 60 + degrees) % 360) + 360) % 360;
+  const x = lo + d * (1 - Math.abs(((h / 60) % 2) - 1));
+  const turned = [[hi, x, lo], [x, hi, lo], [lo, hi, x], [lo, x, hi], [x, lo, hi], [hi, lo, x]][Math.floor(h / 60)]!;
+  return '#' + turned.map((v) => Math.round(v * 255).toString(16).padStart(2, '0').toUpperCase()).join('');
 }
 
 /** `from` moved `amount` (0–1) of the way to `to`, per channel. Both must be #RRGGBB. */

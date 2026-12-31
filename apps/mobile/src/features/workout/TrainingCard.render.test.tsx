@@ -10,12 +10,12 @@ import { volt } from '../../theme/volt';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const totals: Totals = { workouts: 4, volumeKg: 12450, durationMs: 13_500_000, distanceM: 5200 };
+const totals: Totals = { workouts: 4, volumeKg: 12450, durationMs: 13_500_000, distanceM: 5200, sets: 60 };
 
-async function card(t: TestContext, change: Totals | null, onDays: (d: WindowDays) => void = () => {}) {
+async function card(t: TestContext, change: Totals | null, onDays: (d: WindowDays) => void = () => {}, own: Partial<Totals> = {}) {
   let r!: ReactTestRenderer;
   await act(async () => {
-    r = create(<TrainingCard days={7} onDays={onDays} window={{ totals, change, work: new Map() }} units={resolveUnits({ system: 'metric', custom: {} })} />);
+    r = create(<TrainingCard days={7} onDays={onDays} window={{ totals: { ...totals, ...own }, change, work: new Map() }} units={resolveUnits({ system: 'metric', custom: {} })} />);
   });
   t.after(() => act(async () => r.unmount()));
   const says = (label: RegExp) => r.root.findAll((n) => typeof n.type === 'string' && label.test(String(n.props.accessibilityLabel ?? '')));
@@ -23,7 +23,7 @@ async function card(t: TestContext, change: Totals | null, onDays: (d: WindowDay
 }
 
 test('four stats, each with how it moved, in green or red', async (t) => {
-  const { says, text } = await card(t, { workouts: 1, volumeKg: -1240, durationMs: 0, distanceM: 5200 });
+  const { says, text } = await card(t, { workouts: 1, volumeKg: -1240, durationMs: 0, distanceM: 5200, sets: 4 });
   assert.equal(says(/^Workouts, 4, up 1 on the 7 days before$/).length, 1);
   assert.equal(says(/^Volume, 12,450 kg, down 1,240 kg on the 7 days before$/).length, 1);
   assert.equal(says(/^Duration, 3 h 45 min, no change on the 7 days before$/).length, 1);
@@ -46,4 +46,17 @@ test('with nothing before, no trend is shown, and nothing is explained', async (
   assert.ok(says(/^Workouts, 4$/).length > 0);
   assert.ok(!/No change|[+−]\d/.test(text));
   assert.ok(!/Trends|Compared/.test(text));
+});
+
+test('where nothing went a distance the last number is the sets, and a distance before it still says how it moved', async (t) => {
+  const none = await card(t, null, undefined, { distanceM: 0 });
+  assert.deepEqual([none.says(/^Sets, 60$/).length > 0, none.says(/^Distance/).length], [true, 0]);
+  const before = await card(t, { ...totals, distanceM: -5200 }, undefined, { distanceM: 0 });
+  assert.equal(before.says(/^Distance, 0 km, down 5.2 km/).length, 1);
+});
+
+test('the left numbers end at the middle line and the right ones start there', async (t) => {
+  const { says } = await card(t, null);
+  const side = (label: RegExp) => says(label)[0]!.props.style.alignItems;
+  assert.deepEqual([side(/^Workouts/), side(/^Volume/), side(/^Duration/), side(/^Distance/)], ['flex-end', 'flex-start', 'flex-end', 'flex-start']);
 });

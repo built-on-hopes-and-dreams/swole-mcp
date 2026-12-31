@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { cardLook } from './energy';
+import { auraLook, cardLook } from './energy';
 import { tuck } from './nest';
 import { Display, Label } from './Text';
 
@@ -10,10 +10,10 @@ import { Display, Label } from './Text';
  * its padding, its parts `gap` apart. With `onPress` the whole card is one button that lifts to
  * `raised` while pressed; `label` names it for screen readers (left out, they read what is in it), `hint` says what it opens.
  */
-export function Card({ gap = 'sm', onPress, label, hint, children }: { gap?: 'sm' | 'md'; onPress?: () => void; label?: string; hint?: string; children: ReactNode }) {
+export function Card({ gap = 'sm', onPress, label, hint, aura, children }: { gap?: 'sm' | 'md'; onPress?: () => void; label?: string; hint?: string; /** The soft light behind it: one card of a page at most (ui/energy). */ aura?: boolean; children: ReactNode }) {
   const t = useTheme();
   const frame = { gap: t.space[gap], padding: t.space.md };
-  if (!onPress) return <View style={{ ...frame, ...cardLook(t) }}>{children}</View>;
+  if (!onPress) return <View style={{ ...frame, ...cardLook(t), ...(aura ? auraLook(t) : null) }}>{children}</View>;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} onPress={onPress} style={({ pressed }) => ({ ...frame, ...cardLook(t, pressed) })}>
       {children}

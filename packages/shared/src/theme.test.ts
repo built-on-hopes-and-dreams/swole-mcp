@@ -47,7 +47,7 @@ test('colour helpers refuse anything but #RRGGBB and shares outside 0–1', () =
 });
 
 test('themeColors mixes the accent into lines, outlines, tints and glow, and the ink into glass', () => {
-  const colors = { canvas: '#000000', raised: '#202020', surface: '#101010', accent: '#FF0000', ink: '#FFFFFF', light: '#FFFFFF', edge: '#808080' } as ThemeSourceColors;
+  const colors = { canvas: '#000000', raised: '#202020', surface: '#101010', accent: '#FF0000', accentEnd: '#FFFF00', ink: '#FFFFFF', light: '#FFFFFF', edge: '#808080' } as ThemeSourceColors;
   const c = themeColors(colors, { line: 0.5, edge: 0.25, soft: 0.1, wash: 0.05, glow: 0.4, glass: 0.1, glassEdge: 0.2, topLight: 0.05 });
   assert.equal(c.line, '#880808');
   assert.equal(c.edge, '#A06060');
@@ -55,6 +55,7 @@ test('themeColors mixes the accent into lines, outlines, tints and glow, and the
   assert.equal(c.accentSoft, 'rgba(255,0,0,0.1)');
   assert.equal(c.wash, 'rgba(255,0,0,0.05)');
   assert.equal(c.glow, 'rgba(255,0,0,0.4)');
+  assert.deepEqual(c.aura, ['#FF00BF', '#FF0000', '#FFFF00', '#40FF00'], 'the gradient, and what lies on either side of it');
   assert.equal(c.glass, 'rgba(255,255,255,0.1)');
   assert.equal(c.glassEdge, 'rgba(255,255,255,0.2)');
   assert.equal(c.topLight, 'rgba(255,255,255,0.05)');

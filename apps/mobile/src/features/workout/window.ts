@@ -17,6 +17,7 @@ export interface Totals {
   /** From each workout's start to its end. */
   durationMs: number;
   distanceM: number;
+  sets: number;
 }
 
 export interface TrainingWindow {
@@ -27,13 +28,14 @@ export interface TrainingWindow {
   work: Map<MuscleSlug, SideWork>;
 }
 
-const stat = (id: 'volume' | 'distance') => WORKOUT_STATS.find((s) => s.id === id)!;
+const stat = (id: 'volume' | 'distance' | 'sets') => WORKOUT_STATS.find((s) => s.id === id)!;
 
 function totalsOf(list: readonly Workout[], ctx: (w: Workout) => StatContext): Totals {
-  const out: Totals = { workouts: list.length, volumeKg: 0, durationMs: 0, distanceM: 0 };
+  const out: Totals = { workouts: list.length, volumeKg: 0, durationMs: 0, distanceM: 0, sets: 0 };
   for (const w of list) {
     out.volumeKg += stat('volume').compute(w, ctx(w));
     out.distanceM += stat('distance').compute(w, ctx(w));
+    out.sets += stat('sets').compute(w, ctx(w));
     out.durationMs += workoutLengthMs(w);
   }
   return out;
@@ -55,6 +57,7 @@ export function trainingWindow(workouts: readonly Workout[], { now, days, firstS
         volumeKg: totals.volumeKg - before.volumeKg,
         durationMs: totals.durationMs - before.durationMs,
         distanceM: totals.distanceM - before.distanceM,
+        sets: totals.sets - before.sets,
       }
     : null;
   return { totals, change, work };

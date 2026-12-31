@@ -1,5 +1,10 @@
 [
   {
+    "id": 18,
+    "date": "2026-12-31",
+    "items": ["Your dashboard numbers meet at a line down the middle, and roll to a new number when you switch days", "The day under the calendar lists workouts alone"]
+  },
+  {
     "id": 17,
     "date": "2026-12-31",
     "items": ["An exercise with a PR shows its medal beside its name, open or closed; tap it to see which"]

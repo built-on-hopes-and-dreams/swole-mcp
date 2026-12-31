@@ -25,8 +25,8 @@ const workout = (daysAgo: number, { minutes = 60, load = 100, reps = 10, distanc
 test('a window holds its own days, and is set against as many days before it', () => {
   const list = [workout(1), workout(6.9, { minutes: 30 }), workout(7.1), workout(13.9, { distance: 5000 }), workout(14.1, { load: 500 })];
   const w = trainingWindow(list, { now: NOW, days: 7, firstStart: list.at(-1)!.startedAt, ctx });
-  assert.deepEqual(w.totals, { workouts: 2, volumeKg: 2000, durationMs: 90 * 60_000, distanceM: 0 });
-  assert.deepEqual(w.change, { workouts: 0, volumeKg: 0, durationMs: -30 * 60_000, distanceM: -5000 });
+  assert.deepEqual(w.totals, { workouts: 2, volumeKg: 2000, durationMs: 90 * 60_000, distanceM: 0, sets: 2 });
+  assert.deepEqual(w.change, { workouts: 0, volumeKg: 0, durationMs: -30 * 60_000, distanceM: -5000, sets: 0 });
   assert.deepEqual(w.work.get('mid-chest'), { left: 750, right: 750 });
   assert.equal(comparedSince(NOW, 7), NOW - 14 * DAY);
 });

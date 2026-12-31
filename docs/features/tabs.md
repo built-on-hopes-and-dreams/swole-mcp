@@ -8,7 +8,7 @@ Five tabs on a floating piece of glass, the pill: Network, Lifestyle, Dashboard,
 opens on Dashboard. The pill goes away as a page is scrolled down and comes back on the way up and at the top (ADR 0106).
 Tap a button to open its tab (ADR 0043, 0064: no swiping); tap the open one to go to the top of its page. Dashboard shows a month of training as a calendar: tap a day for what was
 done on it or is planned for it, then a workout to open it; under each day, an icon for food, sleep and a weigh-in,
-said in words for the day chosen (ADR 0098). Lifestyle shows one day of food, sleep, body and
+with their key under the month (ADR 0098). Lifestyle shows one day of food, sleep, body and
 steps (behind the health-data consent on first use). Progress shows training over 4 or 12
 weeks: the weeks, the lifts, the muscles and the latest workouts (ADR 0093).
 
@@ -24,7 +24,7 @@ weeks: the weeks, the lifts, the muscles and the latest workouts (ADR 0093).
 ## Per tab
 - Network: search, the heart, the QR code, this week's board, then friends' posts (social.md, ADR 0076).
 - Lifestyle: food, sleep, body and steps for a day (diet.md, body.md, sleep.md).
-- Dashboard: start workout, routines, the stats card (workouts, volume, duration, distance over 7, 14 or 30 days with the change against the days before), calendar with lifestyle marks, then the 3D body and radar for the same days (ADR 0067).
+- Dashboard: start workout, routines, the stats card (workouts, volume, duration, distance, or sets where nothing went a distance, over 7, 14 or 30 days with the change against the days before; ADR 0107), calendar with lifestyle marks, then the 3D body and radar for the same days (ADR 0067).
 - Progress (ADR 0093): over 4 or 12 weeks, volume, workouts, sets and time (one drawn by week, a tapped bar says its week with its PRs); Strength, the lifts followed (picked, else the three most trained), each opening its own page with its 1-rep max, strength against body weight and the weight trend; Muscles, each group's share of the work; the three latest workouts and See all. With no workout, one line. Body, food, sleep and steps have their trends in Lifestyle (body.md, diet.md, sleep.md).
 - Library: templates, routines, exercises.
 
