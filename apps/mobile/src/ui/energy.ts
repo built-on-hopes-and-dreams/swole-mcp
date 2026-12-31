@@ -57,13 +57,13 @@ export const cardLook = (t: Theme, pressed = false): ViewStyle => ({
 
 /**
  * The one card a page opens on (ui/Card `aura`): the accent gradient and its neighbours washed across its own surface, deepest in the two
- * upper corners, away from the words, and a hint of the same light at its edge. Still, and drawn by the phone once, so it costs nothing while
+ * upper corners, fading before the words, and a hint of the same light at its edge. Still, and drawn by the phone once, so it costs nothing while
  * the page scrolls.
  */
 export const auraLook = (t: Pick<Theme, 'colors' | 'effects'>): ViewStyle => {
   const { wash, corner, corners, hint } = t.effects.aura;
   const [before, from, to, after] = t.colors.aura;
-  const lit = (at: string, color: string) => `radial-gradient(circle at ${at} 0%, ${withAlpha(color, corner)} 0%, ${withAlpha(color, 0)} ${corners}%)`;
+  const lit = (at: string, color: string) => `radial-gradient(circle ${corners}px at ${at} 0%, ${withAlpha(color, corner)} 0%, ${withAlpha(color, 0)} 100%)`;
   const across = [from, to, after, before].map((color) => withAlpha(color, wash)).join(', ');
   const light = (x: number, color: string) => `${x}px 0 ${hint.reach}px ${withAlpha(color, hint.strength)}`;
   return {

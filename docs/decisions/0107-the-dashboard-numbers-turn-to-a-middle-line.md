@@ -1,4 +1,4 @@
-# 0107 — The dashboard's numbers turn to a middle line, roll, and stand before a soft light
+# 0107 — The dashboard's numbers turn to a middle line, roll, on a card in the theme's colours
 
 **Date:** 2026-12-31 · **Status:** accepted · **Changes:** 0067's stats card
 

@@ -121,7 +121,7 @@ export interface ThemeTokens {
     pillFill: number;
     /**
      * The one card a page opens on, in `colors.aura`: how strong the wash across its surface is, and what each upper corner adds (0–1), how far
-     * a corner reaches (% of the card), and the hint of light at its edge: its strength (0–1) and reach, px.
+     * a corner reaches, px, and the hint of light at its edge: its strength (0–1) and reach, px.
      */
     aura: { wash: number; corner: number; corners: number; hint: { strength: number; reach: number } };
     /** How far a page fades to its canvas behind its floating footer, at the bottom edge (0–1). */
