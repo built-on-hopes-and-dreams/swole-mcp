@@ -28,7 +28,9 @@ const SIZES = [
 await use(async () => {
   const faults = new Set();
   const own = density();
+  let looks = 0;
   const look = async (name, page, at) => {
+    looks++;
     let now = seen();
     // The tabs, and a page's title, alone say nothing: a page that is still empty after ten seconds would stay so.
     const says = () => now.filter((n) => n.text.trim() && !TABS_OF.test(n.text)).length > 1;
@@ -79,5 +81,6 @@ await use(async () => {
     sh('settings', 'put', 'secure', 'font_weight_adjustment', '0');
     await sized(own, '1.0');
   }
+  console.log(`${looks} looks at ${TABS.length + PAGES.length + SHEETS.length} screens at ${SIZES.map((x) => x.name).join(', ')}`);
   if (faults.size) throw new Error(`${faults.size} faults:\n${[...faults].join('\n')}`);
 });
