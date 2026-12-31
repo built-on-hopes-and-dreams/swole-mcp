@@ -115,6 +115,8 @@ export interface ThemeTokens {
     typeBox: { fill: number; border: number; pressed: number };
     /** Floating glass (ui/Glass): how strongly it blurs what is under it (0–100). */
     glassBlur: number;
+    /** How much of the surface lies in the tabs' pill, so its names read over any page (0–1). */
+    pillFill: number;
     /** How far a page fades to its canvas behind its floating footer, at the bottom edge (0–1). */
     edgeShade: number;
     /** How far a raised card stands off the page: its shadow's drop and blur, px. */

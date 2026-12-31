@@ -35,7 +35,7 @@ export function UpdateBar() {
   const go = () => void restart().catch(notSavedAs('restart into an update'));
   const open = () => router.push('/profile/updates');
   return (
-    <DockedBar bottom={barBottom(path, insets.bottom, t.space.md)} label={words.label ? `${words.title}. ${words.label}` : words.title} onPress={open}>
+    <DockedBar onPill bottom={barBottom(path, insets.bottom, t.space.sm)} label={words.label ? `${words.title}. ${words.label}` : words.title} onPress={open}>
       <View pointerEvents="none" style={{ flex: 1, gap: 2 }}>
         <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{words.title}</Body>
         {bar.kind === 'downloading' ? (

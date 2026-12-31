@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MUSCLE_SLUGS, isMuscleSlug, topLevelGroupIdOf } from '@swole/shared';
 import { readBody } from './bodyFile';
-import { FRONT, viewMatrix, turned, rayAt, type BodyView } from './camera';
+import { FRONT, closeUp, viewMatrix, turned, rayAt, type BodyView } from './camera';
 import { createFirstStart } from './firstStart';
 import { bodyLooks, heatOf } from './looks';
 import { musclesAt, musclesUnderFinger } from './pick';
@@ -55,6 +55,30 @@ test('a tap goes through what is drawn there: the point of the body on the line 
     }
   }
   assert.deepEqual(turned([0, 0, 1], Math.PI / 2).map((n) => Math.round(n)), [1, 0, 0]);
+});
+
+test('close on a muscle the body still stands in the middle with both hands in the frame, whatever was tapped and however wide the card', () => {
+  for (const width of [296, 340, 380]) {
+    for (const y of [-1, -0.4, 0, 0.3, 0.95]) {
+      const near = closeUp(y, width / H);
+      assert.ok(near.zoom > 1.5, `closer than before: ${near.zoom}`);
+      for (const yaw of [0, Math.PI]) {
+        const m = viewMatrix({ yaw, ...near }, width / H);
+        const at = (r: number, p: number[]) => m[r]! * p[0]! + m[4 + r]! * p[1]! + m[8 + r]! * p[2]! + m[12 + r]!;
+        let [left, right, top, foot] = [1, -1, -1, 1];
+        for (const { box } of mesh.muscles) {
+          for (const k of [0, 3]) {
+            const p = [box[k]! / 32767, box[k === 0 ? 1 : 4]! / 32767, 0];
+            const [x, up] = [at(0, p) / at(3, p), at(1, p) / at(3, p)];
+            [left, right, top, foot] = [Math.min(left, x), Math.max(right, x), Math.max(top, up), Math.min(foot, up)];
+          }
+        }
+        assert.ok(left > -1 && right < 1, `${width} wide, ${y}: hands at ${left.toFixed(2)} and ${right.toFixed(2)}`);
+        assert.ok(Math.abs(left + right) < 0.05, 'in the middle');
+        assert.ok(foot < -0.85 && top > 0.85, `no empty half: ${foot.toFixed(2)} to ${top.toFixed(2)}`);
+      }
+    }
+  }
 });
 
 test('from the front a tap on the chest meets the chest first, with what lies behind it after', () => {

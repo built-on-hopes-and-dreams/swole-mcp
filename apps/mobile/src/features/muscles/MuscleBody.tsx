@@ -1,4 +1,4 @@
-import { Component, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Component, use, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, View } from 'react-native';
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import Storage from 'expo-sqlite/kv-store';
@@ -9,13 +9,14 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { NO_WORK, muscleSlugLabel, totalWork, type MuscleSlug, type SideWork } from '@swole/shared';
 import { haptic } from '../../lib/haptics';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Chip } from '../../ui/Chip';
 import { IconButton } from '../../ui/IconButton';
 import { Skeleton } from '../../ui/Skeleton';
 import { Body } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
-import { useInView } from '../../ui/inView';
+import { PageMovesContext, useInView } from '../../ui/inView';
 import type { BodyMesh } from './bodyFile';
-import { FRONT, type BodyView } from './camera';
+import { FRONT, closeUp, type BodyView } from './camera';
 import { createFirstStart } from './firstStart';
 import { loadBody } from './load';
 import { bodyLooks, inkOf, paletteOf } from './looks';
@@ -33,8 +34,8 @@ const SIDEWAYS = 8;
 const UP_DOWN = 10;
 /** A fingertip's reach around the point it lands on, px. */
 const REACH = 14;
-/** How close the view comes to what was tapped, so the next tap has room for one muscle. */
-const CLOSE = 1.9;
+/** A finger that lands this soon after the page moved is there to stop it, not to choose a muscle. */
+const STOPS_MS = 160;
 /** How far apart two taps can land and still be the same place, in half body heights at zoom 1. */
 const WOBBLE = 0.07;
 /** A body that can no longer be seen keeps its place this long, so a quick look elsewhere doesn't restart it. */
@@ -149,9 +150,9 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
   const painted = useRef(paint);
   painted.current = paint;
   useEffect(() => scene.current?.paint(paint), [paint]);
-  // Chosen here or in the list beside it: the view comes in on where the finger was, and goes back out with the choice.
-  const spot = selection?.spot ?? null;
-  const aim = useMemo(() => (spot ? { zoom: CLOSE, target: spot } : { zoom: 1, target: FRONT.target }), [spot]);
+  // Chosen here or in the list beside it: the view comes in at the height of the finger, and goes back out with the choice.
+  const at = selection?.spot[1] ?? null;
+  const aim = useMemo(() => (at === null ? { zoom: 1, target: FRONT.target } : closeUp(at, width / height)), [at, width, height]);
   useEffect(() => scene.current?.look(aim), [aim]);
 
   const live = onStage && mesh !== null && width > 0;
@@ -219,9 +220,16 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
     }
   };
 
+  const page = use(PageMovesContext);
+  const moved = useRef(0);
+  const stopping = useRef(false);
+  useEffect(() => page?.subscribe(() => (moved.current = Date.now())), [page]);
+  const touch = () => {
+    stopping.current = Date.now() - moved.current < STOPS_MS;
+  };
   const tap = (x: number, y: number) => {
     const s = scene.current;
-    if (!s || !mesh) return;
+    if (!s || !mesh || stopping.current) return;
     const hits = s.under(x, y, width, height, REACH);
     const next = tapped(selection, hits.length ? { through: hits.map((h) => mesh.muscles[h.muscle]!.slug), spot: hits[0]!.at } : null, WOBBLE / s.view().zoom);
     if (next === selection) return;
@@ -247,6 +255,10 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
   const press = useTapGesture({
     enabled: live,
     maxDistance: SIDEWAYS,
+    onBegin: () => {
+      'worklet';
+      scheduleOnRN(touch);
+    },
     onActivate: (e) => {
       'worklet';
       scheduleOnRN(tap, e.x, e.y);
@@ -279,6 +291,11 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
           style={{ position: 'absolute', width: '100%', height }}
         />
       </GestureDetector>
+      {chosen ? (
+        <View style={{ position: 'absolute', left: 0, bottom: 0 }}>
+          <Chip label="Whole body" onPress={() => onSelect(null)} />
+        </View>
+      ) : null}
       <View style={{ position: 'absolute', right: 0, bottom: 0 }}>
         <IconButton glyph="swap" size={18} accessibilityLabel="Turn the body around" disabled={!live} onPress={() => scene.current?.flip()} />
       </View>

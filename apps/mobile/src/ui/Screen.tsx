@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { use, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -10,6 +10,7 @@ import { FloatingHeader, HEADER_H, headerRoom, type HeaderProps } from './Floati
 import { KeypadScrollView } from './keypad/KeypadScrollView';
 import { fieldClearance, useKeyboardLift } from './keyboard/covered';
 import { pageEdge } from './page';
+import { TabPage, TabScrollView } from './pill/TabScrollView';
 import { DockRoom, OverlayInsetProvider, useOverlayInset } from './overlayInset';
 
 /**
@@ -51,8 +52,10 @@ export function Screen({ children, title, mark, about, action, root, footer, doc
   const [footerHeight, setFooterHeight] = useState(0);
   const riding = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value }] }));
   const shrinking = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
+  const ofTab = use(TabPage) !== null;
   const content = scroll ? (
     <KeypadScrollView
+      {...(ofTab ? { ScrollViewComponent: TabScrollView as never } : null)}
       covered={covered}
       bottomOffset={fieldClearance({ air: t.space.lg, footer: foot ? footerHeight - hidden : 0 })}
       keyboardShouldPersistTaps="handled"

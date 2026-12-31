@@ -13,6 +13,21 @@ export interface BodyView {
 
 export const FRONT: BodyView = { yaw: 0, zoom: 1, target: [0, 0, 0] };
 
+/** How close the view comes to what was tapped, so the next tap has room for one muscle. */
+const CLOSE = 1.9;
+/** How far the hands reach to a side of the middle, with room beside them. */
+const REACH = 0.47;
+
+/**
+ * The view on a place that was tapped: closer, and up or down to its height, with the body still standing in the middle, both hands in
+ * the frame, and no more air above the head or below the feet than when all of it shows. Turning it then turns it on the spot.
+ */
+export function closeUp(y: number, aspect: number): Pick<BodyView, 'zoom' | 'target'> {
+  const zoom = Math.max(1, Math.min(CLOSE, aspect / (FIT * REACH)));
+  const room = (1 - 1 / zoom) / FIT;
+  return { zoom, target: [0, Math.max(-room, Math.min(room, y)), 0] };
+}
+
 /** How far away the eye is: far enough that hands and feet keep their size, near enough to look solid. */
 export const EYE = 6;
 /** The share of the view's height the whole body takes. */

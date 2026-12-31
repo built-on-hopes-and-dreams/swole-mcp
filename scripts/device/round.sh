@@ -42,6 +42,7 @@ case "$1" in
     node scripts/device/front.mjs "$out/front" || failed=1
     node scripts/device/drive.mjs "$out" || failed=1
     node scripts/device/log-food.mjs "$out/log-food" || failed=1
+    node scripts/device/tab-pill.mjs "$out/tab-pill" || failed=1
     node --conditions=@swole/source --import tsx scripts/device/long-day.mjs && node scripts/device/tabs.mjs "$out/tabs" || failed=1
     exit $failed
     ;;

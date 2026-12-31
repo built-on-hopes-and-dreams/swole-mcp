@@ -21,6 +21,7 @@ export function useSharedValue<T>(v: T) {
   return r.current;
 }
 export const useAnimatedStyle = (f: () => object) => f();
+export const makeMutable = <T,>(value: T) => ({ value });
 export const cancelAnimation = () => {};
 /** Where it ends, and its callback right after, as an animation nothing interrupts. */
 export const withTiming = (v: number, _config?: object, done?: (finished: boolean) => void) => {

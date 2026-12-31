@@ -64,6 +64,7 @@ public final class Look {
     OUT.append("<node text=\"").append(safe(n.getText()))
         .append("\" class=\"").append(safe(n.getClassName()))
         .append("\" content-desc=\"").append(safe(n.getContentDescription()))
+        .append("\" selected=\"").append(n.isSelected())
         .append("\" focused=\"").append(n.isFocused())
         .append("\" out=\"").append(sideways ? 0 : Math.max(0, own.width() - r.width()))
         .append("\" bounds=\"[").append(r.left).append(',').append(r.top).append("][").append(r.right).append(',').append(r.bottom).append("]\">\n");

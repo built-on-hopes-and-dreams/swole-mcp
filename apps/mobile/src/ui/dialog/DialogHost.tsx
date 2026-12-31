@@ -5,6 +5,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { showPill } from '../pill/pill';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../Button';
 import { glow } from '../energy';
@@ -80,12 +81,16 @@ export function DialogHost({ children }: PropsWithChildren) {
     [],
   );
 
+  const gone = useCallback(() => {
+    setRequest(null);
+    showPill();
+  }, []);
   return (
     <DialogContext value={dialog}>
       <BlurTargetView ref={target} style={{ flex: 1 }}>
         {children}
       </BlurTargetView>
-      {request ? <SheetLayer key={request.id} request={request} blurTarget={target} onGone={() => setRequest(null)} /> : null}
+      {request ? <SheetLayer key={request.id} request={request} blurTarget={target} onGone={gone} /> : null}
     </DialogContext>
   );
 }

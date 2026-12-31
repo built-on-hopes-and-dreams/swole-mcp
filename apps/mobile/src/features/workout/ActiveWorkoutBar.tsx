@@ -5,7 +5,8 @@ import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNow } from '../../lib/useNow';
 import { isTabPath } from '../../navigation/tabs';
-import { CONTROL_PANE_HEIGHT, CONTROL_PANE_LIFT } from '../../ui/ControlPane';
+import { PILL_H } from '../../ui/pill/pill';
+import { pillBottom } from '../../ui/pill/room';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { DOCKED_BAR_HEIGHT, DockedBar } from '../../ui/DockedBar';
 import { Body, Kicker, Label } from '../../ui/Text';
@@ -16,7 +17,7 @@ import { durationOf } from './format';
 /**
  * Docked "workout running" bar on main screens. Tap = back in. Not on the dashboard, whose Resume
  * button already says the same, nor on the workout's own screens. On the other tabs it docks just
- * above the control pane.
+ * above the tabs' pill, and goes down into its place while the pill is away (ui/DockedBar).
  */
 /** Drawers open over another screen; while one is up, the screen under it keeps its own spacing. */
 const isDrawerPath = (path: string) => path.startsWith('/workout/add') || (path.startsWith('/exercise/') && path !== '/exercise/edit');
@@ -26,11 +27,11 @@ const barHidden = (path: string, running: boolean) =>
 
 /** Where the bar's bottom edge sits above the screen's bottom edge. */
 export function barBottom(path: string, safeBottom: number, gap: number) {
-  return isTabPath(path) ? CONTROL_PANE_HEIGHT + safeBottom + gap : safeBottom + gap;
+  return isTabPath(path) ? PILL_H + pillBottom(safeBottom, gap) + gap : safeBottom + 2 * gap;
 }
 
-/** How much of a tab page's bottom is covered: by the tabs' control pane with its raised button, or, higher, by the bar docked over it. */
-const tabSpace = (bar: boolean, safeBottom: number, gap: number) => CONTROL_PANE_HEIGHT + safeBottom + (bar ? DOCKED_BAR_HEIGHT + 2 * gap : CONTROL_PANE_LIFT);
+/** How much of a tab page's bottom is covered: by the tabs' pill, or, higher, by the bar docked over it. */
+const tabSpace = (bar: boolean, safeBottom: number, gap: number) => PILL_H + pillBottom(safeBottom, gap) + (bar ? DOCKED_BAR_HEIGHT + 2 * gap : gap);
 
 /**
  * How much of the bottom of the current screen something floating covers, plus a gap: what lists and
@@ -43,11 +44,11 @@ export function useBottomSpace(of: 'screen' | 'tabs'): number {
   const path = usePathname();
   const running = useActiveWorkout((s) => !!s.workout);
   const update = useUpdateBar() !== null;
-  const last = useRef(of === 'tabs' ? tabSpace(false, insets.bottom, t.space.md) : 0);
+  const last = useRef(of === 'tabs' ? tabSpace(false, insets.bottom, t.space.sm) : 0);
   if (isDrawerPath(path) || (of === 'tabs' && !isTabPath(path))) return last.current;
   // The update's bar stands on the tabs alone, and never beside a workout's.
   const bar = !barHidden(path, running) || (update && isTabPath(path));
-  last.current = isTabPath(path) ? tabSpace(bar, insets.bottom, t.space.md) : bar ? insets.bottom + DOCKED_BAR_HEIGHT + 2 * t.space.md : 0;
+  last.current = isTabPath(path) ? tabSpace(bar, insets.bottom, t.space.sm) : bar ? insets.bottom + DOCKED_BAR_HEIGHT + 2 * t.space.md : 0;
   return last.current;
 }
 
@@ -66,7 +67,7 @@ export function ActiveWorkoutBar() {
   if (hidden || name === null || startedAt === null) return null;
   const w = { name, startedAt, endedAt: null };
   return (
-    <DockedBar bottom={barBottom(path, insets.bottom, t.space.md)} label={`Resume ${w.name}`} onPress={() => router.push('/workout/active')}>
+    <DockedBar onPill={isTabPath(path)} bottom={barBottom(path, insets.bottom, t.space.sm)} label={`Resume ${w.name}`} onPress={() => router.push('/workout/active')}>
       <View pointerEvents="none" style={{ flex: 1, gap: 2 }}>
         <Kicker numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>In progress</Kicker>
         <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{w.name.trim() || 'Workout'}</Body>

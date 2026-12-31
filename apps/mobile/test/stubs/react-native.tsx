@@ -61,6 +61,9 @@ export const AccessibilityInfo = {
   announceForAccessibility(text: string) {
     this.announced.push(text);
   },
+  isScreenReaderEnabled: async () => false,
+  isReduceMotionEnabled: async () => false,
+  addEventListener: () => ({ remove: () => {} }),
 };
 
 /** App state never changes in tests: clocks keep their timers and nothing fires. */

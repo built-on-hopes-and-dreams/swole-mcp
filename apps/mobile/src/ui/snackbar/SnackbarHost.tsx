@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
+import { usePathname } from 'expo-router';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
@@ -7,6 +8,8 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Body } from '../Text';
 import { TextButton } from '../TextButton';
 import { glow } from '../energy';
+import { isTabPath } from '../../navigation/tabs';
+import { useOnPill } from '../pill/useOnPill';
 import { dockRoom, useOverlayInset } from '../overlayInset';
 import { SNACK_MS, snackbar } from './snackbar';
 
@@ -19,6 +22,7 @@ export function SnackbarHost() {
   const insets = useSafeAreaInsets();
   const overlay = useOverlayInset();
   const dock = useStore(dockRoom);
+  const moving = useOnPill(isTabPath(usePathname()));
   const s = useStore(snackbar, (x) => x.snack);
   useEffect(() => {
     if (!s) return;
@@ -27,7 +31,7 @@ export function SnackbarHost() {
     return () => clearTimeout(id);
   }, [s]);
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, overlay, dock) + t.space.md, paddingHorizontal: t.space.md }}>
+    <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, overlay, dock) + t.space.md, paddingHorizontal: t.space.md }, moving]}>
       {s ? (
         <Animated.View
           key={s.seq}
@@ -61,6 +65,6 @@ export function SnackbarHost() {
           />
         </Animated.View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }

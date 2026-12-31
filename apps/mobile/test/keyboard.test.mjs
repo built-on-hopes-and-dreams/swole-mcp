@@ -29,6 +29,7 @@ test('a vertical list or scroll view of its own is one that knows about the keyb
     'ui/PageList.tsx': 'fills a non-scrolling Screen, which ends at the keyboard; in a drawer it ends with KeyboardSpace',
     'ui/duration/captureFlatList.tsx': 'the duration dial',
     'ui/picker/PickerHost.tsx': 'the option list, no field',
+    'ui/pill/TabScrollView.tsx': 'the view inside Screen’s KeypadScrollView, on a tab',
     'ui/reorder/SortableRows.tsx': 'rows put in order, no field',
   };
   assert.deepEqual(using(/<(ScrollView|FlatList|SectionList|Animated\.ScrollView|Animated\.FlatList)\b/), Object.keys(own).sort());
