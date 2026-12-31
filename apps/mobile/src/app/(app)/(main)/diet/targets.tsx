@@ -1,3 +1,4 @@
+import { shortDate } from '../../../../lib/dates';
 import { confirmPlan } from '../../../../features/diet/confirmPlan';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -96,7 +97,7 @@ export default function TargetsScreen() {
               {plans.history
                 .filter((p) => p.id !== plans.current?.id)
                 .map((p) => (
-                  <PlanCard key={p.id} plan={p} units={units} hide={hide} title={`From ${p.effectiveFrom}`} />
+                  <PlanCard key={p.id} plan={p} units={units} hide={hide} title={`From ${shortDate(p.effectiveFrom)}`} />
                 ))}
             </View>
           ) : null}
@@ -110,7 +111,7 @@ function PlanCard({ plan, units, hide, title }: { plan: Plan; units: DietUnits; 
   return (
     <Card>
       <CardTitle title={title} />
-      <Body weight="700">{`${PHASES.find((p) => p.id === plan.phase)?.label ?? plan.phase} from ${plan.effectiveFrom}${plan.rateKgPerWeek ? ` · ${rateText(plan.rateKgPerWeek, units, hide)}` : ''}`}</Body>
+      <Body weight="700">{`${PHASES.find((p) => p.id === plan.phase)?.label ?? plan.phase} from ${shortDate(plan.effectiveFrom)}${plan.rateKgPerWeek ? ` · ${rateText(plan.rateKgPerWeek, units, hide)}` : ''}`}</Body>
       {DAY_KINDS.map((k) => {
         const d = plan.targets[k]!;
         return <Label key={k} tone="ink">{`${KIND_LABEL[k]}: ${targetsText(d, units, hide)}`}</Label>;

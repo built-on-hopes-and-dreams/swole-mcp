@@ -1,3 +1,4 @@
+import { shortDate } from '../../lib/dates';
 import { confirmPlan } from './confirmPlan';
 import { router } from 'expo-router';
 import { View } from 'react-native';
@@ -39,7 +40,7 @@ export function ProposedPlans({ plans, units, hide }: { plans: readonly Plan[]; 
           <AgentRow key={p.id} root="nutrition_plans" id={p.id} radius={t.radius.lg}>
             <Card>
               <Kicker>{p.proposedBy ? `Proposed by ${p.proposedBy}` : 'Proposed plan'}</Kicker>
-              <Body weight="700">{`${p.phase === 'cut' ? 'Cut' : p.phase === 'gain' ? 'Gain' : 'Maintain'} from ${p.effectiveFrom}`}</Body>
+              <Body weight="700">{`${p.phase === 'cut' ? 'Cut' : p.phase === 'gain' ? 'Gain' : 'Maintain'} from ${shortDate(p.effectiveFrom)}`}</Body>
               <Label tone="ink">{`Training day: ${targetsText(d, units, hide)}`}</Label>
               {reasons.map((r) => (
                 <Label key={r}>{r}</Label>
