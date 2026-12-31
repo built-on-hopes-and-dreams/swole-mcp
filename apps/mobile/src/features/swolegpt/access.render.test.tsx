@@ -34,7 +34,8 @@ async function shown(t: TestContext, answer: () => unknown, last?: SwoleGptAcces
     return { tile: all.includes('SwoleGPT'), page: all.includes('the import'), home: r.root.findAll((n) => n.props.href === '/').length > 0 };
   };
   const first = now();
-  await turn();
+  // Until it has answered, or for long enough to see that it doesn't.
+  for (let i = 0; i < 10 && (i === 0 || qc.isFetching()); i++) await turn();
   return { first, then: now() };
 }
 const NOTHING = { tile: false, page: false, home: true };

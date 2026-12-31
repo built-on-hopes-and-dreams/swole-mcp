@@ -172,6 +172,9 @@ describe('who the SwoleGPT import is open to', { skip: PG_BIN ? false : 'no Post
     await save(LARGE, again);
     assert.deepEqual(everything(LARGE), whole);
 
+    // As Postgres does by itself within a minute or two. Before that it plans this undo badly, and one this large can run
+    // into the database's 15 s for a statement: it then says that nothing was changed, and to try again.
+    kit.pg.sql('analyze;');
     // The second one is taken back first, then the first.
     assert.equal((await undo(LARGE)).body.state, 'saved');
     assert.deepEqual(everything(LARGE), whole);
