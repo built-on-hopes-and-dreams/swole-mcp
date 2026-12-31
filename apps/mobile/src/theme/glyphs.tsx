@@ -246,12 +246,12 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M8.5 12h7" stroke={color} strokeWidth={2.6} fill="none" />
     </>
   )),
-  // A long bar with a round plate at each end.
+  // A long bar through a tall plate at each end, its ends out past them.
   barbell: drawn(24, 20, (color) => (
     <>
-      <Path d="M1 12h22" stroke={color} strokeWidth={2} fill="none" />
-      <Circle cx="5.5" cy="12" r="4.2" fill={color} />
-      <Circle cx="18.5" cy="12" r="4.2" fill={color} />
+      <Path d="M0.8 12h22.4" stroke={color} strokeWidth={2} fill="none" />
+      <Rect x="4.4" y="3" width="3.4" height="18" fill={color} />
+      <Rect x="16.2" y="3" width="3.4" height="18" fill={color} />
     </>
   )),
   // A bell with its handle over it.
@@ -288,6 +288,22 @@ export const voltGlyphs: GlyphSet = {
     <>
       <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2.2} fill="none" />
       <Path d="M5.6 5.8c3.6 3.4 3.6 9 0 12.4M18.4 5.8c-3.6 3.4-3.6 9 0 12.4" stroke={color} strokeWidth={2.2} fill="none" />
+    </>
+  )),
+  // A foam roller from its end: a tube with a wide wall.
+  roller: drawn(24, 20, (color) => (
+    <>
+      <Path d="M8 5h9.5a3 7 0 010 14H8" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M8 5a3.6 7 0 010 14a3.6 7 0 010-14z" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M8 10v4" stroke={color} strokeWidth={2.2} fill="none" />
+    </>
+  )),
+  // Two wheels, a frame and its handlebar.
+  bike: drawn(24, 20, (color) => (
+    <>
+      <Circle cx="5.5" cy="15.5" r="4" stroke={color} strokeWidth={2.2} fill="none" />
+      <Circle cx="18.5" cy="15.5" r="4" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M5.5 15.5L9 8.5h6.6l-3.8 7zM18.5 15.5L14.8 5h3M7.2 7.2h3.6" stroke={color} strokeWidth={2} fill="none" strokeLinejoin="round" />
     </>
   )),
   // Someone with their arms up: nothing but yourself.

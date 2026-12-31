@@ -26,9 +26,9 @@ export interface FoodBrief {
   portion: { id: string; label: string; basisAmount: number } | null;
 }
 
-/** What kind of food a row holds; none: energy typed in with no food. */
+/** What kind of food a row holds; none: a food that can't be read any more. */
 export const foodGlyph = (f: Pick<FoodBrief, 'kind' | 'basisUnit'> | null): GlyphSlot =>
-  !f ? 'energy' : f.kind === 'supplement' ? 'pill' : f.kind === 'recipe' ? 'pot' : f.basisUnit === 'ml' ? 'glass' : 'food';
+  !f ? 'food' : f.kind === 'supplement' ? 'pill' : f.kind === 'recipe' ? 'pot' : f.basisUnit === 'ml' ? 'glass' : 'food';
 
 /** How the food was logged last time: re-logging takes the same. */
 export interface LastUse {
@@ -78,14 +78,14 @@ const brief = (r: BriefRow): FoodBrief => ({
   portion: r.portion_id ? { id: r.portion_id, label: r.portion_label!, basisAmount: r.portion_basis! } : null,
 });
 
-/** The rows of these foods (catalogue and own), in the order asked; a food that is gone is left out. */
-export function foodBriefs(sql: SqlDb, owner: string, ids: readonly string[]): FoodBrief[] {
+/** The rows of these foods (catalogue and own), in the order asked; a food that is gone is left out. `past`: for what was logged, so with the ones deleted since. */
+export function foodBriefs(sql: SqlDb, owner: string, ids: readonly string[], past = false): FoodBrief[] {
   if (!ids.length) return [];
   const cat = ids.filter((id) => id.startsWith('f-'));
   const own = ids.filter((id) => !id.startsWith('f-'));
   const rows = [
     ...(cat.length ? sql.getAllSync<BriefRow>(`${BRIEF('cat')} AND f.id IN (SELECT value FROM json_each(?))`, CATALOGUE_ACCOUNT, JSON.stringify(cat)) : []),
-    ...(own.length ? sql.getAllSync<BriefRow>(`${BRIEF('main')} AND f.archived_at IS NULL AND f.id IN (SELECT value FROM json_each(?))`, owner, JSON.stringify(own)) : []),
+    ...(own.length ? sql.getAllSync<BriefRow>(`${BRIEF('main')} ${past ? '' : 'AND f.archived_at IS NULL'} AND f.id IN (SELECT value FROM json_each(?))`, owner, JSON.stringify(own)) : []),
   ];
   const byId = new Map(rows.map((r) => [r.id, brief(r)]));
   return ids.flatMap((id) => byId.get(id) ?? []);

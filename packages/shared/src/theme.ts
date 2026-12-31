@@ -302,6 +302,8 @@ export const GLYPH_SLOTS = [
   'machine',
   'band',
   'ball',
+  'roller',
+  'bike',
   'bodyweight',
   'cardio',
   'muscle',

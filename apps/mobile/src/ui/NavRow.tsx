@@ -83,26 +83,14 @@ export function NavRow({
     minHeight: grouped ? rowHeight(t) : 48,
     paddingVertical: grouped ? textPad(t) : t.space.sm,
   } as const;
-  // Beside several figures, its icon and its mark stand by the name.
-  const atTop = facts?.length ? 'flex-start' : 'center';
   const says = [title, value, valueDetail, detail, ...(facts ?? []).map((f) => `${f.label} ${f.value}`), accessoryLabel].filter(Boolean).join(', ');
-  const body = (
+  const line = (
     <>
-      {badge ? <View style={{ alignSelf: atTop }}><Badge glyph={badge} tone={tone === 'danger' ? 'danger' : 'accent'} /></View> : null}
+      {badge ? <Badge glyph={badge} tone={tone === 'danger' ? 'danger' : 'accent'} /> : null}
       {glyph ? <Glyph name={glyph} size={20} color={tone === 'danger' ? t.colors.danger : t.colors.accent} /> : null}
       <View style={{ flex: 1, gap: t.space.xxs }}>
         <Body weight={grouped ? '500' : '700'} tone={tone === 'danger' && detail ? 'ink' : tone}>{title}</Body>
         {detail ? <Label tone={tone === 'danger' ? 'danger' : 'muted'}>{detail}</Label> : null}
-        {facts?.length ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.sm, marginTop: t.space.xs }}>
-            {facts.map((f) => (
-              <View key={f.label} style={{ width: '50%', paddingRight: t.space.sm }}>
-                <Label>{f.label}</Label>
-                <Body weight="700">{f.value}</Body>
-              </View>
-            ))}
-          </View>
-        ) : null}
       </View>
       {value !== undefined ? (
         <View style={{ flexShrink: 1, maxWidth: '60%', alignItems: 'flex-end', gap: t.space.xxs }}>
@@ -110,9 +98,25 @@ export function NavRow({
           {valueDetail ? <Label>{valueDetail}</Label> : null}
         </View>
       ) : null}
-      {accessory ? <View style={{ alignSelf: atTop }}>{accessory}</View> : null}
+      {accessory}
       {end === undefined && value === undefined && tone === 'ink' && onPress ? <Glyph name="chevron.forward" size={16} color={t.colors.inkMuted} /> : null}
     </>
+  );
+  // Its figures take the whole width under its name, not what the icon and the marks leave.
+  const body = facts?.length ? (
+    <View style={{ flex: 1, gap: t.space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>{line}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.sm }}>
+        {facts.map((f) => (
+          <View key={f.label} style={{ width: '50%', paddingRight: t.space.sm }}>
+            <Label>{f.label}</Label>
+            <Body weight="700">{f.value}</Body>
+          </View>
+        ))}
+      </View>
+    </View>
+  ) : (
+    line
   );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingHorizontal: grouped ? t.space.md : 0, backgroundColor: pressed ? t.colors.raised : 'transparent' }}>

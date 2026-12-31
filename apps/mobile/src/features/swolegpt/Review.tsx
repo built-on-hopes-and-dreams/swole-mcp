@@ -13,11 +13,14 @@ import { SaveButton, useSave } from '../../ui/SaveButton';
 import { Screen } from '../../ui/Screen';
 import { Section } from '../../ui/Section';
 import { ToggleRow } from '../../ui/ToggleRow';
+import type { ExerciseLibrary } from '../exercises/library';
+import { exerciseGlyph } from '../exercises/present';
 import { ruleLine } from '../exercises/progression';
 import { useProfile } from '../profile/data';
 import { ASKS, NOTHING_CHOSEN, saveOf, unsettled, withOffer, type Both, type Choices } from './choices';
 import { useGiveUp, useSaveImport } from './data';
 import { amountRows, dayWords, spanWords } from './words';
+import { useUserScope } from '../../user/UserScope';
 import { useMoment } from '../../lib/clock';
 
 const KEEP: { value: Both; label: string }[] = [
@@ -35,6 +38,7 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
   const t = useTheme();
   const when = useMoment();
   const { units } = useProfile();
+  const { library } = useUserScope();
   const [c, setC] = useState<Choices>(NOTHING_CHOSEN);
   const saving = useSaveImport();
   const giveUp = useGiveUp();
@@ -58,7 +62,7 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
             <NavRow plain="reading" key={a.key} title={a.name} value={a.count} />
           ))}
         </Section>
-        <FoldGroups demand={save.tried ? open : null} asked={save.presses} folds={foldsOf(r, c, setC, units, when)} />
+        <FoldGroups demand={save.tried ? open : null} asked={save.presses} folds={foldsOf(r, c, setC, units, when, library)} />
         <ProblemText text={leave.why} />
         <GhostButton label="Don’t bring it over" tone="danger" disabled={giveUp.isPending} onPress={leave.press} />
       </View>
@@ -67,7 +71,7 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
 }
 
 /** What is theirs to choose, then what they may want to look at: a line each, so all of it is seen at once. */
-function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Choices) => void, units: ResolvedUnits, when: (iso: string) => string): Fold[] {
+function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Choices) => void, units: ResolvedUnits, when: (iso: string) => string, library: Pick<ExerciseLibrary, 'get'>): Fold[] {
   const twice = (id: 'overlaps' | 'foodDays', title: string, all: readonly { id: string; label: string; hint: string }[]): Fold[] => {
     if (!all.length) return [];
     const left = all.filter((x) => !c[id][x.id]).length;
@@ -115,9 +119,9 @@ function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Cho
             r.offers.map((o) => {
               const name = [o.exercise, o.template].filter(Boolean).join(' · ');
               return o.rule ? (
-                <ToggleRow key={o.id} label={name} detail={`${ruleLine(o.rule, { metrics: o.metrics as never }, units)}${o.why === 'without_deload' ? ', with no lighter workout' : ''}\nWas: ${o.was}`} checked={c.offers.includes(o.id)} onToggle={() => setC((x) => ({ ...x, offers: withOffer(r, x.offers, o.id) }))} />
+                <ToggleRow key={o.id} badge={exerciseGlyph(library.get(o.exerciseId))} label={name} detail={`${ruleLine(o.rule, { metrics: o.metrics as never }, units)}${o.why === 'without_deload' ? ', with no lighter workout' : ''}\nWas: ${o.was}`} checked={c.offers.includes(o.id)} onToggle={() => setC((x) => ({ ...x, offers: withOffer(r, x.offers, o.id) }))} />
               ) : (
-                <NavRow plain="reading" key={o.id} title={name} detail={`${NO_RULE[o.why === 'has_rule' ? 'has_rule' : 'none']}\nWas: ${o.was}`} />
+                <NavRow badge={exerciseGlyph(library.get(o.exerciseId))} key={o.id} title={name} detail={`${NO_RULE[o.why === 'has_rule' ? 'has_rule' : 'none']}\nWas: ${o.was}`} />
               );
             }),
         }]

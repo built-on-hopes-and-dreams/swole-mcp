@@ -30,7 +30,7 @@ const DONE_WITH: Record<EquipmentId, GlyphSlot> = {
   dumbbell: 'dumbbell',
   kettlebell: 'kettlebell',
   cable: 'cable',
-  rope: 'cable',
+  rope: 'bodyweight',
   machine: 'machine',
   sled: 'machine',
   bodyweight: 'bodyweight',
@@ -42,11 +42,11 @@ const DONE_WITH: Record<EquipmentId, GlyphSlot> = {
   suspension: 'band',
   'medicine-ball': 'ball',
   'exercise-ball': 'ball',
-  'foam-roller': 'ball',
+  'foam-roller': 'roller',
   'ab-wheel': 'ball',
   treadmill: 'cardio',
-  bike: 'cardio',
-  rower: 'cardio',
+  bike: 'bike',
+  rower: 'machine',
   elliptical: 'cardio',
   'stair-climber': 'cardio',
   'jump-rope': 'cardio',
@@ -54,7 +54,7 @@ const DONE_WITH: Record<EquipmentId, GlyphSlot> = {
   belt: 'plate',
   chains: 'plate',
   strongman: 'plate',
-  other: 'dumbbell',
+  other: 'muscle',
 };
 
 /** An exercise in a list, by what it is done with, the same thing its line names first. */

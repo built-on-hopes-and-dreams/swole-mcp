@@ -33,7 +33,7 @@ export default function FoodDayScreen() {
   const dialog = useDialog();
   const { day, units, hide, food, plans } = useShownFood();
   const ids = food ? [...new Set(food.entries.flatMap((e) => (e.foodId ? [e.foodId] : [])))] : [];
-  const foods = useLocal(engine, FOOD_TABLES, () => new Map(foodBriefs(engine.sql, engine.owner, ids).map((b) => [b.id, b])), [ids.join(',')]);
+  const foods = useLocal(engine, FOOD_TABLES, () => new Map(foodBriefs(engine.sql, engine.owner, ids, true).map((b) => [b.id, b])), [ids.join(',')]);
   const then: Then = (render) => dialog.sheet(render);
   const offset = offsetOf(localIsoTime(engine.now()));
   const setStatus = (x: { kind?: DayKind; complete?: boolean }) => void quiet(engine, 'set_day_status', { day, utcOffsetMin: offset, ...x });

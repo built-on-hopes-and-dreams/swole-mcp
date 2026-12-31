@@ -32,7 +32,8 @@ export function FoodAdder({ engine, placeholder, label, detail, onAdd }: { engin
               title={f.name}
               detail={detail(f)}
               badge={foodGlyph(f)}
-              end={<Glyph name="plus" size={t.type.kickerGlyph} color={t.colors.accent} />}
+              accessory={<Glyph name="plus" size={t.type.mark} color={t.colors.accent} />}
+              end={null}
               onPress={() => {
                 onAdd(f);
                 setTyped('');
@@ -68,6 +69,7 @@ export function FoodAmounts({ foods, rows, units, group, explain, onQuantity, on
         return (
           <FoodAmountRow
             key={i.key}
+            glyph={foodGlyph(f ? { kind: f.kind, basisUnit: unit } : null)}
             name={f?.current.name ?? 'A food that is gone'}
             detail={!explain ? undefined : i.portion ? `× ${i.portion.label} (${basisAmountText(i.portion.basisAmount, unit, units)})` : basisAmountText(i.quantity, unit, units)}
             si={i.portion ? i.quantity : basisToSI(i.quantity, unit)}

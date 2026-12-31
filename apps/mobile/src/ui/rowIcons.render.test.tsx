@@ -4,7 +4,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { EQUIPMENT, resolveUnits, type EquipmentId, type RecordBest } from '@swole/shared';
+import { EQUIPMENT, resolveUnits, weeksEnding, type EquipmentId, type RecordBest } from '@swole/shared';
 import { exerciseGlyph } from '../features/exercises/present';
 import type { LibraryExercise } from '../features/exercises/library';
 import { foodGlyph } from '../features/diet/lists';
@@ -14,6 +14,11 @@ import { RecordRows } from '../features/social/RecordRows';
 import { lifestyleEngine } from '../../test/lifestyle-kit';
 import { scope } from '../../test/stubs/user-scope';
 import { createLiveMarks } from '../data/marks';
+import { FoodAdder } from '../features/diet/FoodAdder';
+import { Strength } from '../features/progress/Training';
+import type { LiftView } from '../features/progress/lifts';
+import { SearchField } from './SearchField';
+import { CheckRow } from './ToggleRow';
 import { Badge } from './Badge';
 import { Medal } from './Medal';
 
@@ -33,7 +38,7 @@ test('an exercise wears what it is done with, and lists of a gym hold more than 
   assert.ok(new Set(EQUIPMENT.map((e) => by(e.id))).size >= 9);
   // The first is the one its line names; an exercise that is gone still has one.
   assert.equal(exerciseGlyph({ equipment: ['cable', 'bench'] }), 'cable');
-  assert.equal(exerciseGlyph(undefined), 'dumbbell');
+  assert.equal(exerciseGlyph(undefined), 'muscle');
 });
 
 test('a PR row: the exercise, its medal, and each record by name with its own figure', async (t) => {
@@ -47,19 +52,40 @@ test('a PR row: the exercise, its medal, and each record by name with its own fi
   const words = r.root.findAll((n) => typeof n.type === 'string' && n.children.length === 1 && typeof n.children[0] === 'string').map((n) => n.children[0]);
   for (const word of ['Heaviest', '85 kg', 'Session volume', 'Set volume', 'e1RM']) assert.ok(words.includes(word), `"${word}" stands on its own: ${words.join(' | ')}`);
   const row = r.root.findAll((n) => typeof n.type === 'string' && String(n.props.accessibilityLabel ?? '').startsWith('Bench press'))[0]!;
-  assert.match(row.props.accessibilityLabel, /^Bench press, e1RM .*, Heaviest 85 kg, Session volume .*, Set volume /);
+  assert.match(row.props.accessibilityLabel, /^Bench press, e1RM .*, Heaviest 85 kg, Session volume .*, Set volume .*, gold medal$/);
   await act(async () => r.root.findAll((n) => typeof n.props.onPress === 'function' && String(n.props.accessibilityLabel ?? '').startsWith('Bench press'))[0]!.props.onPress());
   assert.equal(asked, 'bench');
 });
 
 test('foods: a drink, a supplement, a recipe, a plain food and energy typed in each look their part, found or logged', async (t) => {
   const food = { id: 'f', kind: 'food', name: 'Milk', brand: null, sourceId: 'own', basisAmount: 100, basisUnit: 'ml', energyJ: null, proteinG: null, portion: null } as const;
-  assert.deepEqual([foodGlyph(food), foodGlyph({ kind: 'supplement', basisUnit: 'unit' }), foodGlyph({ kind: 'recipe', basisUnit: 'g' }), foodGlyph({ kind: 'food', basisUnit: 'g' }), foodGlyph(null)], ['glass', 'pill', 'pot', 'food', 'energy']);
+  assert.deepEqual([foodGlyph(food), foodGlyph({ kind: 'supplement', basisUnit: 'unit' }), foodGlyph({ kind: 'recipe', basisUnit: 'g' }), foodGlyph({ kind: 'food', basisUnit: 'g' }), foodGlyph(null)], ['glass', 'pill', 'pot', 'food', 'food']);
   const units = { energy: 'kcal', food: 'g', fluid: 'ml', bodyMass: 'kg' } as const;
   assert.deepEqual(badges(await render(t, <FoodRow food={food} last={null} units={units} hide={false} onOpen={noop} onAdd={noop} />)), ['glass']);
   scope.engine = lifestyleEngine({ now: () => new Date('2026-12-19T16:00:00.000Z') }).engine;
   scope.marks = createLiveMarks({ versionOf: () => null });
   const entry = (id: string, foodId: string | null) => ({ id, foodId, name: id, at: '2026-12-19T08:10:00.000+05:30', note: '', quantity: 100, portion: null, values: {} }) as never as DayEntry;
-  const day = await render(t, <MealSection name="Lunch" usualTime={null} entries={[entry('Dal', 'dal'), entry('Typed in', null)]} units={units} hide={false} food={(id) => (id ? { kind: 'recipe', basisUnit: 'g' } : null)} onEntry={noop} onEntryMenu={noop} onMealMenu={null} onAdd={noop} />);
-  assert.deepEqual(badges(day), ['pot', 'energy']);
+  const day = await render(t, <MealSection name="Lunch" usualTime={null} entries={[entry('Dal', 'dal'), entry('Typed in', null), entry('Deleted since', 'gone')]} units={units} hide={false} food={(id) => (id === 'dal' ? { kind: 'recipe', basisUnit: 'g' } : null)} onEntry={noop} onEntryMenu={noop} onMealMenu={null} onAdd={noop} />);
+  assert.deepEqual(badges(day), ['pot', 'energy', 'food']);
+});
+
+test('a lift wears the same icon in Strength and where you tick the lifts to follow', async (t) => {
+  const lift: LiftView = { id: 'bench', name: 'Bench', glyph: 'barbell', display: {}, points: [], relative: [] };
+  assert.deepEqual(badges(await render(t, <Strength lifts={[lift]} weeks={weeksEnding('2026-12-20', 4)} units={resolveUnits(null)} hide={false} onOpen={noop} onChoose={noop} />)), ['barbell']);
+  const ticked = await render(t, <CheckRow badge="barbell" label="Bench" checked onToggle={noop} />);
+  assert.deepEqual(badges(ticked), ['barbell']);
+});
+
+test('a food found for a recipe has its icon, and a tap anywhere on its row, the plus too, adds it', async (t) => {
+  const { engine } = lifestyleEngine({ now: () => new Date('2026-12-19T16:00:00.000Z') });
+  const added: string[] = [];
+  const r = await render(t, <FoodAdder engine={engine} placeholder="Search" label="Search foods" detail={() => undefined} onAdd={(f) => added.push(f.name)} />);
+  await act(async () => r.root.findByType(SearchField).props.onChangeText('roti'));
+  assert.ok(badges(r).length && badges(r).every((g) => ['food', 'pot'].includes(g)), badges(r).join());
+  const plus = r.root.findAll((n) => (n.type as { name?: string }).name === 'Glyph' && n.props.name === 'plus')[0]!;
+  let at = plus.parent;
+  while (at && typeof at.props.onPress !== 'function') at = at.parent;
+  assert.ok(at, 'the plus is inside what a tap presses');
+  await act(async () => at!.props.onPress());
+  assert.equal(added.length, 1);
 });

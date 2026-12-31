@@ -19,6 +19,7 @@ export function RecordRows({ records, library, units, onCompare }: { records: re
           key={id}
           badge={exerciseGlyph(library.get(id))}
           accessory={<Medal rank={1} size={20} />}
+          accessoryLabel="gold medal"
           title={row.name}
           facts={row.facts}
           hint={onCompare && 'Compare with yours'}
