@@ -19,7 +19,7 @@ const EMAIL = 'alexandra.montgomery@example.com';
 
 test('a value stands at the end of its row, and one with no room there goes under its name from the left, never cut', async (t) => {
   const r = await render(t, <FormGroup><LockedField label="Email" value={EMAIL} why="It comes from the account you sign in with." /></FormGroup>);
-  const value = () => r.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.children === EMAIL)[0]!;
+  const value = () => r.root.findAll((n) => typeof n.type === 'string' && n.props.children === EMAIL)[0]!;
   assert.equal(styleOf(value()).textAlign, 'right');
   assert.equal(value().props.numberOfLines, undefined);
   const [place] = r.root.findAll((n) => typeof n.type === 'string' && !!n.props.onLayout);
