@@ -15,7 +15,7 @@ import { SectionTitle } from '../../ui/SectionTitle';
 import { Sparkline } from '../../ui/Sparkline';
 import { TargetBar } from '../../ui/TargetBar';
 import { TextButton } from '../../ui/TextButton';
-import { Body } from '../../ui/Text';
+import { Body, Label } from '../../ui/Text';
 import { WeeksCard } from '../trends/WeeksCard';
 import { formatStat } from '../workout/format';
 import { liftText, movedLift, relativeText, weekBests, type LiftView } from './lifts';
@@ -74,9 +74,16 @@ export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOp
                 badge={l.glyph}
                 title={l.name}
                 detail={last ? (relative && !hide ? relativeText(relative.value) : undefined) : 'Not trained in these weeks'}
-                value={last ? liftText(l, last.value, units) : '—'}
-                valueDetail={movedLift(l, pts, units) ?? undefined}
-                accessory={lines ? <Sparkline values={pts.map((p) => p.value)} width={t.size.rowTrend.width} height={t.size.rowTrend.height} /> : undefined}
+                accessoryLabel={last ? [liftText(l, last.value, units), movedLift(l, pts, units)].filter(Boolean).join(', ') : undefined}
+                below={
+                  last ? (
+                    <>
+                      <Body weight="700">{liftText(l, last.value, units)}</Body>
+                      <Label style={{ flex: 1 }}>{movedLift(l, pts, units) ?? ''}</Label>
+                      {lines ? <Sparkline values={pts.map((p) => p.value)} width={t.size.rowTrend.width} height={t.size.rowTrend.height} /> : null}
+                    </>
+                  ) : undefined
+                }
                 onPress={() => onOpen(l.id)}
               />
             );

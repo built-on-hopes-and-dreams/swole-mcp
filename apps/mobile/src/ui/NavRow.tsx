@@ -34,6 +34,7 @@ export function NavRow({
   title,
   detail,
   facts,
+  below,
   glyph,
   badge,
   onPress,
@@ -52,11 +53,13 @@ export function NavRow({
   detail?: string;
   /** Several figures of the thing, each with its name, two to a line: to be read one by one, not as a sentence. */
   facts?: readonly { label: string; value: string }[];
+  /** A line under its words: figures and marks that beside them would leave the name no room. `accessoryLabel` says it. */
+  below?: ReactNode;
   /** `tone`: `accent` for something the row does here (add one), `danger` for one that takes something away. Neither goes anywhere, so no arrow. */
   onPress?: () => void;
   /** A small mark before the arrow, such as a medal. */
   accessory?: ReactNode;
-  /** What the mark says to a screen reader ("2 records, best gold"). */
+  /** What the mark, and the line `below`, say to a screen reader ("2 records, best gold"). */
   accessoryLabel?: string;
   /** What the row holds, at its end (a date, an amount), in place of the arrow. */
   value?: string;
@@ -91,6 +94,7 @@ export function NavRow({
       <View style={{ flex: 1, gap: t.space.xxs }}>
         <Body weight={grouped ? '500' : '700'} tone={tone === 'danger' && detail ? 'ink' : tone}>{title}</Body>
         {detail ? <Label tone={tone === 'danger' ? 'danger' : 'muted'}>{detail}</Label> : null}
+        {below ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: t.space.sm }}>{below}</View> : null}
       </View>
       {value !== undefined ? (
         <View style={{ flexShrink: 1, maxWidth: '60%', alignItems: 'flex-end', gap: t.space.xxs }}>

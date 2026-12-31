@@ -150,7 +150,10 @@ await use(async () => {
   await show('sleep-log', '/sleep/log');
   // Their own profile as others see it: each PR by name with its own figure, none cut off.
   await show('profile', '/social/u/checklifter', 4000);
-  tap(await find(/^PRs$/));
+  await find(/^PRs$/);
+  // The tab: the word also stands above it, in what each audience sees, and under it, on a workout.
+  const row = await find(/^Activity$/);
+  tap(seen().find((n) => like(/^PRs$/)(n) && Math.abs(n.y - row.y) < 20));
   await find(/, Heaviest \d/);
   await wait(1000);
   picture('profile-prs');

@@ -125,7 +125,7 @@ test('Strength: one row a lift, now and how far it moved in the range; body weig
   const props = { weeks: weeksEnding(DAY, 4), units, onOpen: (id: string) => (opened = id), onChoose: noop };
   let r = await render(t, <Strength {...props} lifts={[bench, { ...bench, id: 'old', name: 'Old', points: bench.points.slice(0, 1), relative: [] }]} hide={false} />);
   assert.match(words(r), /Bench \| 1\.30 × body weight \| 104 kg \| \+4 kg/);
-  assert.match(words(r), /Old \| Not trained in these weeks \| —/);
+  assert.match(words(r), /Old \| Not trained in these weeks/);
   await press(says(r, /^Bench/));
   assert.equal(opened, 'cat-bench');
   r = await render(t, <Strength {...props} lifts={[bench]} hide />);
