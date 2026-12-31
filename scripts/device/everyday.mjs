@@ -50,7 +50,16 @@ async function write(label, text) {
   await find(label, { kind: 'EditText' });
   await type(seen().filter((n) => n.kind.includes('EditText')).findIndex(like(label)), text);
 }
-const press = async (what) => tap(await find(what));
+/** Taps it once it stands still: read while its sheet was still on its way up, it would be tapped where something else stands by then. */
+const press = async (what) => {
+  let at = await find(what);
+  for (;;) {
+    await wait(300);
+    const now = await find(what);
+    if (now.x === at.x && now.y === at.y) return tap(now);
+    at = now;
+  }
+};
 /** The form's button. The app's keypad lies over the foot of a page: put away first, with its Done. A panel's button comes after the page's behind it. */
 const submit = async (what = /^Save$/) => {
   if (seen().some(like(/^Next$/))) {

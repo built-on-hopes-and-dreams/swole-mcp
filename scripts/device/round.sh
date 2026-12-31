@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
 # One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `training`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12`, `updates`, `install`, `media`, or `sizes-` and one of the settings in sizes.mjs.
 out="$RUNNER_TEMP/device"
-# A screen of the same dp with half the pixels each way, for what finishes a workout. A sheet blurs the running workout behind it, and that
+# A screen of the same dp with half the pixels each way, for what has a workout running or finishes one. A sheet blurs the running workout behind it, and that
 # is drawn anew each second. In software, on the slower of GitHub's machines, one such drawing at full size takes longer than the second:
 # the phone never catches up, and reading its screen once took up to three minutes instead of one second.
+# The same goes for a sheet that stands over the keyboard while the workout's clock ticks.
 small() {
   adb shell wm size 540x1200
   adb shell wm density 210
 }
+full() {
+  adb shell wm size reset
+  adb shell wm density reset
+}
 case "$1" in
   away) node scripts/device/away.mjs "$out/away" ;;
   everyday | everyday-12)
+    small
     # On the phone the update left: what an earlier version had, carried over, then a month of the server's.
     [ "$1" = everyday-12 ] && export FROM=12
     node scripts/device/update.mjs "$out/update" || exit 1
@@ -27,7 +33,9 @@ case "$1" in
     # A page that stopped answering would fail everything after it.
     node scripts/device/back.mjs "$out/back" || exit 1
     failed=0
+    small
     node scripts/device/advance.mjs "$out/advance" || failed=1
+    full
     node --conditions=@swole/source --import tsx scripts/device/requests.mjs "$out/requests" || failed=1
     node scripts/device/prs.mjs "$out/prs" || failed=1
     node scripts/device/routine-page.mjs "$out/routine-page" || failed=1
