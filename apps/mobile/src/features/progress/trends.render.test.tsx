@@ -139,13 +139,28 @@ test('A lift: its 1-rep max over the range, then against body weight unless numb
   assert.doesNotMatch(words(await render(t, <LiftOverTime {...props} hide />)), /body weight|Weight trend/);
 });
 
-test('A lift’s line runs through each week’s best, and a light day is a dot off it', async (t) => {
+test('A lift’s line runs through its workouts, or through each week’s best past twelve, when a light day is a dot off it', async (t) => {
   const light = { ...bench, points: [...bench.points, { workoutId: 'c', at: at(3), value: 70 }] };
-  const r = await render(t, <LiftOverTime lift={light} trend={[]} weeks={weeksEnding(DAY, 4)} units={units} hide />);
-  const line = r.root.findAll((n) => typeof n.type === 'string' && typeof n.props.d === 'string');
-  assert.equal(line.length, 1);
-  assert.equal(line[0]!.props.d.split('C').length, 2, 'two weeks, one piece from the first to the second');
-  assert.equal(r.root.findAll((n) => typeof n.type === 'string' && n.props.cx !== undefined).length, 3, 'three days, three dots');
+  const drawn = async (lift: LiftView) => {
+    const r = await render(t, <LiftOverTime lift={lift} trend={[]} weeks={weeksEnding(DAY, 4)} units={units} hide />);
+    const line = r.root.findAll((n) => typeof n.type === 'string' && typeof n.props.d === 'string');
+    assert.equal(line.length, 1);
+    return { pieces: line[0]!.props.d.split('C').length - 1, dots: r.root.findAll((n) => typeof n.type === 'string' && n.props.cx !== undefined).length };
+  };
+  assert.deepEqual(await drawn({ ...light, points: [...light.points].sort((a, b) => a.at.localeCompare(b.at)) }), { pieces: 2, dots: 3 });
+  // Fourteen days in a row, in three weeks at most: every day a dot, the line by the week.
+  const many = await drawn({ ...bench, points: Array.from({ length: 14 }, (_, i) => ({ workoutId: `m${i}`, at: at(14 - i), value: 100 + (i % 3) })) });
+  assert.equal(many.dots, 14);
+  assert.ok(many.pieces <= 2, `${many.pieces}`);
+});
+
+test('Strength draws one workout as a dot on a faint line, and two as a line', async (t) => {
+  const row = async (n: number) => {
+    const r = await render(t, <Strength weeks={weeksEnding(DAY, 4)} units={units} onOpen={noop} onChoose={noop} hide lifts={[{ ...bench, points: bench.points.slice(-n), relative: [] }]} />);
+    const all = (kind: string) => r.root.findAll((x) => (x.type as unknown) === kind).length;
+    return { curve: r.root.findAll((x) => typeof x.type === 'string' && typeof x.props.d === 'string').length > 0, line: all('Line'), moved: /\+4 kg/.test(words(r)) };
+  };
+  assert.deepEqual([await row(1), await row(2)], [{ curve: false, line: 1, moved: false }, { curve: true, line: 0, moved: true }]);
 });
 
 test('a line is one curve through its readings, dashed where nothing was measured for more than two weeks', async (t) => {

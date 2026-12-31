@@ -1,10 +1,10 @@
-import { useEffect, type PropsWithChildren } from 'react';
+import type { PropsWithChildren } from 'react';
 import { View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { blocksOf, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
-import { cardLook, glow, textGlow } from '../../ui/energy';
+import { cardLook, textGlow } from '../../ui/energy';
 import { inner } from '../../ui/nest';
+import { Rail } from '../../ui/Rail';
 import { StatStrip, type Stat } from '../../ui/StatStrip';
 import { Figure, Kicker } from '../../ui/Text';
 import { MuscleSummary } from './MuscleSummary';
@@ -99,42 +99,14 @@ export function ExerciseRail({ exercises, finished = false }: { exercises: Exerc
   // A superset is trained as one, so all of it is in progress.
   const current = finished ? [] : (blocksOf(exercises).find((b) => b.turns.some((x) => !x.set.doneAt))?.exercises ?? []);
   return (
-    <View
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
-      style={{ flexDirection: 'row', gap: t.space.xs, paddingHorizontal: t.space.md, paddingVertical: t.space.sm }}
-    >
-      {exercises.map((e) => (
-        <RailSegment
-          key={e.id}
-          weight={Math.max(1, e.sets.length)}
-          fill={e.sets.length ? e.sets.filter((s) => s.doneAt).length / e.sets.length : 0}
-          live={current.includes(e)}
-        />
-      ))}
-    </View>
-  );
-}
-
-function RailSegment({ weight, fill, live }: { weight: number; fill: number; live: boolean }) {
-  const t = useTheme();
-  const shown = useSharedValue(fill);
-  useEffect(() => {
-    shown.value = withTiming(fill, { duration: t.motion.base, easing: Easing.out(Easing.cubic) });
-  }, [fill, shown, t.motion.base]);
-  // Width, not scale: a scaled bar would squash its rounded ends and its glow.
-  const bar = useAnimatedStyle(() => ({ width: `${shown.value * 100}%` }));
-  const h = t.effects.rail;
-  return (
-    <View style={{ flex: weight, height: h, borderRadius: t.radius.pill, backgroundColor: live ? t.colors.edge : t.colors.raised }}>
-      <Animated.View
-        style={[
-          // Solid, not the accent gradient: a 4 px line in a gradient reads as a smear (ADR 0035).
-          { height: h, borderRadius: t.radius.pill, backgroundColor: t.colors.accent },
-          // Only the exercise in progress glows, and only once it has something ticked.
-          live && fill > 0 ? glow(t, 'sm') : null,
-          bar,
-        ]}
+    <View style={{ paddingHorizontal: t.space.md, paddingVertical: t.space.sm }}>
+      <Rail
+        parts={exercises.map((e) => ({
+          key: e.id,
+          weight: Math.max(1, e.sets.length),
+          fill: e.sets.length ? e.sets.filter((s) => s.doneAt).length / e.sets.length : 0,
+          live: current.includes(e),
+        }))}
       />
     </View>
   );

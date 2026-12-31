@@ -29,6 +29,7 @@ case "$1" in
     node scripts/device/advance.mjs "$out/advance" || failed=1
     node --conditions=@swole/source --import tsx scripts/device/requests.mjs "$out/requests" || failed=1
     node scripts/device/prs.mjs "$out/prs" || failed=1
+    node scripts/device/routine-page.mjs "$out/routine-page" || failed=1
     node --conditions=@swole/source --import tsx scripts/device/post.mjs "$out/post" || failed=1
     # Last: it leaves the phone signed in as a newcomer.
     node scripts/device/settings.mjs "$out/settings" || failed=1

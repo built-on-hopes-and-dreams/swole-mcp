@@ -18,7 +18,7 @@ import { TextButton } from '../../ui/TextButton';
 import { Body, Label } from '../../ui/Text';
 import { WeeksCard } from '../trends/WeeksCard';
 import { formatStat } from '../workout/format';
-import { liftText, movedLift, relativeText, weekBests, type LiftView } from './lifts';
+import { liftText, liftTrend, movedLift, relativeText, type LiftView } from './lifts';
 
 const count = (n: number) => String(Math.round(n));
 
@@ -52,22 +52,20 @@ export const TrainingWeeks = memo(function TrainingWeeks({ weeks, units }: { wee
 /** The largest text size at which a lift's row has room for its line. */
 const LINES_UP_TO = 1.3;
 
-/** Each lift's estimated 1-rep max, the best of its latest week; how far that is from the range's first; and the weeks' line. A row opens the lift. */
+/** Each lift's estimated 1-rep max now, how far that is from the range's first, and the line between them (`liftTrend`). A row opens the lift. */
 export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOpen, onChoose }: { lifts: readonly LiftView[]; weeks: readonly Week[]; units: ResolvedUnits; hide: boolean; onOpen: (id: string) => void; onChoose: () => void }) {
   const t = useTheme();
   // Large text needs the row's width for the lift's name.
   const roomy = useWindowDimensions().fontScale <= LINES_UP_TO;
-  // With no lift trained in two of the weeks there is no line to keep room for.
-  const lines = roomy && lifts.some((l) => weekBests(l.points, weeks).length > 1);
   return (
     <View style={{ gap: t.space.md }}>
-      <SectionTitle title="Strength" about="Your estimated 1-rep max in each lift: the most you could lift once, worked out from your best set of the week." action={<TextButton label="Choose lifts" onPress={onChoose} />} />
+      <SectionTitle title="Strength" about="Your estimated 1-rep max in each lift: the most you could lift once, worked out from your best set." action={<TextButton label="Choose lifts" onPress={onChoose} />} />
       {lifts.length ? (
         <NavList>
           {lifts.map((l) => {
-            const pts = weekBests(l.points, weeks);
+            const { points: pts, relative: shares } = liftTrend(l, weeks);
             const last = pts[pts.length - 1];
-            const relative = weekBests(l.relative, weeks).pop();
+            const relative = shares[shares.length - 1];
             return (
               <NavRow
                 key={l.id}
@@ -80,7 +78,7 @@ export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOp
                     <>
                       <Body weight="700">{liftText(l, last.value, units)}</Body>
                       <Label style={{ flex: 1 }}>{movedLift(l, pts, units) ?? ''}</Label>
-                      {lines ? <Sparkline values={pts.map((p) => p.value)} width={t.size.rowTrend.width} height={t.size.rowTrend.height} /> : null}
+                      {roomy ? <Sparkline values={pts.map((p) => p.value)} width={t.size.rowTrend.width} height={t.size.rowTrend.height} /> : null}
                     </>
                   ) : undefined
                 }

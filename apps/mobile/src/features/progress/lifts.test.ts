@@ -8,7 +8,7 @@ import { testEngine } from '../../../test/node-sqlite';
 import { bundledExerciseRelease } from '../../data/catalog';
 import type { Engine } from '../../data/engine';
 import { createExerciseLibrary } from '../exercises/library';
-import { chosenLifts, liftCandidates, liftText, liftsOf, mostTrained, movedLift, toggleLift, weekBests } from './lifts';
+import { chosenLifts, liftCandidates, liftText, liftTrend, liftsOf, mostTrained, movedLift, toggleLift, weekBests } from './lifts';
 
 const ME = '00000000-0000-4000-8000-000000000071';
 let clock = Date.parse('2026-12-01T10:00:00.000Z');
@@ -79,6 +79,18 @@ test('a lift reads in the unit its exercise shows, and moves from its first week
   assert.equal(movedLift({ display: {} }, weekBests(more, weeks.slice(1)), units), null, 'one week has not moved');
   assert.equal(movedLift({ display: {} }, [at(1, 100), at(2, 100)], units), 'No change');
   assert.match(liftText({ display: { load: 'lb' } }, 100, units), /^220(\.5)? lb$/);
+});
+
+test('a lift is drawn workout by workout from the second one on, two on one day too, and week by week once there are many', () => {
+  const weeks = [{ from: '2026-11-29', to: '2026-12-05' }, { from: '2026-12-06', to: '2026-12-12' }];
+  const at = (day: number, hour: number, value: number) => ({ workoutId: `${day}-${hour}`, at: `2026-12-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00.000Z`, value });
+  const trend = (points: ReturnType<typeof at>[]) => liftTrend({ points, relative: points.slice(1) }, weeks);
+  assert.deepEqual(trend([]), { points: [], relative: [] });
+  assert.deepEqual(trend([at(8, 8, 40), at(8, 12, 44), at(20, 8, 90)]).points.map((p) => p.value), [40, 44], 'both of one day, none outside the range');
+  const many = Array.from({ length: 13 }, (_, i) => at(1 + Math.floor(i / 2), 8 + (i % 2) * 4, i % 2 ? 80 : 100 + i));
+  assert.deepEqual(trend(many.slice(0, 12)).points.length, 12);
+  assert.deepEqual(trend(many).points.map((p) => p.value), [108, 112], 'the best of each week');
+  assert.deepEqual(trend(many).relative.map((p) => p.value), [108, 112], 'its share of body weight goes the same way');
 });
 
 test('a workout with no body weight counts its bodyweight lifts at the latest one, and has no share of body weight; a lift nobody logged is left out', async () => {

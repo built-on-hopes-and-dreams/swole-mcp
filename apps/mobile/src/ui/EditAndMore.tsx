@@ -10,7 +10,10 @@ export function EditAndMore<V extends string>({ onEdit, ...menu }: { onEdit: () 
   const more = useAnchoredPicker();
   return (
     <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.md }}>
-      <GhostButton label="Edit" glyph="note" onPress={onEdit} style={{ flex: 1 }} />
+      {/* Each in a box of its own: on the button itself the padding would come on top of its half. */}
+      <View style={{ flex: 1 }}>
+        <GhostButton label="Edit" glyph="note" onPress={onEdit} />
+      </View>
       <View ref={more.ref} collapsable={false} style={{ flex: 1 }}>
         <GhostButton label="More" glyph="more" onPress={() => more.open<V>(menu)} />
       </View>

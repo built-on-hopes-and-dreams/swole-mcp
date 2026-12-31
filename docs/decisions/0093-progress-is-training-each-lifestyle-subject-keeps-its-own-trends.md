@@ -33,3 +33,6 @@ every lift. Food, sleep and steps showed there before, and after, the health-dat
 ## Consequences
 - `list_body`'s trend changes slightly at the start of a range, for agents too: the API and the app must both have it.
 - A person looking for weight or food in Progress finds them under Lifestyle; What's new says so.
+
+## Later
+- 2026-12-31: "can we have a small trend in the strength exersize" (the user, whose lift was trained in one week and showed no line). A lift's line, number and move go by each workout, from the second one on; past 12 workouts in the range they go by each week's best, as before, so that light days don't hide where it goes. One workout is a dot at the end of a faint line.

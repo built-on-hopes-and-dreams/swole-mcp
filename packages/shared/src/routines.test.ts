@@ -11,6 +11,7 @@ import {
   resolveRoutine,
   routineOverview,
   routineProblem,
+  routineProgress,
   routineReminderId,
   routineSchema,
   routineTemplateIds,
@@ -278,6 +279,25 @@ test('an open routine keeps going and never drops a workout; an ended one has no
   assert.equal(view.next, null);
   assert.equal(view.state, 'finished');
   assert.deepEqual(nextWorkouts([ended], new Map(), Date.parse('2026-12-14T03:00:00Z')), []);
+});
+
+test('how far: the whole of a routine with an end, one week of an open one, and the week it starts when nothing is on this one', () => {
+  const far = (r: Routine, was: Map<number, string>, today: string) => routineProgress(r, routineOverview(r, resolveRoutine(r, was, today), today), today);
+  // Mon 7 done, Wed 9 not, today Fri 11.
+  assert.deepEqual(far(base(), done([0, '2026-12-07']), '2026-12-11'), { span: 'whole', done: 1, of: 6, marks: [], week: null, total: 1, missed: 1, ends: '2026-12-20' });
+  // Carried: the missed day is no workout of its own, and one falls off the end.
+  assert.deepEqual(far(base({ missedPolicy: 'carry' }), done([0, '2026-12-07']), '2026-12-11'), { span: 'whole', done: 1, of: 6, marks: [], week: null, total: 1, missed: 1, ends: '2026-12-20' });
+  assert.equal(far(base({ missedPolicy: 'carry-extend' }), done([0, '2026-12-07']), '2026-12-11').ends, '2026-12-21');
+  const open = base({ endDate: null });
+  assert.deepEqual(far(open, done([0, '2026-12-07']), '2026-12-11'), { span: 'week', done: 1, of: 3, marks: ['done', 'skipped', 'due'], week: '2026-12-07', total: 1, missed: 1, ends: null });
+  assert.deepEqual(far(open, done([0, '2026-12-07'], [3, '2026-12-14']), '2026-12-15').marks, ['done', 'upcoming', 'upcoming']);
+  // Not begun: the week it begins.
+  const later = far(open, done(), '2026-12-01');
+  assert.deepEqual([later.week, later.done, later.of], ['2026-12-07', 0, 3]);
+  // Begun on a Saturday with nothing left this week.
+  assert.equal(far(base({ endDate: null, startDate: '2026-12-12' }), done(), '2026-12-12').week, '2026-12-14');
+  const ended = far({ ...open, endedAt: '2026-12-11T03:00:00.000Z' }, done([0, '2026-12-07']), '2026-12-15');
+  assert.deepEqual([ended.span, ended.done, ended.ends], ['whole', 1, '2026-12-11']);
 });
 
 test('the schema checks dates, zone and reminder time; a routine needs a name, days and templates', () => {

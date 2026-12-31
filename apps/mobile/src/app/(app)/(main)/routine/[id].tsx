@@ -7,6 +7,7 @@ import { LiveMark } from '../../../../ui/AgentEdit';
 import { useRoutine } from '../../../../features/routines/hooks';
 import { dayLabel, templateName } from '../../../../features/routines/format';
 import { reminderLabel, todayHere, WEEKDAY_SHORT } from '../../../../features/routines/form';
+import { ProgressCard } from '../../../../features/routines/ProgressCard';
 import { RoutineCalendar } from '../../../../features/routines/RoutineCalendar';
 import { openPreview } from '../../../../features/workout/preview';
 import { useTemplateNames } from '../../../../features/templates/hooks';
@@ -18,8 +19,6 @@ import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { NavRow } from '../../../../ui/NavRow';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
-import { StatStrip } from '../../../../ui/StatStrip';
-import { Card } from '../../../../ui/Card';
 import { Section } from '../../../../ui/Section';
 import { Body } from '../../../../ui/Text';
 
@@ -90,19 +89,11 @@ export default function RoutineOverviewScreen() {
   return (
     <LivePage agent={agent} what="routine" title={r.name} mark={{ tbl: 'routines', col: 'name' }} footer={footer}>
         <LiveMark field={[{ tbl: 'routines', col: 'note' }, { tbl: 'routines', col: 'schedule_kind' }, { tbl: 'routine_weekly_days' }, { tbl: 'routine_rotation_days' }, { tbl: 'routine_rotation_steps' }]}>
-          <PageNote>{[eyebrow === 'Routine' ? '' : eyebrow, r.note || schedule].filter(Boolean).join(' · ')}</PageNote>
+          <PageNote centred>{[eyebrow === 'Routine' ? '' : eyebrow, r.note || schedule].filter(Boolean).join(' · ')}</PageNote>
         </LiveMark>
         {next && nextMissing ? <Body tone="danger" style={{ marginBottom: t.space.md, paddingHorizontal: t.space.md }}>The next day’s template was deleted.</Body> : null}
         <LiveMark field={[{ tbl: 'routine_history' }, { tbl: 'routines', col: 'ended_at' }]}>
-          <Card>
-          <StatStrip
-            stats={[
-              { label: 'Done', value: String(o.counts.done) },
-              { label: 'Missed', value: String(o.counts.missed + o.counts.skipped) },
-              { label: 'To go', value: r.endDate || r.endedAt ? String(o.counts.ahead) : 'Open' },
-            ]}
-          />
-          </Card>
+          <ProgressCard routine={r} overview={o} today={today} />
         </LiveMark>
         {deleted ? null : (
           <EditAndMore<'end' | 'delete'>
@@ -123,7 +114,7 @@ export default function RoutineOverviewScreen() {
         <LiveMark field={[{ tbl: 'routines', col: 'start_date' }, { tbl: 'routines', col: 'end_date' }, { tbl: 'routines', col: 'missed_policy' }, { tbl: 'routines', col: 'reminder_time' }]} style={{ marginTop: t.space.lg }}>
           <Section title="Schedule">
             <Detail label="Starts" value={dayLabel(r.startDate, today)} />
-            <Detail label="Ends" value={r.endDate ? dayLabel(r.endDate, today) : 'Open'} />
+            <Detail label="Ends" value={r.endDate ? dayLabel(r.endDate, today) : 'No end date'} />
             <Detail label="Missed workout" value={POLICY_TEXT[r.missedPolicy]} />
             <Detail label="Reminder" value={r.reminder ? reminderLabel(r.reminder.time) : 'None'} />
           </Section>

@@ -7,9 +7,9 @@
 Library → Routines: plan templates on weekdays or as a rotation over a date range, choose what happens to a missed workout, get a reminder on workout days. Home offers today's routine workout as the main button. A routine's page shows its days on a calendar (done, planned, missed) and lets you look at the next workout and start it, end, delete or restore the routine.
 
 ## Where
-- shared: `packages/shared/src/calendar.ts` (day keys in a zone), `routines.ts` (schema, `resolveRoutine`, `replanRoutine`, `routineOverview`, `nextWorkouts`, `planRoutineReminders`).
+- shared: `packages/shared/src/calendar.ts` (day keys in a zone), `routines.ts` (schema, `resolveRoutine`, `replanRoutine`, `routineOverview`, `routineProgress`, `nextWorkouts`, `planRoutineReminders`).
 - db: `routines`, `routine_weekly_days`, `routine_rotation_days`, `routine_rotation_steps`, `routine_history` (baseline, ADR 0047); on the phone, the mirror. Commands: `packages/shared/src/commands/routines.ts`; the editor's Save: `commands/edits.ts` (`routineEdits`).
-- mobile: `src/features/routines/` (`routines.ts` store, `form.ts` editor form, `hooks.ts`, `format.ts`, `RoutineCalendar.tsx`, `WeekPlan.tsx`, `PlannedRow.tsx`).
+- mobile: `src/features/routines/` (`routines.ts` store, `form.ts` editor form, `hooks.ts`, `format.ts`, `ProgressCard.tsx`, `RoutineCalendar.tsx`, `WeekPlan.tsx`, `PlannedRow.tsx`).
 - routes: `library/routines`, `routine/[id]`, `routine/edit`; Home card in `(tabs)/index.tsx`.
 
 ## Decisions

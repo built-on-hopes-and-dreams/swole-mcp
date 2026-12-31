@@ -358,6 +358,39 @@ export function routineOverview(r: Routine, resolved: ResolvedRoutine, today: Da
   };
 }
 
+/** How far a routine is, as its page says it: the whole of it when it has an end, else one week of it. */
+export interface RoutineProgress {
+  span: 'whole' | 'week';
+  done: number;
+  of: number;
+  /** The workouts of that week in order; empty for a whole routine. */
+  marks: RoutineDayStatus[];
+  /** The Monday of that week: this one, or the next that has a workout when this one has none. Null for a whole routine. */
+  week: DateKey | null;
+  /** Workouts done since it began. */
+  total: number;
+  missed: number;
+  /** Its last day: the day it was ended, or its end date, pushed back where missed workouts extend it. */
+  ends: DateKey | null;
+}
+
+export const mondayOf = (day: DateKey): DateKey => addDays(day, -WEEKDAYS.indexOf(weekdayOf(day)));
+
+export function routineProgress(r: Routine, { counts, days, next }: RoutineOverview, today: DateKey): RoutineProgress {
+  const same = { total: counts.done, missed: counts.missed + counts.skipped };
+  const end = endedOn(r) ?? r.endDate;
+  if (end) {
+    const last = days.at(-1)?.date;
+    // A missed day under carry is a day, not a workout: that workout stands on a later one.
+    return { ...same, span: 'whole', done: counts.done, of: counts.done + counts.skipped + counts.ahead + counts.dropped, marks: [], week: null, ends: !r.endedAt && last && last > end ? last : end };
+  }
+  const has = (monday: DateKey) => days.some((d) => mondayOf(d.date) === monday);
+  const now = mondayOf(today);
+  const week = has(now) || !next ? now : mondayOf(next.date);
+  const marks = days.filter((d) => d.status !== 'missed' && mondayOf(d.date) === week).map((d) => d.status);
+  return { ...same, span: 'week', done: marks.filter((m) => m === 'done').length, of: marks.length, marks, week, ends: null };
+}
+
 export interface DueWorkout {
   routine: Routine;
   occurrence: number;

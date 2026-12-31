@@ -111,6 +111,17 @@ export const weekBests = (points: readonly LiftPoint[], weeks: readonly Week[]):
     return own.length ? [own.reduce((a, b) => (b.value > a.value ? b : a))] : [];
   });
 
+/** How many workouts of a lift are drawn one by one: more than this and the ups and downs between them hide where it goes. */
+const ONE_BY_ONE = 12;
+
+/** What a lift's line runs through over the range, and its number and move are read from: each workout's best, so there is a line from the second one on, or each week's once there are many. The same choice for its share of body weight. */
+export function liftTrend(l: Pick<LiftView, 'points' | 'relative'>, weeks: readonly Week[]): { points: LiftPoint[]; relative: LiftPoint[] } {
+  const [from, to] = [weeks[0]!.from, weeks[weeks.length - 1]!.to];
+  const within = (points: readonly LiftPoint[]) => points.filter((p) => dayOfAt(p.at) >= from && dayOfAt(p.at) <= to);
+  const points = within(l.points);
+  return points.length <= ONE_BY_ONE ? { points, relative: within(l.relative) } : { points: weekBests(points, weeks), relative: weekBests(l.relative, weeks) };
+}
+
 /** Points as a time chart takes them: by the number of their day. */
 export const onDays = (points: readonly LiftPoint[]) => points.map((p) => ({ x: dayNumber(dayOfAt(p.at)), y: p.value }));
 
