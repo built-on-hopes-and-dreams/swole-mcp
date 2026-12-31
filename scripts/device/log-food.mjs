@@ -70,28 +70,37 @@ await use(async () => {
     const under = inBar().filter((n) => !first.has(place(n)));
     expect(!under.length, `the list ends under the bar: ${under.map((n) => n.text).join(', ')}`);
 
-    // Fifteen different ones: those the list has, then what is found. The same one again is more of it, not one more.
-    const picked = new Set([lone.says.replace(/^Remove /, '').split(',')[0]]);
+    // Fifteen different ones: those the list has, then what is found. How many wait is what the bar says, never how often it was tapped.
+    const count = () => {
+      const says = seen().map((n) => n.says).find((x) => /^\d+ foods, |^Remove /.test(x ?? ''));
+      return /^\d/.test(says ?? '') ? parseInt(says, 10) : 1;
+    };
     const nameOf = (r) => r.says.replace(/^Add .+? of /, '');
+    const picked = new Set([lone.says.replace(/^Remove /, '').split(',')[0]]);
     const pickFrom = async () => {
-      for (const r of reach(one.top)) {
-        if (picked.size >= 15) return;
-        if (picked.has(nameOf(r))) continue;
-        tap(r);
+      for (;;) {
+        // Read anew for each: the bar changes with the second food, and a list may move.
+        const r = reach(one.top).find((n) => !picked.has(nameOf(n)));
+        const had = count();
+        if (!r || had >= 15) return;
         picked.add(nameOf(r));
-        await wait(400);
+        tap(r);
+        await wait(500);
+        if (count() !== had + 1) console.log(`${nameOf(r)} at ${r.x0},${r.y0} to ${r.x1},${r.y1} was tapped and the bar still says ${count()}`);
       }
     };
     await pickFrom();
-    for (const what of ['rice', 'chicken', 'milk', 'bread']) {
-      if (picked.size >= 15) break;
+    for (const what of ['rice', 'chicken', 'milk', 'bread', 'egg', 'dal']) {
+      if (count() >= 15) break;
       await type(0, what);
       await wait(4000);
-      for (let i = 0; i < 3 && picked.size < 15; i++) {
+      for (let i = 0; i < 3 && count() < 15; i++) {
         await pickFrom();
         slide(0.62, 0.42);
         await wait(1200);
       }
+      picture(`picked-with-${what}`);
+      console.log(`with ${what}: ${count()} foods`);
     }
     await find(/^15 foods, /);
     await wait(800);
