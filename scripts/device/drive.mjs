@@ -52,6 +52,9 @@ await use(async () => {
   await scrollTo(/^Share of the work by region/, 0.3);
   await wait(500);
   picture('radar');
+  // The tabs come back on the way up.
+  drag(W * 0.03, H * 0.4, W * 0.03, H * 0.6, 600);
+  await wait(1000);
 
   // In and out, again and again: other tabs, away from the app and back.
   const start = memory();

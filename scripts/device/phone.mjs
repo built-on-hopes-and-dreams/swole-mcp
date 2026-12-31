@@ -182,8 +182,10 @@ export function pastEdges(title, screen = seen()) {
   // The sheet comes after the page behind it, whose words are its own affair.
   return now.slice(top).filter((n) => (n.x0 < margin || n.x1 > W - margin)).map((n) => `"${n.text}" from ${n.x0} to ${n.x1} of ${W}`);
 }
+/** The digits behind a number's one place, rolled to the right one (ui/RollingFigure): meant to be longer than what shows them. */
+const ROLL = /^0\s1\s2\s3\s/;
 /** The words that run out of the card, row or box that holds them, or off the screen, by 2 px and more. What slides sideways (a shelf, chips) is meant to. */
-export const runsOut = (screen = seen()) => screen.filter((n) => n.text.trim() && n.y1 > n.y0 && n.out > 1).map((n) => `"${n.text}" by ${n.out} px`);
+export const runsOut = (screen = seen()) => screen.filter((n) => n.text.trim() && !ROLL.test(n.text) && n.y1 > n.y0 && n.out > 1).map((n) => `"${n.text}" by ${n.out} px`);
 /** The screen's own pixels, RGBA, a row after another. */
 const pixels = () => {
   const raw = adb(['exec-out', 'screencap']);

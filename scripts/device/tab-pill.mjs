@@ -153,6 +153,9 @@ await use(async () => {
   // The 3D body.
   go('/');
   await wait(1500);
+  // From the top, whatever the check of its foot left.
+  for (let i = 0; i < 8; i++) drag(W * 0.03, H * 0.3, W * 0.03, H * 0.8, 200);
+  await wait(1500);
   const title = await scrollTo(/^Muscles trained$/, 0.25, 0.45);
   await wait(4000);
   // The thighs: a tap there once left legs at the side of the card, with nothing that said how to get back.
