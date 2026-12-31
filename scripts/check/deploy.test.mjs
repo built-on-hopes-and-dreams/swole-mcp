@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 import { apiDatabaseUrl, scramVerifier } from '../deploy/api-login.mjs';
-import { checkAll, checkGoogle } from '../deploy/check.mjs';
+import { checkAll, checkGoogle, pushKey } from '../deploy/check.mjs';
 import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
 import { progress } from '../deploy/app-build.mjs';
 import { appEnv, usable } from '../deploy/mobile.mjs';
@@ -134,6 +134,17 @@ test("Google's keys: a pair it knows is told by its complaint about the made-up 
   await assert.rejects(says('invalid_client'), /not a pair/);
   await assert.rejects(says('redirect_uri_mismatch'), /https:\/\/x\/cb/);
   await says('server_error'); // says nothing about the keys, so it stops nothing
+});
+
+test('the Firebase key at Expo: there, missing or not known, said and never a reason to stop', async () => {
+  const app = { owner: 'o', slug: 's', android: { package: 'com.x' } };
+  const says = (body, status = 200) => pushKey('t', app, async () => new Response(JSON.stringify(body), { status }));
+  const kept = (...of) => ({ data: { app: { byFullName: { androidAppCredentials: of } } } });
+  assert.match(await says(kept({ googleServiceAccountKeyForFcmV1: { id: '1' } })), /has the Firebase key/);
+  assert.match(await says(kept({ googleServiceAccountKeyForFcmV1: null })), /has NO Firebase key/);
+  assert.match(await says(kept()), /has NO Firebase key/);
+  assert.match(await says({ errors: [{ message: 'no' }] }, 403), /not confirmed \(Expo answered HTTP 403\)/);
+  assert.match(await pushKey('t', app, async () => Promise.reject(new Error('down'))), /not confirmed/);
 });
 
 test('the workflows are safe in a public repo: keys only on main, only the keys the scripts name, pinned actions, a read-only token', () => {

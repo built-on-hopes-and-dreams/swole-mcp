@@ -1,9 +1,11 @@
-// This week's board on Network, rendered in Node in each state it can be in.
+// This week's board on Network and the week's line on a profile, rendered in Node in each state it can be in.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { LeaderboardResponse } from '@swole/shared';
+import { SOCIAL_LIMITS, resolveUnits, weeklyTotals, type Workout } from '@swole/shared';
 import { Standing } from './Standing';
+import { WeekLine } from './WeekLine';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const render = async (t: TestContext, el: React.ReactElement) => {
@@ -37,4 +39,14 @@ test('the board: ties, only you, a week with no workouts, no one, and not on it 
   assert.match(text(await render(t, <Standing board={board([row('a', 0), row('me', 0)])} userId="me" />)), /No workouts yet/);
   assert.match(text(await render(t, <Standing board={board([], false)} userId="me" />)), /No one on the board yet/);
   assert.match(text(await render(t, <Standing board={board([row('a', 2)], false)} userId="me" />)), /You're not on the board/);
+});
+
+test('the week on a profile is the one you are in, from the totals as the server makes them', async (t) => {
+  const now = new Date();
+  const set = { type: 'main', doneAt: now.toISOString(), values: { load: 20, reps: 12 } };
+  const w = { startedAt: new Date(now.getTime() - 1000).toISOString(), endedAt: now.toISOString(), exercises: [{ sets: [set, set] }] } as unknown as Workout;
+  const stats = weeklyTotals([w], now, -now.getTimezoneOffset(), SOCIAL_LIMITS.statsWeeks, new Set(['main']) as never);
+  const line = async (at: Date) => text(await render(t, <WeekLine stats={stats} units={resolveUnits(null)} now={at} />));
+  assert.match(await line(now), /This week: 1 workout · 2 sets · 480 kg/);
+  assert.equal(await line(new Date(now.getTime() + 8 * 86_400_000)), 'null', "last week's totals are not this week's");
 });

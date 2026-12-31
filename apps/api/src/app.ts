@@ -15,7 +15,7 @@ import { agentRoutes } from './agents/routes.js';
 import { pgAccessStore, type AccessStore } from './agents/store.js';
 import { socialRoutes } from './social/routes.js';
 import { pgSocialStore, type SocialStore } from './social/store.js';
-import { expoPushSender, type PushSender } from './social/push.js';
+import { expoPushSender, expoReceipts, type PushSender, type ReceiptReader } from './social/push.js';
 import { catalogRoutes } from './catalog/routes.js';
 import { foodRoutes } from './foods/routes.js';
 import { pgCatalogStore, type CatalogStore } from './catalog/store.js';
@@ -37,6 +37,7 @@ export interface AppDeps {
   oauth: OAuthGateway;
   social: SocialStore;
   push: PushSender;
+  receipts: ReceiptReader;
   /** Supabase Auth admin: account deletion removes the sign-in. */
   accounts: AccountAdmin;
   admins: ReadonlySet<string>;
@@ -58,6 +59,7 @@ export const defaultDeps = (db: () => Db = () => database(env.databaseUrl)): App
   oauth: supabaseOAuthGateway(),
   social: pgSocialStore(db, avatarUrl),
   push: expoPushSender(fetch, env.expoAccessToken),
+  receipts: expoReceipts(fetch, env.expoAccessToken),
   accounts: supabaseAccountAdmin(),
   admins: env.adminUserIds,
   swoleGpt: env.swoleGptUrl ? swoleGptSource({ address: env.swoleGptUrl, publicUrl: env.publicUrl, fetch }) : null,

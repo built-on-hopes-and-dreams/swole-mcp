@@ -98,7 +98,7 @@ describe('account deletion', { skip: PG_BIN ? false : 'no Postgres binaries (set
     // The jobs worker empties the account's folders.
     const removed: string[] = [];
     const storage = async (bucket: string, t: { path: string } | { prefix: string }) => void removed.push(`${bucket}:${'path' in t ? t.path : t.prefix}`);
-    await drain({ db: () => kit.db, social: pgSocialStore(() => kit.db, (p: string) => p), push: async () => ({ deadTokens: [] }), storage, log: app.log });
+    await drain({ db: () => kit.db, social: pgSocialStore(() => kit.db, (p: string) => p), push: async () => ({ deadTokens: [] }), receipts: async () => [], storage, log: app.log });
     assert.ok(removed.includes(`avatars:${USER}/`) && removed.includes(`body-photos:${USER}/`), removed.join(', '));
   });
 

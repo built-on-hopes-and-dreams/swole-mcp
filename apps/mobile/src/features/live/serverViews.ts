@@ -3,6 +3,9 @@ import { parseItemKey } from '@swole/shared';
 import { agentsQueryKey } from '../agents/keys';
 import { socialKeys } from '../social/keys';
 
+/** Hints that come together (a request and its notification) are one read. */
+export const SETTLE_MS = 200;
+
 /** The roots whose changes your own posts show (a post follows its workout, design decision 2). */
 const POSTED: ReadonlySet<string> = new Set(['workouts', 'shares', 'workout_media']);
 
@@ -16,8 +19,13 @@ const POSTED: ReadonlySet<string> = new Set(['workouts', 'shares', 'workout_medi
  * rest are marked old for their next open. A read already running is started over, since it may
  * have begun before the change. A first pull's old versions read nothing (UserScope).
  */
-export function createServerViews(qc: QueryClient, userId: string): { changed: (root: string) => void } {
+export function createServerViews(qc: QueryClient, userId: string): {
+  changed: (root: string) => void;
+  /** Something between you and others changed on the server (`social`), or may have while no hint could come: what is on screen is read again, however lately it was. */
+  people: () => void;
+} {
   const pending = new Set<string>();
+  let soon: ReturnType<typeof setTimeout> | undefined;
   const flush = () => {
     const kinds = [...pending];
     pending.clear();
@@ -40,6 +48,13 @@ export function createServerViews(qc: QueryClient, userId: string): { changed: (
     changed(root) {
       if (pending.size === 0) queueMicrotask(flush);
       pending.add(root);
+    },
+    people() {
+      clearTimeout(soon);
+      soon = setTimeout(() => {
+        // While the user's own tap on someone is on its way, its end reads the same again.
+        if (qc.isMutating({ mutationKey: ['social', 'relation'] }) === 0) void again({ queryKey: socialKeys.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' });
+      }, SETTLE_MS);
     },
   };
 }

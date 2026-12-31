@@ -7,7 +7,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { useUserScope } from '../../user/UserScope';
 import { pickDay, today } from '../diet/days';
 import { startLifestyleReminderSync } from './lifestyleReminders';
-import { askForNotifications } from './permission';
+import { askForNotificationsOnce } from './permission';
 import { startReminderSync } from './reminders';
 import { pendingRoute } from './route';
 import { friendPushes } from '../social/push';
@@ -18,9 +18,6 @@ import { startWorkoutSession } from './session';
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
-
-/** Phone-only marker: the notification permission was asked for (drafts table, kind/id). */
-const ASKED = ['notifications', 'asked'] as const;
 
 /**
  * The app's notifications (ADR 0025), mounted once in the signed-in app: the workout notification,
@@ -50,10 +47,7 @@ export function NotificationsHost() {
     let had = activeWorkout.getState().workout?.id ?? null;
     return activeWorkout.subscribe((s) => {
       const id = s.workout?.id ?? null;
-      if (id && id !== had && !engine.drafts.get(...ASKED)) {
-        engine.drafts.put(...ASKED, new Date().toISOString());
-        void askForNotifications();
-      }
+      if (id && id !== had) askForNotificationsOnce(engine, 'workout');
       had = id;
     });
   }, [activeWorkout, engine]);

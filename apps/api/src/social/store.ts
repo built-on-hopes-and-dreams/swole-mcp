@@ -28,7 +28,7 @@ import type { Db } from '../db/client.js';
 import { PgTx } from '../db/pg-tx.js';
 import { appActor, readUnit } from '../db/unit.js';
 import { toWire } from '../db/wire.js';
-import type { PushClaim } from './push.js';
+import { RECEIPTS_AFTER_S, type PushClaim } from './push.js';
 
 /** Argument types of the social functions, by name (named-argument calls). */
 const ARG_TYPES: Record<string, string> = {
@@ -98,6 +98,8 @@ export interface SocialStore {
   duePushes(ids: string[]): Promise<PushClaim[]>;
   /** Marks these notifications pushed (app.social_mark_pushed), once their push was sent. */
   markPushed(ids: string[]): Promise<void>;
+  /** Queues a look at what became of messages Expo took: the first, or a later one for those still without an answer. */
+  askReceiptsLater(tickets: readonly string[], look?: number): Promise<void>;
   /** Avatar path → public URL. */
   avatarUrl(path: string): string;
 }
@@ -176,6 +178,9 @@ export const pgSocialStore = (db: () => Db, avatarUrl: (path: string) => string)
   },
   async markPushed(ids) {
     if (ids.length) await db()`select app.social_mark_pushed(${ids}::uuid[])`;
+  },
+  async askReceiptsLater(tickets, look = 0) {
+    if (tickets.length) await db()`insert into private.jobs (kind, payload, run_after) values ('push', ${db().json({ tickets, look } as never)}, now() + make_interval(secs => ${RECEIPTS_AFTER_S[look]!}))`;
   },
   async dropPushTokens(tokens) {
     if (tokens.length) await db()`select app.drop_push_tokens(${tokens}::text[])`;

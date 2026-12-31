@@ -343,8 +343,9 @@ export const socialRoutes =
       const viewer = req.auth.claims.sub;
       const l = (await store.call<{ incoming: { id: string; from: RawCard; at: string }[]; sent: { id: string; to: RawCard; at: string }[] }>('social_lists', { viewer }))!;
       return {
-        incoming: l.incoming.map((r) => ({ id: r.id, from: card(r.from), at: new Date(r.at).toISOString() })),
-        sent: l.sent.map((r) => ({ id: r.id, to: card(r.to), at: new Date(r.at).toISOString() })),
+        // Someone who left the first questions unanswered has no card; one such must not cost the rest.
+        incoming: l.incoming.filter((r) => r.from).map((r) => ({ id: r.id, from: card(r.from), at: new Date(r.at).toISOString() })),
+        sent: l.sent.filter((r) => r.to).map((r) => ({ id: r.id, to: card(r.to), at: new Date(r.at).toISOString() })),
       };
     });
 

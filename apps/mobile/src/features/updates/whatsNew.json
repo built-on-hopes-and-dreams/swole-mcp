@@ -1,5 +1,10 @@
 [
   {
+    "id": 14,
+    "date": "2026-12-31",
+    "items": ["Friend requests, answers and cheers show the moment they happen", "A friend request reads as sent only once it is", "This week on a profile is this week, not one from weeks ago"]
+  },
+  {
     "id": 13,
     "date": "2026-12-31",
     "items": ["Every exercise, lift and food has an icon for what it is: a barbell, a cable, a supplement, a recipe", "PRs on a profile show each record by its name, with its medal"]
