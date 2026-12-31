@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `training`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12`, `updates`, `install` or `media`.
+# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `training`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12`, `updates`, `install`, `media` or `sizes`.
 out="$RUNNER_TEMP/device"
 # A screen of the same dp with half the pixels each way, for what finishes a workout. A sheet blurs the running workout behind it, and that
 # is drawn anew each second. In software, on the slower of GitHub's machines, one such drawing at full size takes longer than the second:
@@ -21,6 +21,7 @@ case "$1" in
     node scripts/device/updates.mjs "$out/updates" "$NEXT"
     ;;
   install) node scripts/device/install.mjs "$out/install" app-2.apk ;;
+  sizes) node --conditions=@swole/source --import tsx scripts/device/long-day.mjs && node scripts/device/sizes.mjs "$out/sizes" ;;
   media) node --conditions=@swole/source --import tsx scripts/device/media.mjs "$out/media" ;;
   settings)
     # A page that stopped answering would fail everything after it.

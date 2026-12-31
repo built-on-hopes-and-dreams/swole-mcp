@@ -44,8 +44,8 @@ jobs:
       matrix:
         # Each on a phone and a stack of its own: the screens, a workout and its timers, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
         # version offline (build 11, whose tables were reshaped since, and 12, which lacks only a new one), then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
-        # Then updates of the app itself, from a stand-in for Expo's server (updates.mjs, ADR 0085), and a new build installed from inside it (install.mjs, ADR 0086). Last, photos and videos of a workout (media.mjs, ADR 0088).
-        round: [screens, training, settings, away, everyday, everyday-12, updates, install, media]
+        # Then updates of the app itself, from a stand-in for Expo's server (updates.mjs, ADR 0085), and a new build installed from inside it (install.mjs, ADR 0086). Then photos and videos of a workout (media.mjs, ADR 0088). Last, every screen at the phone's own size settings (sizes.mjs, ADR 0115).
+        round: [screens, training, settings, away, everyday, everyday-12, updates, install, media, sizes]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -138,7 +138,7 @@ jobs:
           echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
           nohup bash "$RUNNER_TEMP/api.sh" &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
-          cd "$GITHUB_WORKSPACE" && LIFESTYLE=${{ startsWith(matrix.round, 'everyday') && '1' || '' }} node --conditions=@swole/source --import tsx scripts/device/seed.mjs
+          cd "$GITHUB_WORKSPACE" && LIFESTYLE=${{ (startsWith(matrix.round, 'everyday') || matrix.round == 'sizes') && '1' || '' }} node --conditions=@swole/source --import tsx scripts/device/seed.mjs
       - name: The versions after this one
         if: matrix.round == 'updates'
         run: |
