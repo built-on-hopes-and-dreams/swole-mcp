@@ -190,11 +190,14 @@ export default function LogFood() {
           <Skeleton width={t.size.columns.title} height={t.size.skeleton.line} />
         )}
         <SearchField value={query} onChangeText={setQuery} placeholder="Roti, dal, paneer…" accessibilityLabel="Search foods" autoFocus />
-        <ChipWrap>
-          <Chip label="Scan" glyph="camera" onPress={() => router.push('/diet/scan')} />
-          <Chip label="Describe" glyph="note" onPress={() => router.push({ pathname: '/diet/describe', params: slotId ? { slot: slotId } : {} })} />
-          <Chip label="Quick add" glyph="plus" onPress={() => router.push({ pathname: '/diet/quick', params: slotId ? { slot: slotId } : {} })} />
-        </ChipWrap>
+        {/* While something is searched its results need the room over the keyboard. */}
+        {q ? null : (
+          <ChipWrap>
+            <Chip label="Scan" glyph="camera" onPress={() => router.push('/diet/scan')} />
+            <Chip label="Describe" glyph="note" onPress={() => router.push({ pathname: '/diet/describe', params: slotId ? { slot: slotId } : {} })} />
+            <Chip label="Quick add" glyph="plus" onPress={() => router.push({ pathname: '/diet/quick', params: slotId ? { slot: slotId } : {} })} />
+          </ChipWrap>
+        )}
         <PageList
           style={{ flex: 1 }}
           data={items}

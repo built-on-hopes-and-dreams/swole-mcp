@@ -167,7 +167,7 @@ test('the tray stays one line, opens to show and take out what waits, and logs i
   const r = await render(t, <TrayBar slot={day.mealSlots[2]!} at={() => `${DAY}T17:00:00.000+05:30`} units={UNITS} hide={false} />);
   const name = `Log to ${day.mealSlots[2]!.name}`;
   assert.match(text(r), /2 foods/);
-  assert.match(text(r), /100 kcal/);
+  assert.match(text(r), /at least 100 kcal/, 'the dal lists no energy');
   assert.doesNotMatch(text(r), /Roti/, 'more than one is counted, so it stays one line');
   // Opened: each with its amount, one that lists no energy says so, and a cross takes it out.
   opened.sheets.length = 0;
@@ -175,6 +175,7 @@ test('the tray stays one line, opens to show and take out what waits, and logs i
   const sheet = await render(t, <>{opened.sheets.at(-1)!()}</>);
   assert.match(text(sheet), /40 g · 100 kcal/);
   assert.match(text(sheet), /150 g · energy not listed/);
+  assert.match(text(sheet), /at least 100 kcal · 12 g protein/);
   const [roti] = tray.getState().items;
   await act(async () => sheet.root.findAll((n) => n.props?.accessibilityLabel === 'Remove Roti, 40 g' && n.props.onPress)[0]!.props.onPress());
   assert.match(text(r), /Dal/, 'a lone food is named');

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { useStore } from 'zustand';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
@@ -7,26 +7,29 @@ import { GhostButton } from '../../ui/Button';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { IconButton } from '../../ui/IconButton';
 import { useKeyboardsGone } from '../../ui/keyboard/useKeyboardsGone';
-import { rowHeight } from '../../ui/nest';
+import { controlHeight, rowHeight } from '../../ui/nest';
 import { PageList } from '../../ui/PageList';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { snackbar } from '../../ui/snackbar/snackbar';
 import { Body, Label } from '../../ui/Text';
 import { useUserScope } from '../../user/UserScope';
 import { guarded, undoChange } from './actions';
-import { energyText, grams, type DietUnits } from './format';
+import { atLeast, energyText, grams, type DietUnits } from './format';
 import { logTray, tray, type TrayItem } from './tray';
 
 /** With more than this many the sheet stands at its full height and scrolls. */
 const FITS = 6;
 const foods = (n: number) => `${n} ${n === 1 ? 'food' : 'foods'}`;
 
-/** What foods come to; one that lists no energy says so on its own row. */
+/** What foods come to: "at least" where one lists no value, and no zero where none does (principle 3). */
 function sum(items: readonly TrayItem[], units: DietUnits, hide: boolean): { energy: string | null; protein: string } {
-  const known = items.filter((i) => i.energyJ != null);
+  const total = (value: (i: TrayItem) => number | null, text: (v: number) => string, none: string) => {
+    const known = items.map(value).filter((v) => v != null);
+    return known.length ? atLeast(text(known.reduce((a, v) => a + v, 0)), items.length - known.length) : none;
+  };
   return {
-    energy: hide ? null : known.length ? energyText(known.reduce((a, i) => a + i.energyJ!, 0), units.energy, false) : 'energy not listed',
-    protein: `${grams(items.reduce((a, i) => a + (i.proteinG ?? 0), 0))} protein`,
+    energy: hide ? null : total((i) => i.energyJ, (v) => energyText(v, units.energy, false), 'energy not listed'),
+    protein: total((i) => i.proteinG, (v) => `${grams(v)} protein`, 'protein not listed'),
   };
 }
 
@@ -43,30 +46,39 @@ export function TrayBar({ slot, at, units, hide }: { slot: { id: string; name: s
   const items = useStore(tray, (s) => s.items);
   const only = items.length === 1 ? items[0]! : null;
   const { energy, protein } = sum(items, units, hide);
+  // One log at a time: a second tap before the first is written would log everything twice.
+  const busy = useRef(false);
   const log = async () => {
-    if (!slot) return;
     const list = tray.getState().items;
-    const rs = await guarded(() => logTray(engine, list, at(), slot.id));
+    if (!slot || busy.current || !list.length) return;
+    busy.current = true;
+    const rs = await guarded(() => logTray(engine, list, at(), slot.id)).finally(() => (busy.current = false));
     if (!rs) return;
-    tray.clear();
+    // What was picked meanwhile stays.
+    for (const i of list) tray.remove(i.key);
     const id = rs.find((r) => r.changeId)?.changeId;
     if (id) snackbar.show({ message: `Logged ${foods(list.length)}`, undo: () => undoChange(engine, id) });
     router.back();
   };
   const look = async () => {
     await keyboardsGone();
-    dialog.sheet((close) => <PickedFoods meal={slot?.name ?? null} units={units} hide={hide} close={() => close()} />, { fills: items.length > FITS });
+    const n = tray.getState().items.length;
+    if (!n) return;
+    // As the sheet opens (its height), whatever is taken out meanwhile.
+    const long = n > FITS;
+    dialog.sheet((close) => <PickedFoods long={long} meal={slot?.name ?? null} units={units} hide={hide} close={close} />, { fills: long });
   };
   const title = only ? only.name : foods(items.length);
   const detail = energy ?? protein;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
       <Pressable
         onPress={() => void look()}
         accessibilityRole="button"
         accessibilityLabel={[title, only?.text, energy, protein].filter(Boolean).join(', ')}
         accessibilityHint="Shows what you picked"
-        style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, opacity: pressed ? t.effects.held : 1 })}
+        style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: controlHeight(t), opacity: pressed ? t.effects.held : 1 })}
       >
         <View style={{ flex: 1 }}>
           <Body weight="700" numberOfLines={1}>{title}</Body>
@@ -74,22 +86,21 @@ export function TrayBar({ slot, at, units, hide }: { slot: { id: string; name: s
         </View>
         {only ? null : (
           <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <Glyph name="chevron.down" size={16} color={t.colors.inkMuted} />
+            <Glyph name="chevron.down" size={t.type.kickerGlyph} color={t.colors.inkMuted} />
           </View>
         )}
       </Pressable>
       {only ? <IconButton glyph="close" accessibilityLabel={`Remove ${only.name}`} onPress={() => tray.remove(only.key)} /> : null}
-      <GhostButton solid tone="accent" label={slot ? `Log to ${slot.name}` : 'Log'} disabled={!slot} style={{ maxWidth: '58%' }} onPress={() => void log()} />
+      </View>
+      <GhostButton solid tone="accent" label={slot ? `Log to ${slot.name}` : 'Log'} disabled={!slot} style={{ flex: 1 }} onPress={() => void log()} />
     </View>
   );
 }
 
 /** What waits in the tray, each with its amount and a cross. The last one taken out closes it. */
-function PickedFoods({ meal, units, hide, close }: { meal: string | null; units: DietUnits; hide: boolean; close: () => void }) {
+function PickedFoods({ long, meal, units, hide, close }: { long: boolean; meal: string | null; units: DietUnits; hide: boolean; close: (after?: () => void) => void }) {
   const t = useTheme();
   const items = useStore(tray, (s) => s.items);
-  // As the sheet opened (its height), whatever is taken out meanwhile.
-  const [long] = useState(items.length > FITS);
   const { energy, protein } = sum(items, units, hide);
   const row = (i: TrayItem) => (
     <View key={i.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: rowHeight(t), paddingVertical: t.space.xs }}>
@@ -100,10 +111,8 @@ function PickedFoods({ meal, units, hide, close }: { meal: string | null; units:
       <IconButton
         glyph="close"
         accessibilityLabel={`Remove ${i.name}, ${i.text}`}
-        onPress={() => {
-          tray.remove(i.key);
-          if (!tray.getState().items.length) close();
-        }}
+        // The last one leaves with the sheet, so it never stands there empty.
+        onPress={() => (items.length === 1 ? close(() => tray.remove(i.key)) : tray.remove(i.key))}
       />
     </View>
   );
