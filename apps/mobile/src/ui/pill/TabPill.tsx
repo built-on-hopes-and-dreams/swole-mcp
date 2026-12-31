@@ -15,7 +15,7 @@ import { CountDot } from '../CountDot';
 import { edgeFade } from '../energy';
 import { Glass } from '../Glass';
 import { Label } from '../Text';
-import { followPhone, PILL_H, pillAway, pillRests, tabOpened, toTop } from './pill';
+import { followPhone, PILL_H, tabOpened, toTop, wayDown } from './pill';
 import { pillBottom } from './room';
 
 /** What the tabs' navigator hands its bar. The pill is drawn outside the navigator, over the blurred pages, so it goes through here. */
@@ -54,7 +54,6 @@ export function Pill({ over, badges, state, emitter, jumpTo }: Bar & { over: Blu
   const insets = useSafeAreaInsets();
   const bottom = pillBottom(insets.bottom, t.space.sm);
   const [width, setWidth] = useState(0);
-  const rests = useStore(pillRests, (s) => s.away);
   const cell = width / state.routes.length;
   const at = useSharedValue(state.index);
   useEffect(() => {
@@ -63,13 +62,12 @@ export function Pill({ over, badges, state, emitter, jumpTo }: Bar & { over: Blu
   const light = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * cell }] }), [cell]);
   // Far enough that its shadow is gone too.
   const gone = PILL_H + bottom + t.space.xl;
-  const moving = useAnimatedStyle(() => ({ transform: [{ translateY: pillAway.value * gone }] }), [gone]);
+  const moving = useAnimatedStyle(() => wayDown(gone), [gone]);
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: bottom + PILL_H, justifyContent: 'flex-end' }}>
       {/* The page fades out behind the phone's own buttons, with the pill or without. */}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + t.space.lg, ...edgeFade(t, 'bottom') }} />
-      {/* Its name changes as it comes to rest, so that React draws it there (`pillRests`). */}
-      <Animated.View nativeID={rests ? 'pill-away' : 'pill'} style={[{ marginHorizontal: t.space.sm + t.space.xs, marginBottom: bottom }, moving]}>
+      <Animated.View style={[{ marginHorizontal: t.space.sm + t.space.xs, marginBottom: bottom }, moving]}>
         <Glass over={over} style={{ height: PILL_H }}>
           {/* More of the surface than a header's glass: five names have to read over any page. */}
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: t.radius.pill, backgroundColor: withAlpha(t.colors.surface, t.effects.pillFill) }]} />

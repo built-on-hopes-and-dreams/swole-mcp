@@ -1,8 +1,7 @@
 import { AccessibilityInfo } from 'react-native';
 import { KeyboardEvents } from 'react-native-keyboard-controller';
 import { makeMutable, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
-import { createStore } from 'zustand/vanilla';
+import { scheduleOnUI } from 'react-native-worklets';
 import type { TabName } from '../../navigation/tabs';
 import { scrolled, type PillScroll } from './hide';
 
@@ -13,11 +12,15 @@ const MS = 220;
 /** 0: it stands there; 1: it is away. What stands on it (a running workout, an update, an Undo) moves with it. */
 export const pillAway = makeMutable(0);
 /**
- * Where it came to rest, for React: a slide moves only what is drawn, and what a tap is measured against follows with the next thing React
- * draws. Without one a tap that moves a little is taken for one that left the button, for a second or more.
+ * The style of what goes `by` px down with it. A transform alone is written straight to the view: what a tap is measured against stays where
+ * it was, and a drawing that React had ready before the slide's end can put the old place back on the screen. `zIndex` can't be written that
+ * way, so the frames where it changes, a slide's first and last, go through the layout tree, which both follow.
  */
-export const pillRests = createStore<{ away: boolean }>(() => ({ away: false }));
-const rests = (away: boolean) => pillRests.setState({ away });
+export const wayDown = (by: number) => {
+  'worklet';
+  const away = pillAway.value;
+  return { transform: [{ translateY: away * by }], zIndex: away > 0 && away < 1 ? 1 : 0 };
+};
 /** The tab whose page moves the pill. The others stay in memory, and one that was left in full swing goes on scrolling. */
 const openTab = makeMutable<TabName | null>(null);
 const state = makeMutable<PillScroll>({ hidden: false, turn: 0 });
@@ -27,13 +30,7 @@ const stays = makeMutable(false);
 const put = (next: PillScroll) => {
   'worklet';
   const was = state.value;
-  if (next.hidden !== was.hidden) {
-    const away = next.hidden;
-    pillAway.value = withTiming(away ? 1 : 0, { duration: MS }, (there) => {
-      'worklet';
-      if (there) scheduleOnRN(rests, away);
-    });
-  }
+  if (next.hidden !== was.hidden) pillAway.value = withTiming(next.hidden ? 1 : 0, { duration: MS });
   state.value = next;
 };
 

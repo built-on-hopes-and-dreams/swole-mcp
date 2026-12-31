@@ -23,4 +23,4 @@ The light followed the tab view's `position`, the place its pages have slid to. 
 - `scripts/device/tab-pill.mjs` checks all of this on a phone, with the swipe bar and with three buttons.
 
 ## Later
-- 2026-12-31, from a review: only the open tab's page moves the pill (the others stay in memory, and one left in full swing goes on scrolling). When it comes to rest React draws once (`pillRests`), because a slide moves only what is drawn, and a tap is measured against what React knows.
+- 2026-12-31, from a review: only the open tab's page moves the pill (the others stay in memory, and one left in full swing goes on scrolling). A slide's first and last frame go through the layout tree (`wayDown`): the frames between are written straight to the view, which a tap isn't measured against and which a drawing that was under way can undo, so that a pill that had come back stood away on the screen.
