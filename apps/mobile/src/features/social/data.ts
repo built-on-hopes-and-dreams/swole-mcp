@@ -185,6 +185,7 @@ function setRelationEverywhere(data: unknown, userId: string, relationship: Rela
  * feed), so they share one mutation: it shows the new relationship at once, then refreshes them
  * all instead of each patching its own. These need a connection (they depend on the other
  * person's state), so they never queue offline: the buttons say so instead (useOnline).
+ * A request is the exception: it reads as sent once the server has it, not before.
  */
 function useRelation<V>(name: string, call: (v: V) => Promise<unknown>, optimistic?: (v: V) => { userId: string; relationship: Relationship } | null, /** Its form says a failure itself. */ said = false) {
   const qc = useQueryClient();
@@ -196,16 +197,20 @@ function useRelation<V>(name: string, call: (v: V) => Promise<unknown>, optimist
     mutationFn: call,
     onMutate: (v) => {
       const next = optimistic?.(v);
-      if (next) qc.setQueriesData({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== 'me' }, (d: unknown) => setRelationEverywhere(d, next.userId, next.relationship));
+      if (!next) return undefined;
+      const all = { queryKey: k.all, predicate: (q: { queryKey: QueryKey }) => q.queryKey[1] !== 'me' };
+      const before = qc.getQueriesData(all);
+      qc.setQueriesData(all, (d: unknown) => setRelationEverywhere(d, next.userId, next.relationship));
+      return before;
     },
+    // Not taken: every card shows what is true again, also when the server can't be asked.
+    onError: (_e, _v, before) => before?.forEach(([key, data]) => qc.setQueryData(key, data)),
     onSettled: () => qc.invalidateQueries({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' }),
   });
 }
 
 export const useSendRequest = () =>
-  useRelation('request', ({ username }: { username: string; userId?: string }) => api('/v1/social/requests', ok, json('POST', { username })), (v) =>
-    v.userId ? { userId: v.userId, relationship: 'requested' } : null,
-  );
+  useRelation('request', ({ username }: { username: string }) => api('/v1/social/requests', ok, json('POST', { username })));
 export const useAnswerRequest = () =>
   useRelation(
     'answer',

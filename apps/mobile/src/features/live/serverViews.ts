@@ -16,7 +16,13 @@ const POSTED: ReadonlySet<string> = new Set(['workouts', 'shares', 'workout_medi
  * rest are marked old for their next open. A read already running is started over, since it may
  * have begun before the change. A first pull's old versions read nothing (UserScope).
  */
-export function createServerViews(qc: QueryClient, userId: string): { changed: (root: string) => void } {
+export function createServerViews(qc: QueryClient, userId: string): {
+  changed: (root: string) => void;
+  /** Something between you and others changed on the server (`social`): a request, a friendship, what a friend did. */
+  people: () => void;
+  /** Hints may have been missed (the app came to the front, the channel joined): what waits for your answer is asked for again, however lately it was read. */
+  waiting: () => void;
+} {
   const pending = new Set<string>();
   const flush = () => {
     const kinds = [...pending];
@@ -41,5 +47,7 @@ export function createServerViews(qc: QueryClient, userId: string): { changed: (
       if (pending.size === 0) queueMicrotask(flush);
       pending.add(root);
     },
+    people: () => void again({ queryKey: socialKeys.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' }),
+    waiting: () => void Promise.all([again({ queryKey: socialKeys.requests }), again({ queryKey: socialKeys.notifications })]),
   };
 }

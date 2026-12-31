@@ -6,7 +6,7 @@
  *
  * Add a feature by naming its event here and sending it with `app.live_signal(user_id, '<event>',
  * payload)` from the database (sync.next_seq sends `sync` once per change; sync.signal_editing sends
- * the agent hint).
+ * the agent hint; app.social_signal, a trigger, sends `social`).
  */
 import { z } from 'zod';
 
@@ -28,7 +28,7 @@ export const LIVE_EVENTS = {
     by: z.string().min(1),
     docs: z.array(z.object({ entity: z.string().min(1), id: z.string().min(1), base: z.string().nullable() })).min(1),
   }),
-  /** Reserved for the friends feed and notifications (ADR 0029). Not sent yet. */
+  /** Something between this person and others changed: a friend request, a friendship, what a friend did (ADR 0105). Says no more: a decline is silent. */
   social: z.looseObject({}),
 } as const;
 

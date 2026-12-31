@@ -1,9 +1,11 @@
 import { FeedItems } from '../../../../features/social/FeedItems';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { View } from 'react-native';
 import { useFeed, useSocialRefresh, useSocialWaiting } from '../../../../features/social/data';
 import { FeedSkeleton } from '../../../../features/social/FeedCard';
 import { WeekCard } from '../../../../features/social/WeekCard';
+import { askForNotificationsOnce } from '../../../../features/notifications/permission';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
@@ -11,12 +13,16 @@ import { RoundButton } from '../../../../ui/RoundButton';
 import { SearchButton } from '../../../../ui/SearchField';
 import { TabScreen } from '../../../../ui/TabScreen';
 import { Body } from '../../../../ui/Text';
+import { useUserScope } from '../../../../user/UserScope';
 
 /**
  * Network (ADR 0029, 0076): search, the heart with what waits for you, and the QR code in one row; this week's board;
  * then friends' posts and workouts, newest first.
  */
 export default function Network() {
+  const { engine } = useUserScope();
+  // Asked here too: someone who only receives requests never does what else asks (ADR 0105).
+  useFocusEffect(useCallback(() => askForNotificationsOnce(engine), [engine]));
   const refresh = useSocialRefresh();
   return (
     <TabScreen tab="network" refresh={refresh} top={<Top />}>

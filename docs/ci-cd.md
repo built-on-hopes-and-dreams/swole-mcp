@@ -76,6 +76,10 @@ All six go in one place, once: GitHub → this repo → **Settings** → **Envir
 - Robot name: `swole deploy`. Role: **Developer**.
 - Used for: reading and starting builds, publishing updates, and writing four public variables in the `preview` environment if they differ from the repo's.
 
+**The Firebase key at Expo**, not a GitHub secret · without it no notification the server sends reaches an Android phone. The deploy's "Keys" step says whether it is there.
+1. console.firebase.google.com → the app's project → **Settings** → **Service accounts** → **Generate new private key** → **Generate key**. Keep the file out of this repo.
+2. expo.dev → the project → **Project settings** → **Credentials** → **Android** → `com.swolemcp.app` → **FCM V1 service account key** → **Add a service account key** → upload the file → **Save**.
+
 No GitHub variables are used, and `API_DEPLOY_HOOK_URL` and `SUPABASE_SECRET_KEY` are no longer read from GitHub: the Supabase project, its public key and the service's name are read from `render.yaml`, the API's address from Render.
 
 **In a public repo:** a pull request, from a fork too, runs `ci.yml` alone, with no keys and a read-only token. The `deploy` job runs only on `main`. Actions are pinned to a commit. Set once in GitHub, since a workflow can't change its own repo's settings: environment `preview` → deployment branches → `main` only; Actions → approval for all outside contributors; protect `main` from force-pushes.

@@ -27,9 +27,11 @@ Private or public accounts, mutual friends by request, per-kind privacy audience
 - A share is marked edited by comparing its `contentKey` with the workout now.
 - The heart and the Network tab show one count (`waitingCount`): requests until answered, the rest until read; long-press a finished set to share it; who sees a workout is chosen in the end-workout sheet (radio rows, ADR 0039, 0045) and on the recap.
 
+- Requests, friendships and what friends did reach an open app by the live `social` event, sent by database triggers (ADR 0105).
+
 ## Gotchas
 - Sheets render outside the QueryClient: pass data and callbacks in, run mutations in the screen.
 - Push data carries `path` (what NotificationsHost opens), not a URL.
-- The phone's push token: `mobile/src/features/social/pushRegistration.ts` sends it to `PUSH_TOKEN_PATH` (shared `sync.ts`, the one place both sides take the address from) after the sync that registers the phone, again on a new connection, when the app comes to the front, when notifications are allowed and after a failure, until it was taken, and null before a sign-out. Until Dec 30 the app called an address the server had dropped with the relational model (ADR 0047), so no phone was registered. Whether Expo then delivers rests on the Firebase key kept at Expo, which no check here covers: a push Expo refuses is in the API's log by the refusal's name.
+- The phone's push token: `mobile/src/features/social/pushRegistration.ts` sends it to `PUSH_TOKEN_PATH` (shared `sync.ts`, the one place both sides take the address from) after the sync that registers the phone, again on a new connection, when the app comes to the front, when notifications are allowed and after a failure, until it was taken, and null before a sign-out. Until Dec 30 the app called an address the server had dropped with the relational model (ADR 0047), so no phone was registered. Whether Google then delivers rests on the Firebase key kept at Expo (docs/ci-cd.md): the deploy says whether it is there, and the API's log says what became of each push, from its receipt (ADR 0105).
 - Every notification queues its push as a job (`app.social_notify`); the jobs worker reads what is owed, sends it with no database transaction open, then marks it pushed; it retries with backoff when Expo fails (nothing marked), and marks the job dead after 12 attempts. Routes never push inline.
 - `ADMIN_USER_IDS` (comma-separated) on the API decides who sees the report queue.

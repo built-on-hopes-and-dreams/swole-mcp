@@ -269,13 +269,18 @@ export const logged = (what) => adb(['logcat', '-d'], { encoding: 'utf8' }).spli
 
 const SERVERS = [3000, 54321, 4000];
 /** adb's own connections to this machine's servers: each is one of the app's, and stays open when its way in is closed. */
-const stillOpen = () =>
+const stillOpen = (ports = SERVERS) =>
   execFileSync('sudo', ['ss', '-Htnp', 'state', 'established'], { encoding: 'utf8' })
     .split('\n')
     .filter((l) => l.includes('"adb"'))
     .map((l) => l.trim().split(/\s+/))
-    .filter((c) => SERVERS.includes(Number(c[3].split(':').at(-1))))
+    .filter((c) => ports.includes(Number(c[3].split(':').at(-1))))
     .map((c) => c[2].split(':').at(-1));
+/** Whether the phone can reach one of this machine's servers, with its network up. */
+export const reached = (port, on) => {
+  adb(on ? ['reverse', `tcp:${port}`, `tcp:${port}`] : ['reverse', '--remove', `tcp:${port}`]);
+  if (!on) for (const from of stillOpen([port])) execFileSync('sudo', ['ss', '-K', 'sport', '=', `:${from}`]);
+};
 /** The phone's connections, all of them: the way to this machine's own servers does not go through its network. */
 export const network = (on) => {
   for (const kind of ['wifi', 'data']) sh('svc', kind, on ? 'enable' : 'disable');

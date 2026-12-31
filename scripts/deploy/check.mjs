@@ -1,5 +1,7 @@
 // The pipeline's first step: every key is there, and each one works, before anything is touched. It only
 // reads. Whether a key may also write can't be seen without writing: docs/ci-cd.md says what to give each.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import postgres from 'postgres';
 import { pathToFileURL } from 'node:url';
 import { need, out, printOnlyMessages, SECRETS } from './lib.mjs';
@@ -32,6 +34,29 @@ export async function checkGoogle(id, secret, redirect, fetchFn = fetch) {
   if (error === 'redirect_uri_mismatch') throw new Error(`the Google client doesn't list the redirect address ${redirect}`);
   // Only Google's own words for a wrong key stop a deploy; any other answer says nothing about them.
   if (error !== 'invalid_grant') console.log(`Google sign-in keys: not confirmed (Google answered ${error ?? `HTTP ${res.status}`}).`);
+}
+
+/**
+ * Whether Expo holds this app's Firebase key, without which Google takes no notification for an Android phone. Only a person can put
+ * it there (docs/ci-cd.md), and all else works without it, so this says and never stops a deploy.
+ */
+export async function pushKey(token, { owner, slug, android }, fetchFn = fetch) {
+  const query = `query ($app: String!, $id: String!) { app { byFullName(fullName: $app) { androidAppCredentials(filter: { applicationIdentifier: $id, legacyOnly: false }) { googleServiceAccountKeyForFcmV1 { id } } } } }`;
+  try {
+    const res = await fetchFn('https://api.expo.dev/graphql', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ query, variables: { app: `@${owner}/${slug}`, id: android.package } }),
+    });
+    const { data } = await res.json();
+    const kept = data?.app?.byFullName?.androidAppCredentials;
+    if (!Array.isArray(kept)) return `Notifications on Android: not confirmed (Expo answered HTTP ${res.status}).`;
+    return kept.some((c) => c.googleServiceAccountKeyForFcmV1)
+      ? 'Notifications on Android: Expo has the Firebase key.'
+      : "Notifications on Android: Expo has NO Firebase key, so none sent by the server reaches a phone. docs/ci-cd.md says how to add it.";
+  } catch {
+    return 'Notifications on Android: not confirmed (Expo did not answer).';
+  }
 }
 
 async function main() {
@@ -70,6 +95,7 @@ async function main() {
     EXPO_TOKEN: () => void out(`${EAS_CLI} build:list --platform android --limit 1 --json --non-interactive`, { cwd: MOBILE }),
   });
   console.log('Every key the deploy needs is set and works.');
+  console.log(await pushKey(env.EXPO_TOKEN, JSON.parse(readFileSync(join(MOBILE, 'app.json'), 'utf8')).expo));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -33,7 +33,7 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     return { deadTokens: [] };
   };
   const social = () => pgSocialStore(() => kit.db, (p) => `https://x/${p}`);
-  const jobs = () => drain({ db: () => kit.db, social: social(), push, storage: async () => {}, log: app.log });
+  const jobs = () => drain({ db: () => kit.db, social: social(), push, receipts: async () => ({ waiting: [], deadTokens: [] }), storage: async () => {}, log: app.log });
 
   const http = async (who: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown) => {
     const res = await app.inject({ method, url, headers: { authorization: `Bearer ${tokens[who]}` }, ...(body !== undefined ? { payload: body as object } : {}) });
@@ -161,6 +161,33 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     assert.equal((await http(B, 'GET', `/v1/social/items/${key}`)).body.comments, 0);
     await http(B, 'POST', '/v1/social/notifications/read', {});
     assert.equal((await http(B, 'GET', '/v1/social/notifications')).body.unread, 0);
+  });
+
+  test('an open app is told at once: a request and its answer to both, a decline to nobody but who declined', async () => {
+    const last = () => Number(kit.pg.sql(`select coalesce(max(id), 0) from realtime.messages;`));
+    const told = (since: number) => kit.pg.sql(`select coalesce(string_agg(distinct topic, ' ' order by topic), '') from realtime.messages where id > ${since} and event = 'social' and payload = '{}'::jsonb and private;`);
+    const of = (...who: string[]) => who.map((w) => `user:${w}`).sort().join(' ');
+    let at = last();
+    assert.equal((await http(HIDDEN, 'POST', '/v1/social/requests', { username: 'bobby' })).body.result, 'sent');
+    assert.equal(told(at), of(HIDDEN, B));
+    at = last();
+    await jobs();
+    assert.equal(told(at), '', 'that its push went out is no news');
+    const waiting = async () => (await http(B, 'GET', '/v1/social/requests')).body.incoming.find((r: { from: { id: string } }) => r.from.id === HIDDEN);
+    at = last();
+    assert.equal((await http(B, 'POST', `/v1/social/requests/${(await waiting()).id}/decline`)).body.result, 'declined');
+    assert.equal(told(at), of(B), 'a decline is silent');
+    const mine = (await http(HIDDEN, 'GET', '/v1/social/requests')).body.sent[0];
+    at = last();
+    await http(HIDDEN, 'DELETE', `/v1/social/requests/${mine.id}`);
+    assert.equal((await http(HIDDEN, 'POST', '/v1/social/requests', { username: 'bobby' })).body.result, 'sent', 'asked again after taking it back');
+    at = last();
+    assert.equal((await http(B, 'POST', `/v1/social/requests/${(await waiting()).id}/accept`)).body.result, 'accepted');
+    assert.equal(told(at), of(HIDDEN, B));
+    at = last();
+    await http(B, 'DELETE', `/v1/social/friends/${HIDDEN}`);
+    assert.equal(told(at), of(HIDDEN, B));
+    kit.pg.sql(`delete from app.notifications where actor_id = '${HIDDEN}' or recipient_id = '${HIDDEN}';`);
   });
 
   test('tags: a friend named in a workout is asked; accepting shows it on their profile', async () => {

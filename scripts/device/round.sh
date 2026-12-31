@@ -18,6 +18,7 @@ case "$1" in
     failed=0
     node scripts/device/advance.mjs "$out/advance" || failed=1
     node scripts/device/settings.mjs "$out/settings" || failed=1
+    node --conditions=@swole/source --import tsx scripts/device/requests.mjs "$out/requests" || failed=1
     exit $failed
     ;;
   training)

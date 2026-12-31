@@ -134,7 +134,7 @@ describe('profile', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)'
       if (fail) throw new Error('storage down');
       removed.push(`${bucket}:${'path' in t ? t.path : t.prefix}`);
     };
-    const deps = { db: () => kit.db, social: pgSocialStore(() => kit.db, (p: string) => p), push: async () => ({ deadTokens: [] }), storage, log: app.log };
+    const deps = { db: () => kit.db, social: pgSocialStore(() => kit.db, (p: string) => p), push: async () => ({ deadTokens: [] }), receipts: async () => ({ waiting: [], deadTokens: [] }), storage, log: app.log };
     await drain(deps);
     assert.equal(kit.pg.sql(`select last_error || ' ' || (done_at is null) from private.jobs where kind = 'delete_storage';`), 'storage down true');
     kit.pg.sql(`update private.jobs set run_after = now() where kind = 'delete_storage';`);

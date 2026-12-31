@@ -83,3 +83,16 @@ test("a new version of the profile reads again whether you are a minor (the serv
   await settle();
   assert.ok(!b.stale().includes('social/me'), 'only the profile moves it');
 });
+
+test('something between you and others: every card of them is read again, never your own settings; coming back asks for what waits', async () => {
+  const keys = [['social', 'requests'], ['social', 'notifications'], ['social', 'friends'], ['social', 'profile', 'ines', null], ['social', 'search', 'ines'], ['social', 'me'], ['agents']];
+  const old = async (ask: 'people' | 'waiting') => {
+    const qc = new QueryClient();
+    for (const key of keys) qc.setQueryData(key, 1);
+    createServerViews(qc, ME)[ask]();
+    await settle();
+    return keys.filter((key) => qc.getQueryState(key)?.isInvalidated).map((key) => key.join('/'));
+  };
+  assert.deepEqual(await old('people'), ['social/requests', 'social/notifications', 'social/friends', 'social/profile/ines/', 'social/search/ines']);
+  assert.deepEqual(await old('waiting'), ['social/requests', 'social/notifications']);
+});
