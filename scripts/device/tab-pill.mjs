@@ -122,7 +122,7 @@ await use(async () => {
   // The 3D body.
   go('/');
   await wait(1500);
-  const title = await scrollTo(/^Muscles trained$/, 0.4, 0.3);
+  const title = await scrollTo(/^Muscles trained$/, 0.4, 0.45);
   await wait(4000);
   // The thighs: a tap there once left legs at the side of the card, with nothing that said how to get back.
   sh('input', 'tap', String(Math.round(W * 0.46)), String(Math.round(title.y1 + H * 0.29)));

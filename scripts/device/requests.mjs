@@ -70,11 +70,15 @@ await use(async () => {
   go('/social/u/priyawaits');
   await find(/^Add friend$/);
   reached(3000, false);
-  tap(await find(/^Add friend$/));
-  for (const end = Date.now() + 20_000; Date.now() < end; await wait(300)) expect(!seen().some(like(/^Requested$/)), 'a request the server never had reads as sent');
-  await find(/^Add friend$/);
-  picture('not-sent');
-  reached(3000, true);
+  try {
+    tap(await find(/^Add friend$/));
+    for (const end = Date.now() + 20_000; Date.now() < end; await wait(300)) expect(!seen().some(like(/^Requested$/)), 'a request the server never had reads as sent');
+    await find(/^Add friend$/);
+    picture('not-sent');
+  } finally {
+    // The checks after this one need the server.
+    reached(3000, true);
+  }
   tap(await find(/^Add friend$/, { ms: 120_000 }));
   let on = false;
   for (const end = Date.now() + 60_000; ; await wait(100)) {

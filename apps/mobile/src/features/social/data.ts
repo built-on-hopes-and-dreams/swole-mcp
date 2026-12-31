@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
   achievementsResponseSchema,
@@ -231,6 +231,7 @@ function useRelation<V, R>(name: string, call: (v: V, signal: AbortSignal) => Pr
       const now = landed?.(v, r);
       if (now) show(now);
     },
+    // Not waited for: the change is over once the server answered or could not be reached, however long the lists then take.
     onSettled: () => void qc.invalidateQueries({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' }),
   });
 }
@@ -305,6 +306,12 @@ export function useCheer() {
 export const useComments = (key: string) =>
   useQuery({ queryKey: k.comments(key), queryFn: () => api(`/v1/social/items/${enc(key)}/comments`, commentsResponseSchema), select: (d) => d.comments, ...fresh });
 
+/** A change that landed is over once its list shows it. One that failed is over at once: the list may be as far out of reach. */
+const readAgain = (qc: QueryClient, queryKey: QueryKey) => (_r: unknown, error: unknown) => {
+  const read = qc.invalidateQueries({ queryKey });
+  return error ? undefined : read;
+};
+
 export function useAddComment(key: string) {
   const qc = useQueryClient();
   const edit = useEditItem();
@@ -313,7 +320,7 @@ export function useAddComment(key: string) {
     meta: { said: true },
     mutationFn: (body: string) => api(`/v1/social/items/${enc(key)}/comments`, z.object({ id: z.string() }), json('POST', { body })),
     onSuccess: () => edit(key, (i) => ({ ...i, comments: i.comments + 1 })),
-    onSettled: () => qc.invalidateQueries({ queryKey: k.comments(key) }),
+    onSettled: readAgain(qc, k.comments(key)),
   });
 }
 
@@ -324,7 +331,7 @@ export function useDeleteComment(key: string) {
     mutationKey: ['social', 'uncomment', key],
     mutationFn: (id: string) => api(`/v1/social/comments/${enc(id)}`, ok, { method: 'DELETE' }),
     onSuccess: () => edit(key, (i) => ({ ...i, comments: Math.max(0, i.comments - 1) })),
-    onSettled: () => qc.invalidateQueries({ queryKey: k.comments(key) }),
+    onSettled: readAgain(qc, k.comments(key)),
   });
 }
 
@@ -339,7 +346,7 @@ export function useRemoveCheer(key: string) {
     mutationKey: ['social', 'uncheer', key],
     mutationFn: (userId: string) => api(`/v1/social/items/${enc(key)}/cheers/${enc(userId)}`, ok, { method: 'DELETE' }),
     onSuccess: () => edit(key, (i) => ({ ...i, cheers: Math.max(0, i.cheers - 1) })),
-    onSettled: () => qc.invalidateQueries({ queryKey: k.cheerers(key) }),
+    onSettled: readAgain(qc, k.cheerers(key)),
   });
 }
 
@@ -351,7 +358,7 @@ export function useAnswerTag() {
   return useMutation({
     mutationKey: ['social', 'tag'],
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) => api(`/v1/social/tags/${enc(id)}`, ok, json('POST', { accept })),
-    onSettled: () => qc.invalidateQueries({ queryKey: k.notifications }),
+    onSettled: readAgain(qc, k.notifications),
   });
 }
 
@@ -370,7 +377,7 @@ export function useMarkRead() {
     // Not a change the user made.
     meta: { said: true },
     mutationFn: (ids?: string[]) => api('/v1/social/notifications/read', ok, json('POST', ids ? { ids } : {})),
-    onSettled: () => qc.invalidateQueries({ queryKey: k.notifications }),
+    onSettled: readAgain(qc, k.notifications),
   });
 }
 
@@ -391,6 +398,6 @@ export function useSetReportStatus() {
   return useMutation({
     mutationKey: ['social', 'admin', 'report'],
     mutationFn: ({ id, status }: { id: string; status: string }) => api(`/v1/admin/reports/${enc(id)}`, ok, json('PATCH', { status })),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['social', 'admin'] }),
+    onSettled: readAgain(qc, ['social', 'admin']),
   });
 }

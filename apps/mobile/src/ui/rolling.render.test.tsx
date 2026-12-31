@@ -13,7 +13,7 @@ const LINE = 31;
 const reads = (r: ReactTestRenderer) =>
   r.root
     .findAll((n) => typeof n.type === 'string' && ((n.type as string) === 'Animated.View' || (n.children.length === 1 && typeof n.children[0] === 'string' && n.children[0].length === 1 && ![n.props.style].flat().some((s) => s?.opacity === 0))))
-    .map((n) => ((n.type as unknown) === 'Animated.View' ? String(Math.round(-[n.props.style].flat().find((s: object) => 'transform' in s).transform[0].translateY / LINE) % 10) : n.children[0]))
+    .map((n) => ((n.type as unknown) === 'Animated.View' ? String(Math.round(-([n.props.style].flat() as { transform?: { translateY: number }[] }[]).find((x) => x.transform)!.transform![0]!.translateY / LINE) % 10) : n.children[0]))
     .join('');
 
 for (const calm of [false, true])
