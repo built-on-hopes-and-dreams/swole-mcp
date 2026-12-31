@@ -1,5 +1,10 @@
 [
   {
+    "id": 22,
+    "date": "2026-12-31",
+    "items": ["Your invite link can be tapped in any chat: it opens your profile in Swole, or gets the app"]
+  },
+  {
     "id": 21,
     "date": "2026-12-31",
     "items": ["A routine's page shows how far you are: this week's workouts, or the whole plan when it has an end", "Strength draws each lift from your second workout on"]

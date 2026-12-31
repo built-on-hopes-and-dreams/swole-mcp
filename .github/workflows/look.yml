@@ -75,7 +75,7 @@ jobs:
           npm run build -w @swole/api
           cat > "$RUNNER_TEMP/api.sh" <<EOF
           cd "$GITHUB_WORKSPACE/apps/api"
-          export PORT=3000 PUBLIC_URL=http://127.0.0.1:3000 SUPABASE_URL="$EXPO_PUBLIC_SUPABASE_URL" SUPABASE_PUBLISHABLE_KEY="$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          export PORT=3000 PUBLIC_URL=http://127.0.0.1:3000 RELEASE_URL="$EXPO_PUBLIC_RELEASE_URL" SUPABASE_URL="$EXPO_PUBLIC_SUPABASE_URL" SUPABASE_PUBLISHABLE_KEY="$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
           export SUPABASE_SECRET_KEY="$SECRET_KEY" DATABASE_URL="postgres://swole_api:$password@127.0.0.1:54322/postgres"
           exec node --enable-source-maps dist/server.js >> "$RUNNER_TEMP/api.log" 2>&1
           EOF

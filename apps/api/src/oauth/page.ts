@@ -1,8 +1,8 @@
 // The consent page agents' sign-in lands on (ADR 0026). Plain HTML, CSS and JS served by the API:
 // no build step, no third-party scripts. Colours and type follow the app's Volt theme (VOLT_COLORS in packages/shared, ADR 0032, 0038).
-import { AGENT_SCOPES, SCOPE_LABELS, SCOPE_REQUIRES, VOLT_COLORS, VOLT_TINT, themeColors } from '@swole/shared';
+import { AGENT_SCOPES, SCOPE_LABELS, SCOPE_REQUIRES } from '@swole/shared';
+import { PAGE_CSS, esc } from '../web/page.js';
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export function consentHtml(cfg: { supabaseUrl: string; publishableKey: string; publicUrl: string }): string {
   const scopes = AGENT_SCOPES.map(
@@ -58,26 +58,10 @@ export function consentHtml(cfg: { supabaseUrl: string; publishableKey: string; 
 </body>
 </html>`;
 }
-
-/** Volt's palette, lines and glow from the shared theme framework (ADR 0038). */
-const C = themeColors(VOLT_COLORS, VOLT_TINT);
-
-export const CONSENT_CSS = `:root{--canvas:${C.canvas};--surface:${C.surface};--raised:${C.raised};--line:${C.line};--edge:${C.edge};--ink:${C.ink};--muted:${C.inkMuted};--accent:${C.accent};--accent-end:${C.accentEnd};--glow:${C.glow};--gradient:115deg;--glow-sm:8px;--glow-md:14px;--glow-lg:22px;--stroke:1.5px;--on-accent:${C.onAccent};--danger:${C.danger}}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",Roboto,system-ui,sans-serif}
-main{max-width:440px;margin:0 auto;padding:40px 24px 64px}
-.brand{font:900 22px/1 Barlow,"Segoe UI",Roboto,system-ui,sans-serif;color:var(--accent);margin:0 0 40px}
-.kicker{font:700 12px/1 Barlow,"Segoe UI",Roboto,system-ui,sans-serif;color:var(--accent);margin:0 0 8px}
-h1{font-size:32px;line-height:1.06;margin:0 0 8px;font-weight:900}
-.muted{color:var(--muted)}.small{font-size:13px}
+export const CONSENT_CSS = `${PAGE_CSS}
 label{display:block;margin:0 0 16px;font-size:14px;color:var(--muted)}
 input[type=email],input[type=password]{display:block;width:100%;margin-top:6px;padding:12px;border:var(--stroke) solid var(--edge);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
 input[type=email]:focus,input[type=password]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 var(--glow-md) var(--glow)}
-button{display:block;width:100%;padding:16px;border:0;border-radius:8px;background:linear-gradient(var(--gradient),var(--accent),var(--accent-end));box-shadow:0 0 var(--glow-lg) var(--glow);color:var(--on-accent);font:700 15px/1 inherit;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
-button:active{background:var(--accent-end);box-shadow:0 0 var(--glow-sm) var(--glow)}
-button.secondary{background:transparent;box-shadow:none;color:var(--ink);border:var(--stroke) solid var(--edge)}
-button.secondary:active{background:var(--raised);border-color:var(--ink)}
-button:disabled{opacity:.45;box-shadow:none;cursor:default}
 #google{margin:24px 0}
 .scope{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line);margin:0;color:var(--ink)}
 .scope input{appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0;border:var(--stroke) solid var(--edge);border-radius:16px;background:transparent;cursor:pointer;transition:background .2s,border-color .2s}

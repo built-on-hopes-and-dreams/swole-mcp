@@ -9,6 +9,7 @@ import {
   notificationItemSchema,
   placesOf,
   parseInvite,
+  inviteAppLink,
   inviteLink,
   privacySettingsSchema,
   recordsBoard,
@@ -173,11 +174,16 @@ test('defaults are private, and body data and stats are only for you', () => {
   assert.equal(privacySettingsSchema.safeParse({ ...DEFAULT_PRIVACY, audiences: { ...DEFAULT_PRIVACY.audiences, body: 'everyone' } }).success, false);
 });
 
-test('invite links round trip, and anything else is not an invite', () => {
-  assert.equal(parseInvite(inviteLink('swole_boi')), 'swole_boi');
-  assert.equal(parseInvite('/u/Swole_Boi?ref=qr'), 'swole_boi');
-  assert.equal(parseInvite('swole://workout/123'), null);
-  assert.equal(parseInvite('swole://u/'), null);
+test('an invite is a page on our address, and both kinds of link lead to the same person', () => {
+  const api = 'https://api.example';
+  assert.equal(inviteLink('swole_boi', api, null), 'https://api.example/u/swole_boi');
+  assert.equal(inviteLink('swole_boi', api, 'https://swole.example'), 'https://swole.example/u/swole_boi');
+  for (const link of [inviteLink('swole_boi', api, null), inviteAppLink('swole_boi'), '/u/Swole_Boi?ref=qr', 'u/swole_boi', ' HTTPS://API.example/u/swole_boi/ '])
+    assert.equal(parseInvite(link, api, null), 'swole_boi', link);
+  assert.equal(parseInvite('https://api.example/u/sam', api, 'https://swole.example'), 'sam', 'shared before the site moved');
+  assert.equal(parseInvite('https://swole.example/u/sam', api, 'https://swole.example'), 'sam');
+  for (const link of ['swole://workout/123', 'swole://u/', 'swole://u/a%20b', 'https://other.example/u/sam', 'https://u/sam', 'https://api.example.evil.example/u/sam', 'hello'])
+    assert.equal(parseInvite(link, api, null), null, link);
 });
 
 test('a notification without a tag reads tagStatus as null', () => {

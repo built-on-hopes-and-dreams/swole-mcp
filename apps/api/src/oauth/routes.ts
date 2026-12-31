@@ -4,17 +4,11 @@ import { bearer, isAgentToken, unchecked } from '../auth/plugin.js';
 import type { TokenVerifier } from '../auth/verify.js';
 import { ScopeRequiresError, type AccessStore } from '../agents/store.js';
 import { GatewayError, type OAuthGateway } from './gateway.js';
+import { pageHeaders } from '../web/page.js';
 import { CONSENT_CSS, CONSENT_JS, consentHtml } from './page.js';
 
 const security = (reply: FastifyReply, supabaseUrl: string) =>
-  reply
-    .header(
-      'content-security-policy',
-      `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' ${supabaseUrl}; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
-    )
-    .header('x-frame-options', 'DENY')
-    .header('referrer-policy', 'no-referrer')
-    .header('cache-control', 'no-store');
+  pageHeaders(reply, `script-src 'self'; img-src 'self' https: data:; connect-src 'self' ${supabaseUrl}`).header('cache-control', 'no-store');
 
 /**
  * Agents' sign-in (ADR 0026). Supabase's OAuth server sends the browser to Site URL + /oauth/consent
@@ -25,7 +19,7 @@ export const oauthRoutes =
   (o: { verify: TokenVerifier; gateway: OAuthGateway; store: AccessStore; supabaseUrl: string; publishableKey: string; publicUrl: string }): FastifyPluginAsync =>
   async (app) => {
     const html = consentHtml({ supabaseUrl: o.supabaseUrl, publishableKey: o.publishableKey, publicUrl: o.publicUrl });
-    app.get('/oauth/consent', async (_req, reply) => security(reply, o.supabaseUrl).type('text/html; charset=utf-8').send(html));
+    app.get('/oauth/consent', async (_req, reply) => security(reply, o.supabaseUrl).send(html));
     app.get('/oauth/consent.js', async (_req, reply) => reply.type('text/javascript; charset=utf-8').header('cache-control', 'no-cache').send(CONSENT_JS));
     app.get('/oauth/consent.css', async (_req, reply) => reply.type('text/css; charset=utf-8').header('cache-control', 'no-cache').send(CONSENT_CSS));
 

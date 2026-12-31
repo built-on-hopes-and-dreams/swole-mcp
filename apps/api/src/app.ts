@@ -1,4 +1,5 @@
 import Fastify, { type FastifyPluginAsync } from 'fastify';
+import { INVITE_SITE } from '@swole/shared';
 import { env } from './env.js';
 import { protectedScope } from './auth/plugin.js';
 import { sameProtocol } from './auth/protocol.js';
@@ -25,6 +26,8 @@ import { accountRoutes, type AccountAdmin } from './account/routes.js';
 import { swoleGptImport } from './swolegpt/import.js';
 import { swoleGptPublicRoutes, swoleGptRoutes } from './swolegpt/routes.js';
 import { swoleGptSource, type Source } from './swolegpt/source.js';
+import { inviteRoutes, newestApp } from './invite/routes.js';
+import { webRoutes } from './web/routes.js';
 import { supabaseAccountAdmin } from './supabase.js';
 
 export interface AppDeps {
@@ -43,6 +46,9 @@ export interface AppDeps {
   admins: ReadonlySet<string>;
   /** SwoleGPT, to bring an account over from; null while that is closed. */
   swoleGpt: Source | null;
+  /** Where the newest Android build can be downloaded. */
+  newestApp: () => Promise<string>;
+  inviteSite: string | null;
   publicUrl: string;
   supabaseUrl: string;
   publishableKey: string;
@@ -63,6 +69,8 @@ export const defaultDeps = (db: () => Db = () => database(env.databaseUrl)): App
   accounts: supabaseAccountAdmin(),
   admins: env.adminUserIds,
   swoleGpt: env.swoleGptUrl ? swoleGptSource({ address: env.swoleGptUrl, publicUrl: env.publicUrl, fetch }) : null,
+  newestApp: newestApp(env.releaseUrl, fetch),
+  inviteSite: INVITE_SITE,
   publicUrl: env.publicUrl,
   supabaseUrl: env.supabaseUrl,
   publishableKey: env.supabasePublishableKey,
@@ -77,6 +85,8 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
 
   // Public
   app.register(healthRoutes(d.db));
+  app.register(webRoutes);
+  app.register(inviteRoutes({ publicUrl: d.publicUrl, site: d.inviteSite, app: d.newestApp }));
   // Agents: the MCP endpoint checks its own tokens (it must answer the OAuth challenge), and the
   // consent page is where the user signs in to approve one (ADR 0026).
   app.register(mcpRoutes({ verify: d.verifyToken, resolve, db: d.db, publicUrl: d.publicUrl, supabaseUrl: d.supabaseUrl }));

@@ -4,7 +4,8 @@ import { router } from 'expo-router';
 import { Share, View } from 'react-native';
 import { CameraView } from 'expo-camera';
 import QRCode from 'react-native-qrcode-svg';
-import { inviteLink, parseInvite } from '@swole/shared';
+import { inviteAppLink, inviteLink, parseInvite } from '@swole/shared';
+import { env } from '../../../../lib/env';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
@@ -13,16 +14,16 @@ import { Tabs } from '../../../../ui/Tabs';
 import { Body, Label } from '../../../../ui/Text';
 
 /**
- * Add a friend in person (S12): show your code, or scan theirs. The code is a swole://u/<username>
- * link, so a phone camera opens Swole on the profile too. Works even when search is turned off.
+ * Add a friend in person (S12): show your code, or scan theirs. The code opens the profile straight in
+ * Swole, from any phone camera; the link you share is a page anyone can open (ADR 0111). Works even when search is turned off.
  */
 export default function QrCode() {
   const t = useTheme();
   const { profile } = useProfile();
   // Dark on light in every theme: many cameras can't read the reverse.
   const [ink, paper] = t.scheme === 'dark' ? [t.colors.canvas, t.colors.ink] : [t.colors.ink, t.colors.surface];
+  const { username } = profile;
   const [tab, setTab] = useState<'mine' | 'scan'>('mine');
-  const link = profile.username ? inviteLink(profile.username) : null;
 
   return (
     <Screen title="Add in person">
@@ -36,13 +37,13 @@ export default function QrCode() {
       />
       <View style={{ marginTop: t.space.lg, gap: t.space.md }}>
         {tab === 'mine' ? (
-          link ? (
+          username ? (
             <>
-              <View style={{ alignSelf: 'center', padding: t.space.md, backgroundColor: paper, borderRadius: t.radius.lg }} accessibilityLabel={`QR code for @${profile.username}`}>
-                <QRCode value={link} size={220} color={ink} backgroundColor={paper} />
+              <View style={{ alignSelf: 'center', padding: t.space.md, backgroundColor: paper, borderRadius: t.radius.lg }} accessibilityLabel={`QR code for @${username}`}>
+                <QRCode value={inviteAppLink(username)} size={220} color={ink} backgroundColor={paper} />
               </View>
-              <Label style={{ alignSelf: 'center' }}>@{profile.username}</Label>
-              <GhostButton label="Share invite link" glyph="share" onPress={() => void Share.share({ message: `Add me on Swole: ${link}` })} />
+              <Label style={{ alignSelf: 'center' }}>@{username}</Label>
+              <GhostButton label="Share invite link" glyph="share" onPress={() => void Share.share({ message: `Add me on Swole: ${inviteLink(username, env.apiBaseUrl)}` })} />
             </>
           ) : (
             <Body tone="muted">Pick a username in your account first.</Body>
@@ -70,7 +71,7 @@ function Scanner() {
           barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
           onBarcodeScanned={({ data }) => {
             if (done.current) return;
-            const username = parseInvite(data);
+            const username = parseInvite(data, env.apiBaseUrl);
             if (!username) return setWrong(true);
             done.current = true;
             router.replace({ pathname: '/social/u/[username]', params: { username } });

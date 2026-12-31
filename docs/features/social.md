@@ -28,8 +28,10 @@ Private or public accounts, mutual friends by request, per-kind privacy audience
 - The heart and the Network tab show one count (`waitingCount`): requests until answered, the rest until read; long-press a finished set to share it; who sees a workout is chosen in the end-workout sheet (radio rows, ADR 0039, 0045) and on the recap.
 
 - Requests, friendships and what friends did reach an open app by the live `social` event, sent by database triggers (ADR 0105).
+- An invite is a page on our address, `/u/<username>` (`apps/api/src/invite/*`, ADR 0111): it opens the profile in Swole or gets the app, and says nothing about the account. The QR code still holds `swole://u/<username>`.
 
 ## Gotchas
+- Links' address is `INVITE_SITE` (shared `social.ts`); null is the API's own. Moving to a domain is that one line, with the domain pointed at the API: links shared before are sent on, so the API's address has to stay up.
 - Sheets render outside the QueryClient: pass data and callbacks in, run mutations in the screen.
 - Push data carries `path` (what NotificationsHost opens), not a URL.
 - The phone's push token: `mobile/src/features/social/pushRegistration.ts` sends it to `PUSH_TOKEN_PATH` (shared `sync.ts`, the one place both sides take the address from) after the sync that registers the phone, again on a new connection, when the app comes to the front, when notifications are allowed and after a failure, until it was taken, and null before a sign-out. Until Dec 30 the app called an address the server had dropped with the relational model (ADR 0047), so no phone was registered. Whether Google then delivers rests on the Firebase key kept at Expo (docs/ci-cd.md): the deploy says whether it is there, and the API's log says what became of each push, from its receipt (ADR 0105).

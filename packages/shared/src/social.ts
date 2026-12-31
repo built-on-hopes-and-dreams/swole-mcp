@@ -644,12 +644,23 @@ export type CopySource = z.infer<typeof copySourceSchema>;
 
 export const tagAnswerSchema = z.object({ accept: z.boolean() });
 
-/** QR code and invite link payload (S12): swole://u/<username>. */
+/**
+ * Where invite links live (ADR 0111): Swole's own web address once it has one, such as `https://swole.example`. Until then null:
+ * they are on the API's address. Links already shared stay on the old address, which sends them on to this one.
+ */
+export const INVITE_SITE: string | null = null;
+
+/** The page of someone's invite, on Swole's site or the API's address (S12). It says who invited you, opens the app, or gets it. */
 export const INVITE_PATH_PREFIX = 'u/';
-export const inviteLink = (username: string) => `swole://${INVITE_PATH_PREFIX}${username}`;
-export function parseInvite(raw: string): string | null {
-  const path = raw.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^\/+/, '');
-  if (!path.startsWith(INVITE_PATH_PREFIX)) return null;
-  const name = path.slice(INVITE_PATH_PREFIX.length).split(/[/?#]/)[0]!.toLowerCase();
+export const inviteLink = (username: string, apiUrl: string, site: string | null = INVITE_SITE) => `${site ?? apiUrl}/${INVITE_PATH_PREFIX}${username}`;
+/** The same profile straight in the app: what the page's button and the QR code hold. */
+export const inviteAppLink = (username: string) => `swole://${INVITE_PATH_PREFIX}${username}`;
+
+/** Whose invite a link is: the app's own kind, a path inside the app, or a page on one of our addresses. Null for anything else. */
+export function parseInvite(raw: string, apiUrl: string, site: string | null = INVITE_SITE): string | null {
+  const link = raw.trim();
+  const ours = ['swole://', `${apiUrl}/`, ...(site ? [`${site}/`] : []), '/', ''].find((start) => link.toLowerCase().startsWith(`${start}${INVITE_PATH_PREFIX}`.toLowerCase()));
+  if (ours === undefined) return null;
+  const name = link.slice(ours.length + INVITE_PATH_PREFIX.length).split(/[/?#]/)[0]!.toLowerCase();
   return USERNAME_PATTERN.test(name) ? name : null;
 }

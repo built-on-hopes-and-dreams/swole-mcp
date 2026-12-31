@@ -29,6 +29,7 @@ test('render.yaml is the one place the service, its branch and the Supabase proj
   assert.equal(s.plain.SUPABASE_URL, `https://${s.ref}.supabase.co`);
   assert.throws(() => readSettings('services: []'));
   assert.throws(() => readSettings('services: [{ name: a, envVars: [{ key: SUPABASE_URL, value: "https://a.b" }, { key: X }] }]'), /value or sync/);
+  assert.equal(s.plain.RELEASE_URL, LATEST, 'an invite downloads what the app reads');
   assert.deepEqual(appEnv(s, 'https://api.example'), { EXPO_PUBLIC_API_BASE_URL: 'https://api.example', EXPO_PUBLIC_SUPABASE_URL: s.plain.SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: s.plain.SUPABASE_PUBLISHABLE_KEY, EXPO_PUBLIC_RELEASE_URL: LATEST });
 });
 

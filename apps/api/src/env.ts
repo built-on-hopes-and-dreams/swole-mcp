@@ -25,6 +25,8 @@ export const env = {
   adminUserIds: new Set<string>(String(process.env.ADMIN_USER_IDS ?? '').split(',').map((s: string) => s.trim()).filter(Boolean)),
   /** SwoleGPT's API (no trailing slash), to bring accounts over from. Unset: that is closed (packages/shared SWOLEGPT_OPEN). */
   swoleGptUrl: (process.env.SWOLEGPT_URL ?? '').replace(/\/+$/, ''),
+  /** What the newest Android build is (`latest.json`, ADR 0085): an invite's page sends people to its file. Required (`requireEnv`). */
+  releaseUrl: process.env.RELEASE_URL ?? '',
   /** Optional: only if push security is turned on for the Expo project. */
   expoAccessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
 };
@@ -40,6 +42,7 @@ export function requireEnv(): void {
     ['SUPABASE_SECRET_KEY', env.supabaseSecretKey],
     ['PUBLIC_URL', env.publicUrl],
     ['DATABASE_URL', env.databaseUrl],
+    ['RELEASE_URL', env.releaseUrl],
   ]
     .filter(([, v]) => !v)
     .map(([k]) => k);

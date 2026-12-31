@@ -24,3 +24,5 @@ services:
         sync: false # swole_api through the Supavisor pooler (transaction mode), made and set by the pipeline (api-login.mjs)
       - key: PUBLIC_URL
         sync: false # the service's own https address, set by the pipeline (api.mjs)
+      - key: RELEASE_URL # the newest Android build, as the app reads it (scripts/deploy/release.mjs LATEST)
+        value: https://github.com/built-on-hopes-and-dreams/swole-mcp/releases/latest/download/latest.json
