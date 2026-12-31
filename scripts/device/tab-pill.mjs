@@ -179,8 +179,8 @@ await use(async () => {
   const started = await find(/^(Start workout|End)$/i, { ms: 20_000 });
   if (/start/i.test(started.text || started.says)) tap(started);
   await wait(2500);
-  // Home says so with its own button; every other tab has the bar.
-  go('/library');
+  // Home says so with its own button; every other tab has the bar. Progress is longer than any phone.
+  go('/progress');
   await wait(2500);
   up(0.4);
   await wait(1500);

@@ -4,7 +4,7 @@
  * body, opens and leaves it many times, and fails if the app ends, freezes or never shows a body.
  *   node scripts/device/drive.mjs <folder for the pictures>
  */
-import { H, W, alive, drag, find, go, like, memory, open, picture, scrollTo, seen, sh, since, tap, use, wait, words } from './phone.mjs';
+import { H, W, alive, density, drag, find, go, like, memory, open, picture, scrollTo, seen, sh, since, sized, tap, use, wait, words } from './phone.mjs';
 
 const BODY = /^3D body[.,]/;
 const FAILED = /3D body (couldn't start|is off)/;
@@ -138,11 +138,14 @@ await use(async () => {
   picture('home-after-a-sideways-swipe');
   if (!seen().some(like(/^(Last 14 days|Muscles trained.*)$/i))) faults.push('a sideways swipe on Home left it');
   await show('library', '/library');
+  // With larger text it is longer than the phone.
+  await sized(density(), '1.5');
   const cards = words();
   drag(W * 0.35, H * 0.6, W * 0.35, H * 0.25, 400);
   await wait(1200);
   picture('library-scrolled-from-a-card');
   if (words() === cards) faults.push('Library did not scroll from a card');
+  await sized(density(), '1.0');
   await show('progress', '/progress');
   await show('lift', '/progress/lift?id=cat-bench');
   await show('food-trends', '/diet/trends');
