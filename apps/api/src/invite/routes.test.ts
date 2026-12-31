@@ -18,6 +18,8 @@ test("an invite's page names the person, opens them in the app, gets the app, an
   assert.match(res.body, /href="swole:\/\/u\/swole_boi">Open in Swole/);
   assert.match(res.body, /href="\/get">Get the app/);
   assert.match(String(res.headers['content-security-policy']), /default-src 'none'/);
+  assert.equal((await a.inject('/u/swole_boi/')).body, res.body);
+  assert.equal((await a.inject({ method: 'HEAD', url: '/u/swole_boi' })).statusCode, 200);
   const image = res.body.match(/og:image" content="https:\/\/api\.example([^"]+)"/)![1]!;
   for (const path of [image, res.body.match(/stylesheet" href="([^"]+)"/)![1]!]) assert.equal((await a.inject(path)).statusCode, 200, path);
 });
@@ -33,7 +35,7 @@ test('a phone the app has no build for is told so, with nothing to press that do
 test('only a username makes an invite, and nothing in the address reaches the page', async (t) => {
   const a = app();
   t.after(() => a.close());
-  for (const name of ['a', '%3Cscript%3Ealert(1)%3C%2Fscript%3E', 'x%22onload%3D', '1abc', 'a'.repeat(21), 'a%0Ab%0Ac']) {
+  for (const name of ['', 'sam/more', 'a'.repeat(300), 'a', '%3Cscript%3Ealert(1)%3C%2Fscript%3E', 'x%22onload%3D', '1abc', 'a'.repeat(21), 'a%0Ab%0Ac']) {
     const res = await a.inject(`/u/${name}`);
     assert.equal(res.statusCode, 404, name);
     assert.match(res.body, /This invite link isn&#39;t complete/);

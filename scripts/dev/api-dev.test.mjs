@@ -37,7 +37,7 @@ function turboApi(port, run) {
     env: {
       ...process.env, GITHUB_ACTIONS: undefined, PORT: String(port), HOST: '127.0.0.1', [DEV_RUN]: run,
       // What the API refuses to start without (requireEnv); nothing here is reached.
-      PUBLIC_URL: `http://127.0.0.1:${port}`, DATABASE_URL: 'postgres://swole_api:x@127.0.0.1:1/postgres', SUPABASE_URL: 'http://127.0.0.1:1', SUPABASE_PUBLISHABLE_KEY: 'x', SUPABASE_SECRET_KEY: 'x',
+      PUBLIC_URL: `http://127.0.0.1:${port}`, DATABASE_URL: 'postgres://swole_api:x@127.0.0.1:1/postgres', SUPABASE_URL: 'http://127.0.0.1:1', SUPABASE_PUBLISHABLE_KEY: 'x', SUPABASE_SECRET_KEY: 'x', RELEASE_URL: 'http://127.0.0.1:1/latest.json',
       TURBO_TELEMETRY_DISABLED: '1', TURBO_NO_UPDATE_NOTIFIER: '1' },
   });
   closeSync(out);

@@ -36,8 +36,9 @@ export const inviteRoutes =
     const site = o.site ?? o.publicUrl;
     const html = (reply: FastifyReply) => pageHeaders(reply, "img-src 'self'").header('cache-control', 'no-cache');
 
-    app.get<{ Params: { username: string } }>('/u/:username', async (req, reply) => {
-      const username = req.params.username.toLowerCase();
+    // Everything under /u/ is an invite, or a broken one that says so: a chat may cut a link short or end it with a slash.
+    app.get<{ Params: { '*': string } }>('/u/*', async (req, reply) => {
+      const username = req.params['*'].replace(/\/$/, '').toLowerCase();
       if (!USERNAME_PATTERN.test(username)) return html(reply).code(404).send(brokenInviteHtml(site));
       if (o.site && req.host !== new URL(o.site).host) return reply.redirect(inviteLink(username, o.publicUrl, o.site), 301);
       return html(reply)
