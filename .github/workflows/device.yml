@@ -96,12 +96,12 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         working-directory: apps/mobile/android
         run: |
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/app.apk"
           # And the build after it, the same app with a higher number, for the install round to put over the first.
           grep -qE '^ *versionCode 1$' app/build.gradle
           sed -i -E 's/^( *)versionCode 1$/\1versionCode 2/' app/build.gradle
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/app-2.apk"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.built.outputs.cache-hit != 'true'
@@ -134,7 +134,7 @@ jobs:
           npx expo prebuild --platform android --no-install
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
           cd android
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/live.apk"
           cd "$GITHUB_WORKSPACE" && rm -rf "$RUNNER_TEMP/live"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
