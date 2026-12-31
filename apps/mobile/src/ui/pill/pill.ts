@@ -21,8 +21,9 @@ const rests = (away: boolean) => pillRests.setState({ away });
 /** The tab whose page moves the pill. The others stay in memory, and one that was left in full swing goes on scrolling. */
 const openTab = makeMutable<TabName | null>(null);
 const state = makeMutable<PillScroll>({ hidden: false, turn: 0 });
-/** For someone who hears the screen or asked for less motion it never goes. */
+/** For someone who hears the screen or asked for less motion it never goes; and the same for React, since every page's end then keeps its room. */
 const stays = makeMutable(false);
+export const pillStays = createStore<{ always: boolean }>(() => ({ always: false }));
 
 const put = (next: PillScroll) => {
   'worklet';
@@ -37,7 +38,7 @@ const put = (next: PillScroll) => {
   state.value = next;
 };
 
-/** `tab`'s page is at `y` of `end`. */
+/** `tab`'s page is at `y` of `end`, without the room it may keep for the pill. */
 export const pageAt = (tab: TabName, y: number, end: number) => {
   'worklet';
   if (tab === openTab.value && !stays.value) put(scrolled(state.value, y, end));
@@ -63,6 +64,7 @@ const reasons = { hears: false, calm: false };
 const keep = (who: keyof typeof reasons) => (on: boolean) => {
   reasons[who] = on;
   stays.value = reasons.hears || reasons.calm;
+  pillStays.setState({ always: stays.value });
   if (stays.value) showPill();
 };
 

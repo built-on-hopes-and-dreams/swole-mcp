@@ -11,7 +11,7 @@ export interface PillScroll {
 /** Down this far before it goes, up this far before it comes back: a finger that only rests moves less. */
 export const GOES_PX = 28;
 export const COMES_PX = 10;
-/** At the top it always stands there. */
+/** This close to a page's top it always stands there, and this close to its end it is always away: the end keeps no room for it. */
 export const TOP_PX = 8;
 /** A page that moves less than this has nothing to make room for. */
 export const LEAST_PX = 96;
@@ -21,6 +21,7 @@ export function scrolled(was: PillScroll, y: number, end: number): PillScroll {
   'worklet';
   const at = Math.max(0, Math.min(y, end));
   if (end < LEAST_PX || at <= TOP_PX) return { hidden: false, turn: at };
+  if (at >= end - TOP_PX) return { hidden: true, turn: at };
   if (was.hidden) {
     const turn = Math.max(was.turn, at);
     return turn - at >= COMES_PX ? { hidden: false, turn: at } : { hidden: true, turn };

@@ -50,6 +50,8 @@ export function Screen({ children, title, mark, about, action, root, footer, doc
   const hidden = foot ? rest - t.space.md : 0;
   const lift = useKeyboardLift(hidden);
   const [footerHeight, setFooterHeight] = useState(0);
+  // What the page's end keeps free, a gap more: a footer has that gap in it already, where the page fades out over its buttons.
+  const below = foot ? Math.max(0, footerHeight - (dock ? 0 : t.space.lg)) : Math.max(overlay, insets.bottom);
   const riding = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value }] }));
   const shrinking = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
   const ofTab = use(TabPage) !== null;
@@ -60,12 +62,12 @@ export function Screen({ children, title, mark, about, action, root, footer, doc
       bottomOffset={fieldClearance({ air: t.space.lg, footer: foot ? footerHeight - hidden : 0 })}
       keyboardShouldPersistTaps="handled"
       refreshControl={pull ? <RefreshControl refreshing={refreshing} progressViewOffset={covered} onRefresh={pull} tintColor={t.colors.inkMuted} colors={[t.colors.accent]} progressBackgroundColor={t.colors.surface} /> : undefined}
-      contentContainerStyle={{ flexGrow: 1, paddingTop: covered + (title ? t.space.lg : t.space.md), paddingBottom: t.space.lg + (foot ? footerHeight : Math.max(overlay, insets.bottom)), ...pad }}
+      contentContainerStyle={{ flexGrow: 1, paddingTop: covered + (title ? t.space.lg : t.space.md), paddingBottom: t.space.lg + below, ...pad }}
     >
       {children}
     </KeypadScrollView>
   ) : (
-    <OverlayInsetProvider value={foot ? footerHeight : Math.max(overlay, insets.bottom)}>
+    <OverlayInsetProvider value={below}>
       <View style={{ flex: 1, paddingTop: covered + (title ? t.space.lg : t.space.md), ...pad }}>{children}</View>
     </OverlayInsetProvider>
   );

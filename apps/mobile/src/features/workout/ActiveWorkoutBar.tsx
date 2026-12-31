@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNow } from '../../lib/useNow';
 import { isTabPath } from '../../navigation/tabs';
 import { PILL_H } from '../../ui/pill/pill';
-import { pillBottom } from '../../ui/pill/room';
+import { pillBottom, pillDrop } from '../../ui/pill/room';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { DOCKED_BAR_HEIGHT, DockedBar } from '../../ui/DockedBar';
 import { Body, Kicker, Label } from '../../ui/Text';
@@ -30,13 +30,19 @@ export function barBottom(path: string, safeBottom: number, gap: number) {
   return isTabPath(path) ? PILL_H + pillBottom(safeBottom, gap) + gap : safeBottom + 2 * gap;
 }
 
-/** How much of a tab page's bottom is covered: by the tabs' pill, or, higher, by the bar docked over it. */
+/** How much of a tab's bottom is covered while the pill stands there: by it, or, higher, by the bar docked over it. */
 const tabSpace = (bar: boolean, safeBottom: number, gap: number) => PILL_H + pillBottom(safeBottom, gap) + (bar ? DOCKED_BAR_HEIGHT + 2 * gap : gap);
 
 /**
+ * How much of a tab page's end stays covered once the pill has gone, as it has at every page's end (ui/pill/hide): nothing, or the bar
+ * that went down into its place. A page whose end the pill does not leave keeps the pill's room itself (ui/pill/TabScrollView).
+ */
+export const tabEnd = (bar: boolean, safeBottom: number, gap: number) => (bar ? tabSpace(true, safeBottom, gap) - pillDrop(gap) : 0);
+
+/**
  * How much of the bottom of the current screen something floating covers, plus a gap: what lists and
- * screens pad by (ui/overlayInset). `of: 'tabs'`: for the tab pages alone, which keep theirs while a
- * screen is open over them, so nothing in them moves as it comes and goes.
+ * screens pad by (ui/overlayInset). `of: 'tabs'`: for the ends of the tab pages alone (`tabEnd`), which keep
+ * theirs while a screen is open over them, so nothing in them moves as it comes and goes.
  */
 export function useBottomSpace(of: 'screen' | 'tabs'): number {
   const t = useTheme();
@@ -44,11 +50,11 @@ export function useBottomSpace(of: 'screen' | 'tabs'): number {
   const path = usePathname();
   const running = useActiveWorkout((s) => !!s.workout);
   const update = useUpdateBar() !== null;
-  const last = useRef(of === 'tabs' ? tabSpace(false, insets.bottom, t.space.sm) : 0);
+  const last = useRef(0);
   if (isDrawerPath(path) || (of === 'tabs' && !isTabPath(path))) return last.current;
   // The update's bar stands on the tabs alone, and never beside a workout's.
   const bar = !barHidden(path, running) || (update && isTabPath(path));
-  last.current = isTabPath(path) ? tabSpace(bar, insets.bottom, t.space.sm) : bar ? insets.bottom + DOCKED_BAR_HEIGHT + 2 * t.space.md : 0;
+  last.current = isTabPath(path) ? (of === 'tabs' ? tabEnd : tabSpace)(bar, insets.bottom, t.space.sm) : bar ? insets.bottom + DOCKED_BAR_HEIGHT + 2 * t.space.md : 0;
   return last.current;
 }
 

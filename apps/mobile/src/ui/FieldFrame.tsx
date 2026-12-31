@@ -117,8 +117,28 @@ const ABOUT_W = 32;
 /** From a box's outer edge to its text. */
 export const FIELD_PAD = 16;
 
+const strokeOf = (t: Theme, s: BoxState) => (s.active || s.error ? t.effects.stroke : t.effects.hairline);
+
+/** The gap all round a filled button that stands in an input's end, and how big that makes it. */
+const BUTTON_GAP = 4;
+export const boxButtonSize = (t: Theme) => controlHeight(t) - 2 * BUTTON_GAP;
+/**
+ * Where a button stands in an input: in the middle of a square as high as the box at its end, so whatever its size it is as far from the
+ * top as from the end and the foot. With several lines of text (`tall`) the square is the box's lower corner. The outline is drawn inside
+ * the box, so its width comes off.
+ */
+export const boxButtonPlace = (t: Theme, s: BoxState, tall: boolean): ViewStyle => ({
+  width: controlHeight(t),
+  height: controlHeight(t),
+  alignItems: 'center',
+  justifyContent: 'center',
+  alignSelf: tall ? 'flex-end' : 'center',
+  marginVertical: -strokeOf(t, s),
+  marginRight: -FIELD_PAD,
+});
+
 export const fieldBoxStyle = (t: Theme, s: BoxState): ViewStyle => {
-  const width = s.active || s.error ? t.effects.stroke : t.effects.hairline;
+  const width = strokeOf(t, s);
   return {
     flexDirection: 'row',
     alignItems: 'center',

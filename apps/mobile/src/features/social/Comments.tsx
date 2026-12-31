@@ -6,6 +6,7 @@ import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { useTransitionReady } from '../../lib/useTransitionReady';
 import { useAgo } from '../../ui/Ago';
 import { BoxInput } from '../../ui/BoxInput';
+import { boxButtonSize } from '../../ui/FieldFrame';
 import { Avatar } from '../../ui/Avatar';
 import { accentFill } from '../../ui/energy';
 import { useDialog } from '../../ui/dialog/DialogHost';
@@ -91,9 +92,8 @@ function Compose({ itemKey, write }: { itemKey: string; write: boolean }) {
         multiline
         look="filled"
         error={add.isError}
-        box={{ alignItems: 'flex-end', paddingRight: t.space.xs }}
-        style={{ fontWeight: '500', alignSelf: 'center', maxHeight: MOST_LINES * LINE_H * fontScale + 2 * t.space.sm }}
-        end={
+        style={{ fontWeight: '500', maxHeight: MOST_LINES * LINE_H * fontScale + 2 * t.space.sm }}
+        button={
           <Pressable
             onPress={send}
             disabled={!ready}
@@ -101,7 +101,7 @@ function Compose({ itemKey, write }: { itemKey: string; write: boolean }) {
             accessibilityLabel={add.isPending ? 'Sending comment' : 'Send comment'}
             accessibilityState={{ disabled: !ready, busy: add.isPending }}
             hitSlop={6}
-            style={({ pressed }) => ({ width: t.space.xl, height: t.space.xl, marginBottom: t.space.xs, borderRadius: t.radius.pill, alignItems: 'center', justifyContent: 'center', ...(ready ? accentFill(t, pressed) : { backgroundColor: t.colors.line }) })}
+            style={({ pressed }) => ({ width: boxButtonSize(t), height: boxButtonSize(t), borderRadius: t.radius.pill, alignItems: 'center', justifyContent: 'center', ...(ready ? accentFill(t, pressed) : { backgroundColor: t.colors.line }) })}
           >
             <Glyph name="arrow.forward" size={18} color={ready ? t.colors.onAccent : t.colors.inkMuted} />
           </Pressable>

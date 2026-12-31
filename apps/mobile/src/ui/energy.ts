@@ -44,6 +44,11 @@ export const edgeFade = (t: Theme, edge: 'top' | 'bottom'): ViewStyle => ({
   backgroundImage: `linear-gradient(${edge === 'top' ? 0 : 180}deg, ${withAlpha(t.colors.canvas, 0)}, ${withAlpha(t.colors.canvas, t.effects.edgeShade)}${edge === 'top' ? ' 50%' : ''})`,
 });
 
+/** The page gone behind what stands at the screen's foot (the phone's own buttons): it fades over the first `fade` px and nothing of it shows below them. */
+export const footFade = (t: Theme, fade: number): ViewStyle => ({
+  backgroundImage: `linear-gradient(180deg, ${withAlpha(t.colors.canvas, 0)}, ${t.colors.canvas} ${fade}px)`,
+});
+
 /** What lifts a thing off the page: a soft shadow under it and a faint light along its top edge. */
 const lift = (t: Pick<Theme, 'colors' | 'effects'>) => `0 ${t.effects.elevation.drop}px ${t.effects.elevation.blur}px ${t.colors.shade}, inset 0 1px 0 ${t.colors.topLight}`;
 

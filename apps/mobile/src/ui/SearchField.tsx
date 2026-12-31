@@ -35,7 +35,7 @@ export function SearchField({
       autoCapitalize="none"
       returnKeyType="search"
       lead={(active) => <Glyph name="search" size={18} color={active ? t.colors.accent : t.colors.inkMuted} />}
-      end={value ? <IconButton glyph="close" size={16} accessibilityLabel="Clear search" onPress={() => onChangeText('')} /> : null}
+      button={value ? <IconButton glyph="close" size={16} accessibilityLabel="Clear search" onPress={() => onChangeText('')} /> : null}
     />
   );
 }

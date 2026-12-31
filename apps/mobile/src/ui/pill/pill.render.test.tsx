@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { TABS } from '../../navigation/tabs';
 import { hasTop, pageAt as page, pillAway, pillRests, showPill, tabOpened, tooShort } from './pill';
-import { nameSize, Pill } from './TabPill';
+import { lightWidth, nameSize, Pill } from './TabPill';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,7 +42,7 @@ test('the lit tab is the open one, wherever the pages last slid', async (t) => {
 test('five buttons of one size, with a waiting count said and shown', async (t) => {
   const { buttons, r } = await pill(t, 2);
   assert.deepEqual(buttons().map((b) => b.props.accessibilityLabel), ['Network, 2 new', 'Lifestyle', 'Dashboard', 'Progress', 'Library']);
-  const looks = buttons().map((b) => JSON.stringify(b.props.style({ pressed: false })));
+  const looks = buttons().map((b) => JSON.stringify(b.props.style));
   assert.equal(new Set(looks).size, 1);
   assert.equal(r.root.findByProps({ accessibilityRole: 'tablist' }).findAll((n) => typeof n.type === 'string' && n.children.includes('2')).length > 0, true);
 });
@@ -97,11 +97,24 @@ test('gone with the page, back when asked, and only a new way down sends it away
   assert.equal(pillAway.value, 0);
 });
 
-test('all five names fit their buttons at any text size, in one size', async (t) => {
+test('all five names stand clear of each other at any screen zoom and text size, in one size', async (t) => {
   const { buttons } = await pill(t, 2);
-  const sizes = (width: number, fontScale: number) => nameSize(12, fontScale, width / 5);
-  // 360 dp wide the names stand at their own size, and grow no further than "Dashboard" has room for.
-  assert.equal(sizes(328, 1), 12);
-  for (const width of [288, 328, 380]) for (const scale of [1, 1.3, 2]) assert.ok(sizes(width, scale) * 4.84 <= width / 5, `${width} dp, text ×${scale}`);
+  // The row of buttons on a phone 360 dp wide, on the narrowest that a screen zoom makes (300) and on a wide one.
+  for (const phone of [300, 320, 360, 432])
+    for (const scale of [0.85, 1, 1.3, 2]) {
+      const cell = (phone - 32) / 5;
+      // "Dashboard", bold, is 4.75 times its size wide; 4.9 with the phone's bold text.
+      assert.ok(cell - nameSize(scale, cell) * 4.9 >= 6, `${phone} dp, text ×${scale}`);
+      assert.ok(cell - lightWidth(cell) >= 6);
+    }
+  assert.ok(nameSize(1.3, 65.6) > nameSize(1, 65.6), 'they grow with the phone’s text');
   assert.equal(new Set(buttons().map((b) => JSON.stringify(b.findAllByProps({ numberOfLines: 1 })[0]!.props.style.fontSize))).size, 1);
+});
+
+test('the light is in the open tab’s own button, in the frame that lights its name, and in no other', async (t) => {
+  const { buttons, open } = await pill(t, 2);
+  const lights = () => buttons().map((b) => b.findAll((n) => typeof n.type !== 'string' && (n.type as { name?: string }).name === 'Light').length);
+  assert.deepEqual(lights(), [0, 0, 1, 0, 0]);
+  await open(4);
+  assert.deepEqual(lights(), [0, 0, 0, 0, 1]);
 });
