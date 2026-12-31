@@ -40,6 +40,8 @@ const omar = await friend('omarasks', 'Omar Haddad');
 const priya = await friend('priyawaits', 'Priya Nair');
 await use(async () => {
   go('/');
+  // An earlier round may have left the phone in someone else's hands, whom nobody asks here.
+  await find(/^Check Lifter$/);
   await wait(4000);
   expect(!seen().some(like(NEW)), 'something waits before anyone asked');
   // The app open on another page than where requests stand.

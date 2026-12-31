@@ -3,17 +3,14 @@
  * wide as most (360 dp; the emulator has 411) and on a narrow one read with large text. Returns what is wrong, the words cut
  * off at the phone's edge first of all.
  */
-import { density, densityFor, find, go, like, pastEdges, picture, seen, sh, tap, wait, words } from './phone.mjs';
+import { density, densityFor, find, go, like, pastEdges, picture, seen, sized, tap, wait, words } from './phone.mjs';
 
 const SIZES = [
   { name: 'usual', dp: 360, text: '1.0' },
   { name: 'narrow', dp: 320, text: '1.3' },
 ];
-/** Android draws the app anew at another size, from the address it was last opened with. */
 const size = async (dots, text) => {
-  sh('wm', 'density', String(dots));
-  sh('settings', 'put', 'system', 'font_scale', text);
-  await wait(4000);
+  await sized(dots, text);
   go('/workout/active');
   await wait(2500);
 };
