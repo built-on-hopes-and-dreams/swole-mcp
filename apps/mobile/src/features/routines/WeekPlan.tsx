@@ -63,7 +63,8 @@ function DaySheet({ week, first, templates, nameOf, onPick }: { week: Week; firs
         <WeekDays
           of="For"
           on={(d) => on.includes(d)}
-          holds={(d) => ({ says: week[d] ? `now ${nameOf(week[d])}` : '', glyph: week[d] ? 'dumbbell' : null })}
+          // Which days have one already, once any has.
+          holds={placed(week).length ? (d) => ({ says: week[d] ? `now ${nameOf(week[d])}` : '', glyph: week[d] ? 'dumbbell' : null }) : undefined}
           // One day at least: with none lit there is nothing to pick for.
           onPress={(d) => setOn(!on.includes(d) ? WEEKDAYS.filter((x) => x === d || on.includes(x)) : on.length > 1 ? on.filter((x) => x !== d) : on)}
         />
