@@ -356,7 +356,15 @@ export const network = (on) => {
 /** Ends the running workout with nothing kept: the rounds after this one start their own. */
 export async function discardWorkout() {
   go('/workout/active');
-  tap(await scrollTo(/^Workout options$/));
+  await wait(1500);
+  // By the page's very edge: a card or a row takes a drag that begins on it for its own.
+  const button = () => seen().find((n) => like(/^Workout options$/)(n) && n.y1 < H * 0.9);
+  for (let i = 0; i < 20 && !button(); i++) {
+    drag(W * 0.04, H * 0.8, W * 0.04, H * 0.2, 250);
+    await wait(1200);
+  }
+  if (!button()) throw new Error(`no Workout options on the page. On the screen: ${words()}`);
+  tap(button());
   tap(await find(/^Cancel workout$/));
   tap(await find(/^Discard$/));
   await wait(2000);
