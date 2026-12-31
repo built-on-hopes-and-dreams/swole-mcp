@@ -13,6 +13,8 @@ const RULES: [string, RegExp][] = [
   ['a surface (cardLook)', /backgroundColor: t\.colors\.surface/],
   ['caps (Text)', /textTransform|toUpperCase\(\)\}/],
   ['a gradient (energy.ts)', /linear-gradient|radial-gradient/],
+  // The scale is the theme's (`type`): a size of a screen's own is how text grew out of step (ADR 0115).
+  ['a text size of its own (theme `type`)', /fontSize: ?\d|<(Display|Figure)\b[^>]*size=\{\d/],
   // Shares of a wrapping row add up to a hair more than the row at some screen zooms, and the last one drops to the next.
   ['columns of its own (ui/Columns)', /100 ?\/ ?\d|width: '(50|33|25|20)[\d.]*%'/],
 ];

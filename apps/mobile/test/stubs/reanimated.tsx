@@ -10,7 +10,8 @@ const createAnimatedComponent =
   <P extends object>(C: ComponentType<P>) =>
   ({ entering: _e, exiting: _x, ...props }: P & { entering?: unknown; exiting?: unknown }) =>
     createElement(C, props as P);
-const Animated = { View: AnimatedView, createAnimatedComponent };
+const AnimatedText = ({ children, ...props }: Props) => createElement('Animated.Text', props, children);
+const Animated = { View: AnimatedView, Text: AnimatedText, createAnimatedComponent };
 export default Animated;
 
 export const motion = { reduce: false, /** How many animations were asked for. */ timings: 0 };

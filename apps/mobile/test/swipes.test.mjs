@@ -11,8 +11,9 @@ const read = (f) => readFileSync(join(SRC, f), 'utf8');
 const files = readdirSync(SRC, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'));
 
 test('the tabs are opened by their buttons alone', () => {
-  assert.match(read('app/(app)/(main)/(tabs)/_layout.tsx'), /swipeEnabled: false/);
-  assert.deepEqual(files.filter((f) => /PagerView|pagingEnabled|NestedSwipe/.test(read(f))), []);
+  // The library's bottom tabs have no pager, whose late reports put the tab before back (ADR 0114).
+  assert.match(read('app/(app)/(main)/(tabs)/_layout.tsx'), /from 'expo-router\/js-tabs'/);
+  assert.deepEqual(files.filter((f) => /PagerView|pagingEnabled|NestedSwipe|js-top-tabs/.test(read(f))), []);
 });
 
 test('every sideways pan gives way to an upright drag, or only starts after a hold', () => {

@@ -1,0 +1,67 @@
+/**
+ * Every screen at the phone's own settings, screen zoom, text size and bold text, at its top and at its end: no words cut, on each other or
+ * crowded, no icon or field's button off its middle, and no empty stretch at a page's end (shape.mjs). A new screen goes in the list here.
+ *   node scripts/device/sizes.mjs <folder for the pictures>
+ */
+import { density, densityFor, drag, find, go, H, picture, seen, sh, sized, use, W, wait } from './phone.mjs';
+import { emptyEnd, wrong } from './shape.mjs';
+
+const TABS = ['/', '/lifestyle', '/progress', '/library', '/network'];
+const PAGES = [
+  '/sleep/day', '/sleep/trends', '/sleep/target', '/diet/day', '/diet/log', '/diet/targets', '/diet/trends', '/diet/steps', '/diet/meals', '/diet/stacks', '/diet/cups',
+  '/body', '/body/fat', '/body/sites', '/progress/workouts', '/progress/lifts', '/exercise/cat-bench', '/library/exercises', '/library/templates', '/library/routines',
+  '/workout/start', '/workout/timers', '/profile', '/profile/account', '/profile/themes', '/profile/training', '/profile/units', '/profile/data', '/profile/lifestyle',
+  '/profile/updates', '/profile/agents', '/social/friends', '/social/activity', '/social/leaderboard', '/social/qr', '/social/privacy', '/social/u/checklifter',
+];
+const SHEETS = ['/sleep/checkin', '/sleep/log', '/body/weigh', '/body/measure', '/diet/quick'];
+/** A phone's width with its text size and what its bold text adds: the usual, everything small, everything as large as a phone goes, large text alone. */
+const SIZES = [
+  { name: 'usual', dp: 384, text: '1.0', bold: 0 },
+  { name: 'small', dp: 432, text: '0.85', bold: 0 },
+  { name: 'large', dp: 320, text: '1.3', bold: 300 },
+  { name: 'text', dp: 360, text: '1.5', bold: 0 },
+];
+
+await use(async () => {
+  const faults = new Set();
+  const own = density();
+  const look = (name, page, at) => {
+    const now = seen();
+    const found = [...wrong(now), ...(at === 'end' ? emptyEnd(now) : [])];
+    for (const f of found) {
+      faults.add(`${name}, ${page}: ${f}`);
+      console.log(`FAULT ${name}, ${page}, ${at}: ${f}`);
+    }
+    if (found.length || TABS.includes(page)) picture(`${name}${page.replaceAll('/', '-')}-${at}`);
+  };
+  go('/lifestyle');
+  // The long day is on the phone.
+  await find(/^80 kg$/, { ms: 120_000 });
+  sh('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.threebutton');
+  try {
+    for (const { name, dp, text, bold } of SIZES) {
+      sh('settings', 'put', 'secure', 'font_weight_adjustment', String(bold));
+      await sized(densityFor(dp), text);
+      for (const page of [...TABS, ...PAGES]) {
+        go(page);
+        await wait(2500);
+        look(name, page, 'top');
+        for (let i = 0; i < 6; i++) drag(W * 0.02, H * 0.8, W * 0.02, H * 0.15, 200);
+        await wait(1300);
+        look(name, page, 'end');
+        if (!TABS.includes(page)) sh('input', 'keyevent', '4');
+      }
+      for (const page of SHEETS) {
+        go(page);
+        await wait(2500);
+        look(name, page, 'top');
+        sh('input', 'keyevent', '4');
+        await wait(900);
+      }
+    }
+  } finally {
+    sh('settings', 'put', 'secure', 'font_weight_adjustment', '0');
+    await sized(own, '1.0');
+  }
+  if (faults.size) throw new Error(`${faults.size} faults:\n${[...faults].join('\n')}`);
+});

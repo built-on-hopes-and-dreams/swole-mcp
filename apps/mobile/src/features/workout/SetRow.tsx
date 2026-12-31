@@ -232,7 +232,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
                   <>
                     {/* As high as the wells beside it, so its round end shares the row's centre. */}
                     {pressed ? <View style={{ position: 'absolute', left: 0, right: 0, top: ROW_RIM, bottom: ROW_RIM, borderRadius: t.radius.field, backgroundColor: t.colors.line }} /> : null}
-                    <Body weight="700" numberOfLines={1} allowFontScaling={false} style={{ color: typeColor, fontSize: 15 * grown, lineHeight: 16 * grown }}>
+                    <Body weight="700" numberOfLines={1} allowFontScaling={false} style={{ color: typeColor, fontSize: t.type.body * grown, lineHeight: 17 * grown }}>
                       {label}
                     </Body>
                     {s.restSec ? <RestLine workoutId={ed.mode === 'live' ? ed.live?.workoutId : undefined} set={s} /> : null}
@@ -323,6 +323,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
  * the set's options.
  */
 function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: WorkoutSet }) {
+  const t = useTheme();
   const grown = useTwoLineScale();
   // Only the live workout has a running rest (a template shares its set ids with workouts from it).
   const live = useRestAfter(workoutId, s.id);
@@ -331,7 +332,7 @@ function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: W
   const resting = live !== null && left > 0;
   return (
     <View pointerEvents="none" style={{ alignSelf: 'stretch', alignItems: 'center' }}>
-      <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} allowFontScaling={false} style={{ fontSize: 11 * grown, lineHeight: 11 * grown, fontVariant: ['tabular-nums'] }}>
+      <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} allowFontScaling={false} style={{ fontSize: t.type.tiny * grown, lineHeight: t.type.tiny * grown, fontVariant: ['tabular-nums'] }}>
         {resting ? formatRestClock(left) : formatRest(s.restSec)}
       </Label>
     </View>

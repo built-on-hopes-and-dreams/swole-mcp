@@ -33,7 +33,7 @@ public final class Look {
         if (root != null) {
           Rect screen = new Rect();
           root.getBoundsInScreen(screen);
-          print(root, screen, false);
+          print(root, screen, false, -1);
           if (gone == 0) break;
         }
         // Just connected, or between two windows, there is no window for a moment.
@@ -51,9 +51,9 @@ public final class Look {
   }
 
   // Asks for whole branches at once: each question waits for the app's next frame, which here takes a while when something on it moves.
-  private static void print(AccessibilityNodeInfo n, Rect screen, boolean slides) {
+  private static void print(AccessibilityNodeInfo n, Rect screen, boolean slides, int holder) {
     if (!n.isVisibleToUser()) return;
-    nodes++;
+    int me = nodes++;
     Rect r = new Rect();
     n.getBoundsInScreen(r);
     if (!r.intersect(screen)) r.setEmpty();
@@ -66,12 +66,14 @@ public final class Look {
         .append("\" content-desc=\"").append(safe(n.getContentDescription()))
         .append("\" selected=\"").append(n.isSelected())
         .append("\" focused=\"").append(n.isFocused())
+        .append("\" press=\"").append(n.isClickable())
+        .append("\" in=\"").append(holder)
         .append("\" out=\"").append(sideways ? 0 : Math.max(0, own.width() - r.width()))
         .append("\" bounds=\"[").append(r.left).append(',').append(r.top).append("][").append(r.right).append(',').append(r.bottom).append("]\">\n");
     for (int i = 0; i < n.getChildCount(); i++) {
       AccessibilityNodeInfo c = n.getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST);
       if (c == null) gone++;
-      else print(c, screen, sideways);
+      else print(c, screen, sideways, me);
     }
   }
 

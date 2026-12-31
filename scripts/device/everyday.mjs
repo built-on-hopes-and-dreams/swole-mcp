@@ -281,10 +281,13 @@ await use(async () => {
     go('/sleep/checkin');
     await submit(/^Save$/);
     await shows(/^Say how rested you feel$/, 'Save does not say what is missing');
-    const scale = (n) => seen().filter((x) => x.kind.includes('Button') || x.kind.includes('Radio')).filter(like(new RegExp(`^${n} `))).sort((a, b) => a.y - b.y);
-    tap(scale(4)[0]);
+    const step = async (label, n) => {
+      const line = await find(label);
+      tap({ x: line.x0 + (line.x1 - line.x0) * (0.05 + 0.9 * ((n - 1) / 4)), y: line.y });
+    };
+    await step(/^How rested$/, 4);
     await wait(700);
-    tap(scale(2).at(-1));
+    await step(/^Sleep quality$/, 2);
     await wait(700);
     picture('check-in');
     await submit(/^Save$/);
