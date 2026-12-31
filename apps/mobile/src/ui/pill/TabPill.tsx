@@ -69,6 +69,12 @@ export function Pill({ over, badges, state, emitter, open }: Bar & { over: BlurT
   const cell = width / state.routes.length;
   const { fontScale } = useWindowDimensions();
   const name = nameSize(fontScale, cell);
+  // The tab asked for last, until it is the open one: a tap that comes before the pages have caught up is not one on the open tab.
+  const heading = useRef<string | null>(null);
+  const here = state.routes[state.index]!.key;
+  useLayoutEffect(() => {
+    if (heading.current === here) heading.current = null;
+  }, [here]);
   // Far enough that its shadow is gone too.
   const gone = PILL_H + bottom + t.space.xl;
   const moving = useAnimatedStyle(() => ({ transform: [{ translateY: pillAway.value * gone }] }), [gone]);
@@ -98,8 +104,9 @@ export function Pill({ over, badges, state, emitter, open }: Bar & { over: BlurT
                     const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                     if (event.defaultPrevented) return;
                     // On the open tab it is the way back to the top, and nothing else.
-                    if (state.index === i) toTop(tab.name);
-                    else open(route.key);
+                    if ((heading.current ?? here) === route.key) return toTop(tab.name);
+                    heading.current = route.key;
+                    open(route.key);
                   }}
                 />
               );

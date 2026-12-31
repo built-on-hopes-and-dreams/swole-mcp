@@ -57,6 +57,21 @@ test('a tap opens a tab; on the open one it goes to the top of its page and noth
   assert.deepEqual([tops, asked], [1, ['library-1']]);
 });
 
+test('taps that come faster than the pages change end on the tab tapped last', async (t) => {
+  const { buttons, asked, open } = await pill(t, 2);
+  let tops = 0;
+  t.after(hasTop('index', () => tops++));
+  const press = (i: number) => act(async () => (buttons()[i]!.props.onPress as () => void)());
+  await press(4);
+  await press(0);
+  await press(2);
+  assert.deepEqual([tops, asked], [0, ['library-1', 'network-1', 'index-1']]);
+  // The pages catch up one after the other, and end where they were.
+  for (const i of [4, 0, 2]) await open(i);
+  await press(2);
+  assert.deepEqual([tops, asked.length], [1, 3]);
+});
+
 const soon = () => new Promise((r) => setTimeout(r));
 const pageAt = (y: number, end: number) => page('library', y, end);
 test('only the open tab’s page moves it, however long another one goes on scrolling', async () => {
