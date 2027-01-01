@@ -3,8 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
-import { need, printOnlyMessages } from './lib.mjs';
-import { deploy, findService, readEnv, renderApi, runningCommit } from './render.mjs';
+import { apiChangedSince, need, printOnlyMessages } from './lib.mjs';
+import { deploy, findService, liveCommit, readEnv, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
 import { link } from './supabase.mjs';
 
@@ -44,18 +44,23 @@ async function main() {
       await sql.end({ timeout: 5 });
     }
   });
-  const changed = Object.keys(wanted).filter((k) => (current[k] ?? '') !== wanted[k]);
-  if (!changed.length) return console.log('It is set so already.');
-  const commit = await runningCommit(render, service.id);
-  if (!commit) throw new Error('No deploy of the API is live, so nothing was changed.');
+  // The code that is live is started again, never another: with newer code on its way, that one comes first.
+  const commit = await liveCommit(render, service.id);
+  if (!commit || apiChangedSince(commit)) throw new Error('A deploy is on its way, or the last one failed. Nothing was changed: run this again once the deploy is green.');
   const put = async (values) => {
-    for (const k of changed) await (values[k] ? render('PUT', `/services/${service.id}/env-vars/${k}`, { value: values[k] }) : render('DELETE', `/services/${service.id}/env-vars/${k}`));
+    const set = await readEnv(render, service.id);
+    for (const k of Object.keys(wanted)) {
+      if (values[k]) await render('PUT', `/services/${service.id}/env-vars/${k}`, { value: values[k] });
+      else if (k in set) await render('DELETE', `/services/${service.id}/env-vars/${k}`);
+    }
   };
-  await put(wanted);
+  // Started again even when the variables say this already: a run that was cut short may have set them and no more.
   try {
+    await put(wanted);
     await deploy(render, service.id, commit);
   } catch (e) {
-    // The API before is still the one that answers: the next deploy mustn't meet what it couldn't start with.
+    // Only Render's own word that it didn't start takes them back: after a lost answer it may still go live with them.
+    if (!e.ended) throw new Error(`${e.message} It may be half done: run this again.`);
     await put(current);
     throw new Error(`${e.message} The settings are back as they were.`);
   }

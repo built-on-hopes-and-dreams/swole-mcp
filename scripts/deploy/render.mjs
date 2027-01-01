@@ -101,7 +101,7 @@ export async function deploy(render, id, commit, { pollMs = 10_000, limitMs = 25
     const d = started?.id ? await render('GET', `/services/${id}/deploys/${started.id}`) : await newest();
     if (d && d.status !== last) log(`Render: ${(last = d.status).replaceAll('_', ' ')}`);
     if (d?.status === 'live') return;
-    if (d && FAILED.includes(d.status)) throw new Error(`Render's deploy ended as ${d.status}. Its log is on the service's page in Render.`);
+    if (d && FAILED.includes(d.status)) throw Object.assign(new Error(`Render's deploy ended as ${d.status}. Its log is on the service's page in Render.`), { ended: true });
     if (waited >= limitMs) throw new Error(`Render's deploy is still ${last ?? 'queued'} after ${limitMs / 60_000} minutes.`);
     await sleep(pollMs);
   }

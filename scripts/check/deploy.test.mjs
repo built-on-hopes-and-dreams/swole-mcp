@@ -233,8 +233,8 @@ test('opening the SwoleGPT import: by hand on main alone, by username, and neith
   const w = parse(text);
   assert.deepEqual(Object.keys(w.on), ['workflow_dispatch']);
   assert.deepEqual(w.permissions, { contents: 'read' });
-  // Never while a deploy sets the same service.
-  assert.equal(w.concurrency.group, 'deploy');
+  // In the deploy's group it could push out a deploy that waits.
+  assert.notEqual(w.concurrency.group, 'deploy');
   assert.equal(w.jobs.set.if, "github.ref == 'refs/heads/main'");
   for (const s of w.jobs.set.steps) if (s.uses) assert.match(s.uses, /@[0-9a-f]{40}$/);
   assert.deepEqual(w.jobs.set.steps.flatMap((s) => Object.keys(s.env ?? {})), ['RENDER_API_KEY', 'SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD']);
