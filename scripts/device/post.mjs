@@ -5,7 +5,7 @@
  */
 import { LIFTER } from './lifter.mjs';
 import { member, newMember } from './member.mjs';
-import { find, go, H, like, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
+import { find, go, H, like, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
 
 const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
 const lifter = await member(LIFTER, 'token?grant_type=password');
@@ -83,7 +83,7 @@ await use(async () => {
   await wait(800);
   picture('to-write');
   check(!!box && !!up(), 'the comment button opens the post with its box ready to write in');
-  sh('input', 'text', 'Strong%sset!');
+  await type(0, 'Strong set!');
   await wait(800);
   picture('written');
   tap(await find(/^Send comment$/));
