@@ -69,7 +69,7 @@ test('the pack fills the catalogue; search, families, history and releases', () 
   }
 });
 
-test('meaning (layer 2): the pack’s vectors find a food no word matches, and add to the score; a stale vector is never used', async () => {
+test('meaning (layer 2): the pack’s vectors find a food no word matches; a stale vector is never used', async () => {
   const { foodVectorTexts, packFoodVectors } = await import('../../../../scripts/foods/embed.ts');
   const { vectorFoods } = await import('../../../../scripts/foods/build.ts');
   const { EMBEDDING_MODEL, AGREEMENT_PROBES, FOOD_MEANING } = await import('@swole/shared');
@@ -98,9 +98,9 @@ test('meaning (layer 2): the pack’s vectors find a food no word matches, and a
     assert.deepEqual([...near.keys()], ['f-cofid-curd'], `only foods from FOOD_MEANING.floor (${FOOD_MEANING.floor}) up`);
     assert.deepEqual(searchFoods(sql, owner, 'yogurt').map((r) => r.id), [], 'words alone find nothing');
     assert.deepEqual(searchFoods(sql, owner, 'yogurt', { meaning: near }).map((r) => r.id), ['f-cofid-curd']);
-    // A word match still counts, and meaning adds to it: "milk" with a query vector between milk and curd lists both, milk first.
+    // A food with the word is the answer: what is only close in meaning stays out.
     const both = index.nearest(axis(0, 1).map((x, j) => (j === 1 ? 0.95 : x)));
-    assert.deepEqual(searchFoods(sql, owner, 'milk', { meaning: both }).map((r) => r.id), ['f-cofid-milk', 'f-cofid-curd']);
+    assert.deepEqual(searchFoods(sql, owner, 'milk', { meaning: both }).map((r) => r.id), ['f-cofid-milk']);
 
     // A food renamed by a later release keeps its old vector until it is embedded again: not used.
     sql.runSync(`UPDATE cat.food_revisions SET name = 'Dahi' WHERE food_id = 'f-cofid-curd'`);
@@ -126,10 +126,10 @@ test('meaning covers the user’s own foods: embedded on the phone with the quer
   assert.equal(await embedOwnFoods(engine.sql, engine.owner, embedder), 0, 'nothing left to embed');
   const rev = engine.catalogRev('foods');
   const source = foodMeaningSource(engine.sql, engine.owner, () => rev, embedder);
-  const near = (await source.nearest('a sweet'))!;
+  const near = (await source.nearest('homely sweetmeats'))!;
   assert.ok(near.has(foodId), 'found by meaning');
-  assert.deepEqual(searchFoods(engine.sql, engine.owner, 'a sweet').map((r) => r.id).includes(foodId), false, 'words alone miss it');
-  assert.ok(searchFoods(engine.sql, engine.owner, 'a sweet', { meaning: near }).some((r) => r.id === foodId), 'meaning brings it in');
+  assert.deepEqual(searchFoods(engine.sql, engine.owner, 'homely sweetmeats').map((r) => r.id).includes(foodId), false, 'words alone miss it');
+  assert.ok(searchFoods(engine.sql, engine.owner, 'homely sweetmeats', { meaning: near }).some((r) => r.id === foodId), 'meaning brings it in');
   // Renamed: its old vector no longer counts until it is embedded again.
   await engine.run('update_food', { foodId, name: 'Besan laddu' });
   assert.ok(!foodMeaningIndex(engine.sql, engine.owner, rev, embedder.model).nearest(axis(7)).has(foodId));

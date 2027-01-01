@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { foodMeaningSource, type FoodMeaningSource } from '../../data/foodMeaning';
 import { useUserScope } from '../../user/UserScope';
-import { MEANING_DEBOUNCE_MS, useAgreedEmbedder } from '../exercises/MeaningSearch';
+import { useAgreedEmbedder } from '../exercises/MeaningSearch';
+
+/** Typing pause before the search is embedded. */
+const PAUSE_MS = 150;
 
 /**
  * The one meaning path for food queries (lifestyle 2.5 layer 2): the phone's MiniLM, once it agreed
- * with the shipped vectors (the same model the exercise search uses), against the catalogue's and the
+ * with the shipped vectors (the same model the exercise form fill uses), against the catalogue's and the
  * user's own foods. Null with no agreed model.
  */
 export function useFoodMeaningSource(): FoodMeaningSource | null {
@@ -30,7 +33,7 @@ export function useFoodMeaning(query: string): ReadonlyMap<string, number> | und
       void source.nearest(text).then((nearest) => {
         if (live && nearest) setAnswer({ query: text, nearest });
       });
-    }, MEANING_DEBOUNCE_MS);
+    }, PAUSE_MS);
     return () => {
       live = false;
       clearTimeout(timer);

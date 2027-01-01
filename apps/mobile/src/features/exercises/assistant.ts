@@ -4,21 +4,16 @@ import {
   customExerciseMessages,
   readAnswer,
   readPartialAnswer,
-  searchFilterAnswerSchema,
-  searchFilterJsonSchema,
-  searchFilterMessages,
   type ChatMessage,
   type CustomExerciseAnswer,
   type MuscleAllocation,
-  type SearchFilterAnswer,
 } from '@swole/shared';
 import type { LibraryExercise } from './library';
 import type { Embedder, MeaningIndex } from './meaning';
-import type { SuggestedChip } from './search';
 
 /**
- * Layer 3 of search (ADR 0027): the on-device assistant's two jobs. Everything it says is checked
- * against the schema and only ever offered as suggestions; layers 1 and 2 never wait for it.
+ * The on-device assistant's work on exercises (ADR 0027): filling in a new one from its name. What it says is checked against
+ * the schema and only ever offered. It has no part in search (ADR 0118): it knows too few gym words.
  */
 
 /** The on-device language model, whatever runs it. Answers one prompt under a JSON schema. */
@@ -30,24 +25,6 @@ export interface Assistant {
 
 /** Typing pause before the assistant is asked (design: ~600 ms). */
 export const ASSISTANT_IDLE_MS = 600;
-
-export function chipsFromFilter(a: SearchFilterAnswer): SuggestedChip[] {
-  const out: SuggestedChip[] = [];
-  for (const id of a.muscles) out.push({ kind: 'muscle', id, avoid: false });
-  for (const id of a.equipment) out.push({ kind: 'equipment', id, avoid: false });
-  for (const id of a.patterns) out.push({ kind: 'pattern', id, avoid: false });
-  for (const id of a.avoid.muscles) out.push({ kind: 'muscle', id, avoid: true });
-  for (const id of a.avoid.equipment) out.push({ kind: 'equipment', id, avoid: true });
-  for (const id of a.avoid.patterns) out.push({ kind: 'pattern', id, avoid: true });
-  return out;
-}
-
-/** The search job: suggested chips for a query, or none when the answer fails its check. */
-export async function askSearchFilter(assistant: Assistant, query: string, signal?: AbortSignal): Promise<SuggestedChip[]> {
-  const raw = await assistant.generate(searchFilterMessages(query), searchFilterJsonSchema, signal);
-  const answer = readAnswer(searchFilterAnswerSchema, raw);
-  return answer ? chipsFromFilter(answer) : [];
-}
 
 export interface CustomExerciseSuggestion extends CustomExerciseAnswer {
   /** Muscle shares copied from the nearest catalogue exercise of the same pattern and equipment. */

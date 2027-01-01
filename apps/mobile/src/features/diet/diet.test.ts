@@ -188,7 +188,7 @@ test('Describe drafts: each food searched on the phone, with the portion the sen
   assert.equal(drafts[1]!.portion, null);
   assert.equal(drafts[1]!.quantity, 150);
   assert.equal(drafts[2]!.pick, null, 'nothing matched');
-  const dal = findFoods(engine, 'dal', DAY, 1)[0]!;
+  const dal = findFoods(engine, 'dal tadka', DAY, 1)[0]!;
   const a = amountFor(engine, dal, { amount: 1, unit: 'katori' });
   assert.ok(a.portion && /katori/i.test(a.portion.label));
   assert.equal(describeOffered(2 * 1024 ** 3), false, 'below the memory floor');

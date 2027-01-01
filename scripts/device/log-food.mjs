@@ -149,8 +149,14 @@ await use(async () => {
       await type(0, 'rice');
       await find(ADD, { ms: 30_000 });
       await wait(1500);
-      for (const r of seen().filter((n) => like(ADD)(n) && n.y1 < H * 0.8 && n.y0 > H * 0.2).slice(0, 2)) {
-        tap(r);
+      // Two of them, each read anew: the bar that comes with the first hides what stood there, and a long name leaves room for one.
+      const names = new Set();
+      for (let i = 0; i < 8 && names.size < 2; i++) {
+        const r = seen().find((n) => like(ADD)(n) && n.y1 < H * 0.75 && n.y0 > H * 0.25 && n.y1 - n.y0 > dp(24) && !names.has(nameOf(n)));
+        if (r) {
+          tap(r);
+          names.add(nameOf(r));
+        } else slide(0.62, 0.45);
         await wait(1200);
       }
     }

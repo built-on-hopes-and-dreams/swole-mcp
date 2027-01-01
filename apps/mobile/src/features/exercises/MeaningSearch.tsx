@@ -4,11 +4,7 @@ import { useUserScope } from '../../user/UserScope';
 import { useExercises } from './catalog';
 import type { LibraryExercise } from './library';
 import { checkAgreement, createMeaningStore, embedOwnExercises, embedSaved, type Embedder, type MeaningIndex, type MeaningStore } from './meaning';
-import { wantedText } from './search';
 import { embedOwnFoods } from '../../data/foodMeaning';
-
-/** Typing pause before the query is embedded (design: ~150 ms). */
-export const MEANING_DEBOUNCE_MS = 150;
 
 /** The catalogue vectors built into the app (scripts/catalog/vectors.ts). Read once, on first use; a bad pack throws. */
 let bundled: VectorPack | undefined;
@@ -29,10 +25,10 @@ interface Meaning {
 const MeaningContext = createContext<Meaning | null>(null);
 
 /**
- * Meaning search for the signed-in user. `embedder` is the on-device model once it is ready, or
- * null (not downloaded, not supported): then search is words, chips and context only. The model is
+ * The meaning model for the signed-in user (form fill, own foods; exercise search needs none, ADR 0118). `embedder` is it
+ * once it is ready, or null (not downloaded, not supported). The model is
  * used only after it agrees with the server's vectors on the shipped probes; meanwhile and on
- * disagreement, search never waits for it.
+ * disagreement, nothing waits for it.
  */
 export function MeaningProvider({ embedder, children }: PropsWithChildren<{ embedder: Embedder | null }>) {
   const { engine } = useUserScope();
@@ -79,40 +75,6 @@ export function MeaningProvider({ embedder, children }: PropsWithChildren<{ embe
 function OwnFoodVectors() {
   useOwnFoodVectors();
   return null;
-}
-
-/**
- * The query's cosine against every exercise with a vector, once the user pauses typing. Undefined
- * while there is no model, the box is empty, or the answer for this exact query isn't in yet, so a
- * stale answer never ranks a newer query.
- */
-export function useQueryMeaning(query: string): ReadonlyMap<string, number> | undefined {
-  const meaning = use(MeaningContext);
-  const all = useExercises();
-  const [answer, setAnswer] = useState<{ query: string; scores: ReadonlyMap<string, number> } | null>(null);
-  // Only what the query asks for: "squat no barbell" embeds "squat".
-  const text = wantedText(query);
-  const embedder = meaning?.embedder ?? null;
-  const store = meaning?.store;
-
-  useEffect(() => {
-    if (!embedder || !store || text === '') return;
-    let live = true;
-    const timer = setTimeout(() => {
-      embedder
-        .embed(text)
-        .then((v) => {
-          if (live) setAnswer({ query: text, scores: store.index(all).scores(v) });
-        })
-        .catch((e: unknown) => console.warn('[meaning] query embedding failed:', e));
-    }, MEANING_DEBOUNCE_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [embedder, store, all, text]);
-
-  return answer && answer.query === text && embedder ? answer.scores : undefined;
 }
 
 /** The phone's MiniLM once it agrees with the shipped vectors, or null: meaning search beyond exercises (foods) embeds with it. */

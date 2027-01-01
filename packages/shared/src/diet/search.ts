@@ -1,21 +1,24 @@
 /**
- * Food search ranking on the phone (lifestyle 2.5 "Search", layer 1: words). The food pack's FTS5
- * tables give candidates (word prefixes, and letter trigrams for Hinglish spellings: "makhni" finds
- * "makhani"); this ranks them: how well the words match the name or an alias, then the user's own
- * history (how often, how recently: half-life DIET.searchRecencyHalfLifeDays), then the source order
- * of the user's region and the family's main food. One food per family is shown (lifestyle 2.5
- * "Duplicates"), its main when the main matched.
+ * Food search ranking (lifestyle 2.5, ADR 0118): how alike what was typed is to a food's name, its other names and the searches
+ * a large language model wrote for the common foods (`food-searches.json`, made by scripts/foods/searches.ts). The food pack's
+ * FTS5 tables and that file give the candidates; this orders them, one food per family (lifestyle 2.5 "Duplicates"). Nothing
+ * is known here about any word, and the weights are fitted on labelled searches, not set by hand.
  *
- * Pure, so the acceptance scripts (scripts/foods/accept.ts) measure exactly what the phone runs.
- * Layer 2 (meaning, MiniLM vectors) blends in once food vectors exist (they are not built yet: the
- * model download was out of reach when the pack was built; ADR 0053).
+ * Pure, so the scripts measure exactly what the phone runs.
  */
+import { z } from 'zod';
 import { DIET } from '../lifestyle-constants.ts';
+import { likeness, textPieces, textWords } from '../text-match.ts';
 
 export interface FoodCandidate {
   id: string;
   name: string;
+  /** Its other names, and the searches written for it. */
   aliases: readonly string[];
+  /** How commonly it is eaten, 0 (nobody said) to 5. */
+  use?: number;
+  /** The user made it. */
+  mine?: boolean;
   sourceId: string;
   familyId: string | null;
   familyMain: boolean;
@@ -29,30 +32,20 @@ export interface FoodUse {
 export interface RankedFood {
   id: string;
   score: number;
-}
-
-/** Lower case, accents and punctuation gone, words split. */
-export function searchWords(text: string): string[] {
-  return text
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-    .split(' ')
-    .filter(Boolean);
+  /** One of its names has all of what was typed. */
+  whole: boolean;
 }
 
 /** The FTS5 query of the word table: every word, as a prefix ("dal mak" → "dal"* "mak"*). Null when nothing is left. */
 export function wordQuery(query: string): string | null {
-  const w = searchWords(query);
+  const w = textWords(query);
   return w.length ? w.map((x) => `"${x}"*`).join(' ') : null;
 }
 
 /** Letter trigrams of the query's words (words of 3 letters or more). */
 export function trigrams(query: string): string[] {
   const out = new Set<string>();
-  for (const w of searchWords(query)) for (let i = 0; i + 3 <= w.length; i++) out.add(w.slice(i, i + 3));
+  for (const w of textWords(query)) for (let i = 0; i + 3 <= w.length; i++) out.add(w.slice(i, i + 3));
   return [...out];
 }
 
@@ -62,34 +55,6 @@ export function trigramQuery(query: string): string | null {
   return t.length ? t.map((x) => `"${x}"`).join(' OR ') : null;
 }
 
-/** Share of the query's trigrams found in a text (0–1): the spelling-tolerant match. */
-function trigramShare(q: readonly string[], text: string): number {
-  if (!q.length) return 0;
-  const have = new Set(trigrams(text));
-  return q.filter((t) => have.has(t)).length / q.length;
-}
-
-/**
- * How well a query matches one text (a name or an alias), 0–3: the exact text 3; the text starting
- * with the query 2.5; every query word a word prefix of the text 1.5 plus the share of the text's
- * words the query covers; else the trigram share (spelling variants), at most 1.
- */
-export function textMatch(query: string, text: string): number {
-  const q = searchWords(query);
-  const t = searchWords(text);
-  if (!q.length || !t.length) return 0;
-  const qs = q.join(' ');
-  const ts = t.join(' ');
-  if (qs === ts) return 3;
-  if (ts.startsWith(`${qs} `)) return 2.5;
-  const covered = q.filter((w) => t.some((x) => x.startsWith(w))).length;
-  if (covered === q.length) {
-    const used = t.filter((x) => q.some((w) => x.startsWith(w))).length;
-    return 1.5 + used / t.length;
-  }
-  return trigramShare(trigrams(query), text) * (covered / q.length + 1) * 0.5;
-}
-
 /** History weight: the sum over uses of 0.5^(days ago / half-life), squashed to 0–1. */
 export function historyWeight(use: FoodUse | undefined): number {
   if (!use) return 0;
@@ -97,68 +62,109 @@ export function historyWeight(use: FoodUse | undefined): number {
   return 1 - 1 / (1 + s);
 }
 
-/** Blend weights of layer 1 (tuned on the food golden set, data/foods/golden.json). */
-export const FOOD_RANK = {
-  /** Each history point is worth this much match: a food used often outranks a slightly better spelling match. */
-  history: 1.2,
-  /** The region's preferred source, linearly down the order. */
-  source: 0.3,
-  familyMain: 0.1,
-  /** Per character of the name: a plain "Rice, cooked" before "Rice, cooked, with butter and herbs". */
-  length: 0.004,
-} as const;
+const weight = z.number().min(0).max(1);
+/** What `npm run foods:searches -- add` fits on data/foods/golden.json. */
+export const foodWeightsSchema = z.object({
+  /** How much of the likeness is what was typed rather than the food's name. */
+  typed: weight,
+  /** What its name or another name of the table adds over the searches written for it. */
+  name: weight,
+  /** What a food nearly everyone eats adds over one almost nobody does. */
+  use: weight,
+  /** What the region's first source adds over its last. */
+  source: weight,
+  /** Listed from this share of the best score up. */
+  near: weight,
+  /** Less alike than this is no answer. */
+  least: weight,
+});
+export type FoodWeights = z.infer<typeof foodWeightsSchema>;
+export const foodSearchesSchema = z.object({
+  weights: foodWeightsSchema,
+  rows: z.record(z.string(), z.object({ of: z.string().length(8), names: z.array(z.string().min(1)).max(16), use: z.number().int().min(1).max(5) })),
+});
+export type FoodSearches = z.infer<typeof foodSearchesSchema>;
 
-/**
- * Layer 2, meaning (lifestyle 2.5): the query's cosine with each food's vector (the phone's MiniLM,
- * the shipped food vectors) added into the layer-1 score. UNTUNED: the design tunes these on the food
- * golden set, which needs the food vectors (`npm run foods:embed`, not run yet: no food vectors ship,
- * so no phone uses them). Tune with `npm run foods:accept -- --tune <query-vectors.json>` and set them
- * here. The starting values put a close meaning (cosine 0.6) level with a prefix word match.
- */
+/** Layer 2, meaning: when no food has all of what was typed, the foods whose meaning is this close follow. */
 export const FOOD_MEANING = {
-  /** Score per unit of cosine, beside a word match's 0–3. */
-  weight: 2.5,
-  /** A food no word matches is listed only from this cosine up. */
+  /** UNTUNED: needs the food vectors, which were never made (ADR 0053). */
   floor: 0.35,
-  /** Foods read by meaning before ranking, best cosine first (as many as each FTS table gives). */
+  /** Foods read by meaning before ranking, best cosine first. */
   candidates: 300,
 } as const;
 
+interface Typed {
+  pieces: ReadonlySet<string>;
+  /** How many pieces it has once its last word is whole. */
+  closed: number;
+}
+const typedOf = (query: string): Typed => ({ pieces: textPieces(query, true), closed: textPieces(query).size });
+const pieces = new WeakMap<FoodCandidate, readonly ReadonlySet<string>[]>();
+/** Its titles in pieces, the name first: kept as long as the candidate is. */
+function piecesOf(c: FoodCandidate): readonly ReadonlySet<string>[] {
+  let p = pieces.get(c);
+  if (!p) pieces.set(c, (p = [c.name, ...c.aliases].map((t) => textPieces(t))));
+  return p;
+}
+/** How alike a title is to what was typed, 1 when it is just that, and whether it has all of it. */
+function alike(q: Typed, title: ReadonlySet<string>, w: FoodWeights): { match: number; whole: boolean } {
+  let shared = 0;
+  for (const p of q.pieces) if (title.has(p)) shared++;
+  const whole = shared === q.pieces.size;
+  return { whole, match: whole && title.size === q.closed ? 1 : likeness(shared, q.pieces.size, title.size, w) };
+}
+
 /**
- * Ranks candidates; one per family. `order`: the region's source order (DIET.familyOrderIndia for
- * India). `meaning`: the query's cosine per food, once the phone's model has answered (layer 2).
+ * Ranks candidates; one per family: what is called just that, then what you log, then what you made, then by likeness. `order`: the region's source
+ * order (DIET.familyOrderIndia for India). `meaning`: the query's cosine per food, once the phone's model has answered; its
+ * finds follow when no food has all of what was typed.
  */
 export function rankFoods(
   query: string,
   candidates: readonly FoodCandidate[],
-  o: { history?: ReadonlyMap<string, FoodUse>; order?: readonly string[]; limit?: number; meaning?: ReadonlyMap<string, number>; blend?: { weight: number; floor: number } } = {},
+  w: FoodWeights,
+  o: { history?: ReadonlyMap<string, FoodUse>; order?: readonly string[]; limit?: number; meaning?: ReadonlyMap<string, number> } = {},
 ): RankedFood[] {
   const order = o.order ?? DIET.familyOrderIndia;
-  const blend = o.blend ?? FOOD_MEANING;
-  const scored = candidates.map((c) => {
-    const match = Math.max(textMatch(query, c.name), ...c.aliases.map((a) => textMatch(query, a)));
-    const cos = o.meaning?.get(c.id) ?? 0;
-    const idx = order.indexOf(c.sourceId as never);
-    const source = idx < 0 ? 0 : (FOOD_RANK.source * (order.length - idx)) / order.length;
-    const score = match + blend.weight * cos + FOOD_RANK.history * historyWeight(o.history?.get(c.id)) + source + (c.familyMain ? FOOD_RANK.familyMain : 0) - FOOD_RANK.length * c.name.length;
-    return { c, match, cos, found: match > 0 || cos >= blend.floor, score };
+  const typed = typedOf(query);
+  if (typed.pieces.size === 0) return [];
+  const found = candidates.flatMap((c) => {
+    let match = 0;
+    let best = 0;
+    let whole = false;
+    // Its own name is just that, before another thing it is called.
+    let just = 0;
+    for (const [i, title] of piecesOf(c).entries()) {
+      const a = alike(typed, title, w);
+      whole ||= a.whole;
+      match = Math.max(match, a.match);
+      if (a.match === 1) just = Math.max(just, i === 0 ? 2 : 1);
+      best = Math.max(best, a.match + (i === 0 ? w.name : 0));
+    }
+    if (!whole && match < w.least) return [];
+    const at = order.indexOf(c.sourceId);
+    const use = c.use ?? 0;
+    const score = best + (w.use * use) / 5 + (at < 0 ? 0 : (w.source * (order.length - at)) / order.length);
+    return [{ c, whole, just, logged: whole ? historyWeight(o.history?.get(c.id)) : 0, mine: whole && c.mine === true, score, use }];
   });
-  // One per family: the member whose words match best (an alias can sit on any member), then the
-  // closest in meaning, the main among equals; ranked by the family's best score.
-  const families = new Map<string, { best: number; pick: (typeof scored)[number] }>();
-  for (const s of scored) {
-    if (!s.found) continue;
+  type Found = (typeof found)[number];
+  const better = (a: Found, b: Found) => b.just - a.just || b.logged - a.logged || Number(b.mine) - Number(a.mine) || b.score - a.score;
+  const close = w.near * Math.max(...found.map((s) => s.score));
+  // One per family: the member that answers best, the main among equals.
+  const families = new Map<string, Found>();
+  for (const s of found) {
+    if (!s.whole && s.score < close) continue;
     const key = s.c.familyId ?? s.c.id;
     const f = families.get(key);
-    if (!f) families.set(key, { best: s.score, pick: s });
-    else {
-      f.best = Math.max(f.best, s.score);
-      const p = f.pick;
-      if (s.match > p.match || (s.match === p.match && (s.cos > p.cos || (s.cos === p.cos && s.c.familyMain)))) f.pick = s;
-    }
+    if (!f || better(s, f) < 0 || (better(s, f) === 0 && s.c.familyMain)) families.set(key, s);
   }
-  return [...families.values()]
-    .sort((a, b) => b.best - a.best || (a.pick.c.id < b.pick.c.id ? -1 : 1))
-    .slice(0, o.limit ?? 50)
-    .map((f) => ({ id: f.pick.c.id, score: f.best }));
+  const ranked = [...families.values()]
+    .sort((a, b) => better(a, b) || b.use - a.use || a.c.name.length - b.c.name.length || (a.c.id < b.c.id ? -1 : 1))
+    .map(({ c, score, whole }) => ({ id: c.id, score, whole }));
+  if (!ranked.some((r) => r.whole)) {
+    const named = new Set(ranked.map((r) => r.id));
+    const near = candidates.flatMap((c) => ((o.meaning?.get(c.id) ?? 0) >= FOOD_MEANING.floor && !named.has(c.id) ? [{ id: c.id, score: o.meaning!.get(c.id)!, whole: false }] : []));
+    ranked.push(...near.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1)));
+  }
+  return ranked.slice(0, o.limit ?? 50);
 }

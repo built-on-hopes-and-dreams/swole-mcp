@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exerciseSchema, type ChatMessage, type Exercise } from '@swole/shared';
 import type { LibraryExercise } from './library';
-import { askCustomExercise, askSearchFilter, chipsFromFilter, nearestSameKind, type Assistant } from './assistant';
+import { askCustomExercise, nearestSameKind, type Assistant } from './assistant';
 import type { Embedder, MeaningIndex } from './meaning';
 
 const lib = (id: string, over: Partial<Exercise> = {}, custom = false): LibraryExercise => ({
@@ -18,22 +18,6 @@ const answering = (raw: string): Assistant & { asked: ChatMessage[][] } => {
 /** An index that scores by a fixed table, whatever the query. */
 const indexOf = (scores: Record<string, number>): MeaningIndex => ({ size: Object.keys(scores).length, scores: () => new Map(Object.entries(scores)) });
 const embedder: Embedder = { model: 'm', embed: async () => new Float32Array(384) };
-
-test('a filter answer becomes suggested chips, avoids included', async () => {
-  const a = answering(JSON.stringify({ muscles: ['hamstrings'], equipment: [], patterns: ['hip-hinge'], avoid: { muscles: [], equipment: ['barbell'], patterns: [] } }));
-  assert.deepEqual(await askSearchFilter(a, 'hammies no barbell'), [
-    { kind: 'muscle', id: 'hamstrings', avoid: false },
-    { kind: 'pattern', id: 'hip-hinge', avoid: false },
-    { kind: 'equipment', id: 'barbell', avoid: true },
-  ]);
-  assert.equal(a.asked[0]!.at(-1)!.content, 'hammies no barbell');
-});
-
-test('an answer that fails its check gives no chips', async () => {
-  assert.deepEqual(await askSearchFilter(answering('{"muscles":["hammies"]}'), 'x'), []);
-  assert.deepEqual(await askSearchFilter(answering('sure! here you go'), 'x'), []);
-  assert.deepEqual(chipsFromFilter({ muscles: [], equipment: [], patterns: [], avoid: { muscles: [], equipment: [], patterns: [] } }), []);
-});
 
 test('nearest same kind: same pattern, all the equipment, best meaning, catalogue only', () => {
   const items = [

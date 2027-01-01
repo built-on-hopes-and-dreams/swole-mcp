@@ -1,9 +1,10 @@
 import { basisAmountText, basisCellUnit, basisToSI, siToBasis, type DietUnits } from './format';
 import { FoodAmountRow } from './FoodAmountRow';
 import { FormGroup } from '../../ui/FormGroup';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DIET, foodOwner, type Food } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { readyFoodSearch } from '../../data/foodSearch';
 import { today } from './days';
 import { foodGlyph } from './lists';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
@@ -20,6 +21,7 @@ export function FoodAdder({ engine, placeholder, label, detail, onAdd }: { engin
   const [typed, setTyped] = useState('');
   const q = typed.trim().length >= DIET.pickerMinChars ? typed.trim() : '';
   const meaning = useFoodMeaning(q);
+  useEffect(readyFoodSearch, []);
   const found = useMemo(() => (q ? findFoods(engine, q, today(), DIET.pickerResults, meaning) : []), [engine, q, meaning]);
   return (
     <>

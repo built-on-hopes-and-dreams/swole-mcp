@@ -15,7 +15,7 @@ import type { LibraryExercise } from './library';
 export type { Embedder };
 
 /**
- * Meaning search, layer 2 (ADR 0027). Catalogue vectors come from the server, made with the same
+ * Which exercises are close in meaning, for the form fill (ADR 0027; search needs none, ADR 0118). Catalogue vectors come from the server, made with the same
  * MiniLM file (bundled with the catalogue release, then sent with changed rows); the phone embeds the query and
  * the user's own exercises (`exercise_vectors`). Everything here is plain code over vectors, so it
  * is tested without the model; the model itself sits behind `Embedder`.
