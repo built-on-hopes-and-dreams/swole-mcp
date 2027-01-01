@@ -391,13 +391,13 @@ export function writeOrder(ops: readonly RowOp[]): RowOp[] {
   const stable = rest.map((o, i) => ({ o, i })).sort((a, b) => rank(a.o.table) - rank(b.o.table) || a.i - b.i).map((x) => x.o);
   // A set type an instance stops offering goes after its sets have moved off it (an exercise swapped for
   // another keeps its sets), unless the instance itself goes.
-  const instanceGone = (o: RowOp) => {
-    const inst = o.table === 'workout_exercise_set_types' ? 'workout_exercises' : 'template_exercises';
-    const id = o.op === 'delete' ? o.key[o.table === 'workout_exercise_set_types' ? 'workout_exercise_id' : 'template_exercise_id'] : null;
-    return deletes.some((d) => d.op === 'delete' && d.table === inst && d.key.id === id);
-  };
-  const late = deletes.filter((o) => (o.table === 'workout_exercise_set_types' || o.table === 'template_exercise_set_types') && !instanceGone(o));
-  return [...deletes.filter((o) => !late.includes(o)), ...clears, ...stable, ...late];
+  // Looked up, not searched for: undoing a large import deletes thousands of both, and the server answers no one else meanwhile.
+  const gone = new Set(deletes.flatMap((d) => (d.op === 'delete' && (d.table === 'workout_exercises' || d.table === 'template_exercises') ? [`${d.table} ${String(d.key.id)}`] : [])));
+  const late = (o: RowOp) =>
+    o.op === 'delete' &&
+    ((o.table === 'workout_exercise_set_types' && !gone.has(`workout_exercises ${String(o.key.workout_exercise_id)}`)) ||
+      (o.table === 'template_exercise_set_types' && !gone.has(`template_exercises ${String(o.key.template_exercise_id)}`)));
+  return [...deletes.filter((o) => !late(o)), ...clears, ...stable, ...deletes.filter(late)];
 }
 
 export type Tx = BaseTx;

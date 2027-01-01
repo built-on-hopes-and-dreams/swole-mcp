@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AGGREGATES, diffRows, isoAtOffset, offsetOf } from './aggregates.ts';
+import { AGGREGATES, diffRows, isoAtOffset, offsetOf, type RowOp } from './aggregates.ts';
 import { commandUuid, uuidv5 } from './ids.ts';
 import { assignPositions, freshKeys, keyBetween } from './positions.ts';
 import { buildDelete, buildInsert, buildSelect, buildUpdate, matches } from './sql.ts';
-import { olderThan } from './tx.ts';
+import { olderThan, writeOrder } from './tx.ts';
 import { workoutSchema, type Workout } from '../workout.ts';
 
 test('uuidv5 matches RFC 4122 (the DNS example) and a command makes the same ids on every side', () => {
@@ -120,4 +120,16 @@ test('a change-log page cursor compares instants, then ids', () => {
   assert.ok(!olderThan({ committedAt: '2026-01-10T04:30:00.000Z', id: 'z' }, before));
   assert.ok(!olderThan({ committedAt: '2026-01-10T05:00:00.000Z', id: 'a' }, before), 'later, though "05:00Z" < "10:00+05:30" as text');
   assert.ok(olderThan({ committedAt: '2026-01-10T05:00:00.000Z', id: 'a' }, null));
+});
+
+test('a set type goes with its exercise, or last when the exercise stays; 20,000 of them are put in order at once', () => {
+  const exercise = (id: string): RowOp => ({ op: 'delete', table: 'workout_exercises', key: { id } });
+  const type = (workout_exercise_id: string): RowOp => ({ op: 'delete', table: 'workout_exercise_set_types', key: { workout_exercise_id, set_type: 'main' } });
+  const moved: RowOp = { op: 'update', table: 'workout_sets', key: { id: 's' }, patch: { set_type: 'drop' } };
+  assert.deepEqual(writeOrder([type('stays'), moved, exercise('goes'), type('goes')]), [type('goes'), exercise('goes'), moved, type('stays')]);
+
+  const ids = Array.from({ length: 20_000 }, (_, i) => `e${i}`);
+  const began = performance.now();
+  assert.equal(writeOrder([...ids.map(exercise), ...ids.map(type)]).length, 40_000);
+  assert.ok(performance.now() - began < 2000, 'the server answers no one else while it sorts');
 });

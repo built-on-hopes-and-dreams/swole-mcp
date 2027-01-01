@@ -19,8 +19,12 @@ const turn = () => act(async () => void (await new Promise((done) => setTimeout(
 
 /** Draws both over a server that answers so, and gives what each shows at first and once it has answered. */
 async function shown(t: TestContext, answer: () => unknown, last?: SwoleGptAccess) {
-  server.answer = (method, path) => {
+  // It answers once what shows at first has been looked at, however long the drawing took.
+  let asked!: () => void;
+  const looked = new Promise<void>((done) => (asked = done));
+  server.answer = async (method, path) => {
     assert.equal(`${method} ${path}`, 'GET /v1/swolegpt/access');
+    await looked;
     return answer();
   };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
@@ -34,6 +38,7 @@ async function shown(t: TestContext, answer: () => unknown, last?: SwoleGptAcces
     return { tile: all.includes('SwoleGPT'), page: all.includes('the import'), home: r.root.findAll((n) => n.props.href === '/').length > 0 };
   };
   const first = now();
+  asked();
   // Until it has answered, or for long enough to see that it doesn't.
   for (let i = 0; i < 10 && (i === 0 || qc.isFetching()); i++) await turn();
   return { first, then: now() };
