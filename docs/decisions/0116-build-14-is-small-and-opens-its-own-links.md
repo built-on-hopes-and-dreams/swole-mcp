@@ -17,3 +17,4 @@
 ## Consequences
 - A new site (`INVITE_SITE`) needs its host in the intent filter, so an app build.
 - Build 13 goes on working and syncing; it gets no more small updates, and offers build 14 instead.
+- **Build 14 went out at 74.9 MB, not the 52 MB planned:** `plugins/withOnDeviceModels` still wrote x86_64 into `gradle.properties`, over `buildArchs`, and no check looked at what the real build gets, since CI's emulator builds name their own. The plugin is gone and `scripts/check/android-size.test.mjs` reads what Expo writes for Gradle out of everything together. The next app build is the small one.
