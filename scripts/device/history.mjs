@@ -18,8 +18,7 @@ export async function history() {
   go('/exercise/cat-triceps-pushdown');
   tap(await find(/^Your history$/));
   // The last one lifted more than ever before (seed.mjs): its sets hold records.
-  // A day of another year says its year.
-  const session = await find(/^Push day, \w{3}, \d+ \w{3}( \d{4})?, \d+ PRs?, best gold, Set 1 27\.5 kg × 12 reps, Gold medal/);
+  const session = await find(/^Push day, \w{3}, \d+ \w{3}, \d+ PRs?, best gold, Set 1 27\.5 kg × 12 reps, Gold medal/);
   await wait(1500);
   picture('history');
   tap(session);
