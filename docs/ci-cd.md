@@ -11,6 +11,7 @@ All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and w
 | `look.yml` | a push to a `claude/` branch that changes `scripts/device/look.mjs`; manual run | a few pictures while a look is being settled: puts this commit's screens into the last app `device` built, so it takes minutes. Not a check: native code stays as built. Has no keys |
 | `app-build.yml` | after a deploy; manual run on `main` | follows the newest app build on Expo to its end, then puts its APK and `latest.json` (what it is, what is new) on this repo's Releases page, where every installed app finds it (ADR 0085). Fails when the build did; a build is released once |
 | `recent-saves.yml` | manual run on `main` only | Reads what the server answered to the 20 newest saves (command, status, a refusal's type; nothing that was saved). Changes and deploys nothing |
+| `swolegpt-import.yml` | manual run on `main` only | Says who may bring a SwoleGPT account over (ADR 0117): usernames, `everyone` or `nobody`. Sets the API's two variables on Render and starts the code that is live again with them; if that doesn't start, they go back as they were. Prints no name, id or address |
 
 **A crash that is the emulator's, not the app's.** About one start in a hundred of an app older than build 14 on an x86_64 emulator ends with
 `Fatal signal 11 (SIGSEGV), code 2 (SEGV_ACCERR)` on the main thread, its frames in `libhermesvm.so` down to `hoost_make_fcontext`: Android's own

@@ -21,11 +21,9 @@ A person brings their SwoleGPT workouts, templates, routines, own exercises, foo
 - ADR 0100: signing in, looking, saving and undoing whole.
 
 ## Opening it
-First SwoleGPT releases its sign-in page and `GET /v1/export`. Then, with no release of Swole: Render Dashboard → `swole-mcp` → **Environment** → set the two, → **Save and deploy** (the server restarts with the same code).
-1. `SWOLEGPT_URL`: SwoleGPT's API, `https://…` with nothing after the host. Leave it set from then on: an undo needs it.
-2. `SWOLEGPT_ALLOWED`: one account's id (Supabase → **Authentication** → **Users** → the person → **User UID**); more ids with commas between; `*` for everyone; empty to close it again.
+First SwoleGPT releases its sign-in page and `GET /v1/export`. Then, with no release of Swole and nothing to open in Render: run the `swolegpt import` workflow on `main` with who may (usernames with commas between, `everyone` or `nobody`) and, the first time, SwoleGPT's address. The list typed replaces the one before. A username nobody has changes nothing.
 
-Anything else, an email address too, and the server doesn't start: its log says which entry is wrong, and Render keeps the one before running. The app shows the tile the next time Profile is opened online. Opening it to everyone deserves a line in whatsNew.json.
+It sets `SWOLEGPT_URL` (stays set from then on: an undo needs it) and `SWOLEGPT_ALLOWED` (account ids, `*`, or not there for nobody), and restarts the API. The server doesn't start with anything else in them. The app shows the tile the next time Profile is opened online. Opening it to everyone deserves a line in whatsNew.json.
 
 To see it before that: `node --conditions=@swole/source --import tsx apps/api/src/swolegpt/stand-in.ts <port>` answers as SwoleGPT with a made-up account; start the API with `SWOLEGPT_URL` set to it and `SWOLEGPT_ALLOWED=*`.
 

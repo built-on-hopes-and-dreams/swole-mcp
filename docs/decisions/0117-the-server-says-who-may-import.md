@@ -6,7 +6,7 @@
 `SWOLEGPT_OPEN` was a constant in the app and the API: opening the import took a release, and opened it for all at once. It has to open for one account first, then more, then everyone, and close again, with no new app version.
 
 ## Decision
-- **One setting of the server, `SWOLEGPT_ALLOWED`:** account ids with commas between, `*` for everyone, empty for nobody. It is read when the server starts, as `ADMIN_USER_IDS` is, and changed in Render's dashboard, which restarts the same code.
+- **One setting of the server, `SWOLEGPT_ALLOWED`:** account ids with commas between, `*` for everyone, empty for nobody. It is read when the server starts, as `ADMIN_USER_IDS` is, and changed by the `swolegpt import` workflow, which looks the ids up by username and restarts the same code: no step by hand in Render or Supabase.
 - **Not a table.** A table needs a migration, grants and a policy that keep every person and agent out, and a way to edit it, for a list a handful of ids long that ends as `*`. A wrong row would be found by whoever it shuts out; a wrong setting is found before the server answers anyone. What a table would give, a change without a restart, isn't needed.
 - **What can't be read stops the server** (`requireEnv`): an entry that is no account id, `*` among ids, an empty entry, a list without `SWOLEGPT_URL`, an address that isn't https. The message names the entry by its place and never repeats it.
 - **Account ids, not email addresses:** an address can change hands and is personal. No id is in the repository either. `render.yaml` doesn't name the setting, so a deploy leaves it as it is; a test holds that.

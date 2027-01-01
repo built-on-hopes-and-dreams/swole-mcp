@@ -1,0 +1,40 @@
+name: swolegpt import
+
+# Says who may bring a SwoleGPT account over (ADR 0117), by hand only. It sets the API's two variables on Render and starts
+# the code that is live again with them: nothing is built or released, and the database is only read.
+# What is typed here is read from GitHub's own event file and never put in the environment, so this public log doesn't show it.
+on:
+  workflow_dispatch:
+    inputs:
+      who:
+        description: 'Usernames with commas between, everyone, or nobody'
+        required: true
+      address:
+        description: "SwoleGPT's API, https://… (empty: as it is now)"
+
+concurrency:
+  # The deploy sets variables and deploys too.
+  group: deploy
+
+permissions:
+  contents: read
+
+jobs:
+  set:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: preview
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: node scripts/deploy/swolegpt-import.mjs
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}

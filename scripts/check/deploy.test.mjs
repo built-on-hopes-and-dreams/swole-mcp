@@ -10,6 +10,7 @@ import { progress } from '../deploy/app-build.mjs';
 import { appConfig, appEnv, usable } from '../deploy/mobile.mjs';
 import { LATEST, REPO, describe, notes, protocolIn, released } from '../deploy/release.mjs';
 import { line } from '../deploy/recent-saves.mjs';
+import { importSettings } from '../deploy/swolegpt-import.mjs';
 import { applySettings, checkInvites, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
 import { readSettings } from '../deploy/settings.mjs';
 import { READS, checkReads, checkWrites, sessionPooler } from '../deploy/supabase.mjs';
@@ -225,6 +226,36 @@ test('the recent-saves check runs by hand on main alone, with the database keys 
     line({ command: 'update_profile', status: 'rejected', numbered: false, issued_at: at, committed_at: at, code: 'integrity', reason: null, constraint: 'Failing row (68, x@y.z)' }),
     '2026-12-23T15:20:00  issued 2026-12-23T15:20:00  update_profile  rejected  no change number  code=integrity  constraint=?',
   );
+});
+
+test('opening the SwoleGPT import: by hand on main alone, by username, and neither a name nor an id or address is ever said', async () => {
+  const text = readFileSync(new URL('../../.github/workflows/swolegpt-import.yml', import.meta.url), 'utf8');
+  const w = parse(text);
+  assert.deepEqual(Object.keys(w.on), ['workflow_dispatch']);
+  assert.deepEqual(w.permissions, { contents: 'read' });
+  // Never while a deploy sets the same service.
+  assert.equal(w.concurrency.group, 'deploy');
+  assert.equal(w.jobs.set.if, "github.ref == 'refs/heads/main'");
+  for (const s of w.jobs.set.steps) if (s.uses) assert.match(s.uses, /@[0-9a-f]{40}$/);
+  assert.deepEqual(w.jobs.set.steps.flatMap((s) => Object.keys(s.env ?? {})), ['RENDER_API_KEY', 'SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD']);
+  assert.doesNotMatch(text, /\$\{\{\s*(inputs|github\.event)/, 'what is typed would show in the public log');
+
+  const ids = { ana: '00000000-0000-4000-8000-000000000001', ben: '00000000-0000-4000-8000-000000000002' };
+  const idsOf = async (names) => new Map(names.filter((n) => ids[n]).map((n) => [n, ids[n]]));
+  const set = (who, address, current = {}) => importSettings({ who, address }, current, idsOf);
+  const SWOLEGPT_URL = 'https://api.example.com';
+  const open = { SWOLEGPT_URL, SWOLEGPT_ALLOWED: ids.ana };
+  assert.deepEqual(await set('@Ana, ben,ana', `${SWOLEGPT_URL}/`), { SWOLEGPT_URL, SWOLEGPT_ALLOWED: `${ids.ana},${ids.ben}` });
+  assert.deepEqual(await set('everyone', '', open), { SWOLEGPT_URL, SWOLEGPT_ALLOWED: '*' });
+  // Closed again, its address stays: an undo needs it.
+  assert.deepEqual(await set('nobody', '', open), { SWOLEGPT_URL, SWOLEGPT_ALLOWED: '' });
+  assert.deepEqual(await set('nobody', ''), { SWOLEGPT_ALLOWED: '' });
+  await assert.rejects(set('ana,zoe', SWOLEGPT_URL), (e) => /Name 2 of 2/.test(e.message) && !e.message.includes('zoe'));
+  await assert.rejects(set('ana', ''), /give it once/);
+  await assert.rejects(set('ana', 'http://api.example.com'), /https/);
+  await assert.rejects(set('ana', `${SWOLEGPT_URL}/v1`), /nothing after it/);
+  await assert.rejects(set('ana,', SWOLEGPT_URL), /Name 2 of 2/);
+  await assert.rejects(set(' ', SWOLEGPT_URL), /Say who/);
 });
 
 test('following an app build: it ends when the build does, says why a failed one failed, and its workflow holds one key, on main only', () => {
