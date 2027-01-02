@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { View } from 'react-native';
-import { trainingFocus, weeklyTraining } from '@swole/shared';
+import { muscleStrength, weeklyTraining } from '@swole/shared';
 import { dayOfAt } from '../../../../features/body/format';
 import { useHideNumbers } from '../../../../features/diet/hooks';
 import { useStatBasis } from '../../../../features/exercises/catalog';
@@ -9,7 +9,9 @@ import { LIBRARY_TABLES } from '../../../../features/exercises/library';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useProfile } from '../../../../features/profile/data';
 import { useLifts } from '../../../../features/progress/hooks';
-import { MuscleShares, Strength, TrainingWeeks } from '../../../../features/progress/Training';
+import { liftView } from '../../../../features/progress/lifts';
+import { MuscleTrends } from '../../../../features/progress/MuscleTrends';
+import { Strength, TrainingWeeks } from '../../../../features/progress/Training';
 import { useTrendRange } from '../../../../features/trends/range';
 import { WorkoutList } from '../../../../features/workout/WorkoutList';
 import { useFinishedLocal, useWorkoutCount, useWorkoutHistory } from '../../../../features/workout/history';
@@ -27,7 +29,7 @@ const LATEST = 3;
 
 /**
  * How your training is going (ADR 0093), over four or twelve weeks: the weeks themselves, how strong your lifts are,
- * where the work went, and your latest workouts. Food, sleep, body and steps have their trends on their own pages in
+ * which muscles' lifts go up or down, and your latest workouts. Food, sleep, body and steps have their trends on their own pages in
  * Lifestyle. Everything reads the local store live, so what an agent logs through MCP shows as soon as it syncs.
  */
 export default function Progress() {
@@ -59,7 +61,7 @@ function ProgressContent() {
 /** The range's training. */
 function Weeks() {
   const t = useTheme();
-  const { engine } = useUserScope();
+  const { engine, library } = useUserScope();
   const { units, profile } = useProfile();
   const hide = useHideNumbers();
   const basis = useStatBasis();
@@ -69,8 +71,13 @@ function Weeks() {
   const sessions = useFinishedLocal(() => finishedWorkouts(engine, { day: { gte: from, lte: to } }).map((w) => ({ day: dayOfAt(w.startedAt), workout: w })), [from, to], LIBRARY_TABLES);
   const training = useMemo(() => {
     const ctx = statContextOf(basis, profile.bodyMassKg);
-    return { weeks: weeklyTraining(sessions, weeks, ctx), focus: trainingFocus(sessions, ctx) };
+    return { weeks: weeklyTraining(sessions, weeks, ctx), strength: muscleStrength(sessions, ctx, to) };
   }, [sessions, basis, profile.bodyMassKg, to, weeks.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liftOf = useCallback(
+    (id: string) => liftView(id, sessions.flatMap(({ workout: w }) => (w.exercises.some((e) => e.exerciseId === id) ? [w] : [])), library, profile.bodyMassKg),
+    [sessions, library, profile.bodyMassKg],
+  );
+  const openLift = (id: string) => router.push({ pathname: '/progress/lift', params: { id } });
   return (
     <View style={{ gap: t.space.xl }}>
       <View style={{ gap: t.space.md }}>
@@ -82,10 +89,10 @@ function Weeks() {
         weeks={weeks}
         units={units}
         hide={hide}
-        onOpen={(id) => router.push({ pathname: '/progress/lift', params: { id } })}
+        onOpen={openLift}
         onChoose={() => router.push('/progress/lifts')}
       />
-      {training.focus.length ? <MuscleShares focus={training.focus} /> : null}
+      {sessions.length ? <MuscleTrends strength={training.strength} days={range.days} units={units} liftOf={liftOf} onOpen={openLift} /> : null}
     </View>
   );
 }

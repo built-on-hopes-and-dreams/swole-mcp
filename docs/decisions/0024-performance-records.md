@@ -8,7 +8,7 @@
   - Session metrics (one workout's total for the exercise): volume, reps, distance, time.
 - **Formulas.**
   - Effective load = body fraction × body mass + weight + added weight − assistance (`effectiveLoadKg`, ADR 0007). Body mass is the workout's weigh-in, else the profile's.
-  - e1RM is Epley, `load × (1 + reps / 30)`, with reps capped at 12 (the estimate is unreliable past that). One rep is the load itself. It is the same formula as the Stats summary, so the two never disagree.
+  - e1RM is Epley, `load × (1 + reps / 30)`, with reps capped at 20, as far as the formula was tested (12 until ADR 0122). One rep is the load itself. It is the same formula as the Stats summary, so the two never disagree.
   - Set volume is effective load × reps. Heaviest is the logged weight plus added weight (no body mass, so it reads like the number you loaded). Pace is the pace column, else time ÷ distance.
   - Reps-at-weight is a grouped board: sets compare only with sets at the same logged weight. It is ranked and shown on sets, but not charted.
   - Only completed sets of counting types (not warm-up or cool-down) take part. A set with a reps column needs at least one rep.

@@ -19,7 +19,7 @@ import type { BodyMesh } from './bodyFile';
 import { FRONT, closeUp, type BodyView } from './camera';
 import { createFirstStart } from './firstStart';
 import { loadBody } from './load';
-import { bodyLooks, inkOf, paletteOf } from './looks';
+import { bodyLooks, inkOf, paletteOf, type BodyScale } from './looks';
 import { createBodyRenderer } from './renderer';
 import { createScene, type Scene } from './scene';
 import { tapped, type Selection } from './selection';
@@ -46,8 +46,9 @@ const PROVEN_MS = 1500;
 const GIVE_UP_MS = 12_000;
 
 export interface MuscleBodyProps {
-  /** Work per muscle, any unit: only how it compares counts. */
+  /** Work per muscle, any unit: only how it compares counts. With `scale` trend, each side's `trendHeat`. */
   work: ReadonlyMap<MuscleSlug, SideWork>;
+  scale?: BodyScale;
   selection: Selection | null;
   onSelect: (s: Selection | null) => void;
   height: number;
@@ -119,7 +120,7 @@ function useOnStage(inView: boolean): boolean {
   return useSyncExternalStore(stage.subscribe, () => stage.on() === me);
 }
 
-function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyProps & { failed: ReactNode }) {
+function Live({ work, scale = 'work', selection, onSelect, height, label, failed }: MuscleBodyProps & { failed: ReactNode }) {
   const t = useTheme();
   const still = useReducedMotion();
   const { ref, inView, onLayout } = useInView(0);
@@ -143,15 +144,15 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
     };
   }, [onStage, mesh]);
 
-  const palette = useMemo(() => paletteOf(t), [t]);
+  const palette = useMemo(() => paletteOf(t, scale), [t, scale]);
   const slugs = useMemo(() => mesh?.muscles.map((m) => m.slug) ?? [], [mesh]);
   const chosen = selection?.chosen ?? null;
-  const paint = useMemo(() => bodyLooks(slugs, work, chosen), [slugs, work, chosen]);
+  const paint = useMemo(() => bodyLooks(slugs, work, chosen, scale), [slugs, work, chosen, scale]);
   const painted = useRef(paint);
   painted.current = paint;
   useEffect(() => scene.current?.paint(paint), [paint]);
   // Chosen here or in the list beside it: the view comes in at the height of the finger, and goes back out with the choice.
-  const at = selection?.spot[1] ?? null;
+  const at = selection?.spot?.[1] ?? null;
   const aim = useMemo(() => (at === null ? { zoom: 1, target: FRONT.target } : closeUp(at, width / height)), [at, width, height]);
   useEffect(() => scene.current?.look(aim), [aim]);
 

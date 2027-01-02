@@ -14,7 +14,7 @@ import { groupOf, wholeOf, type Chosen, type Selection } from './selection';
 export function MuscleReadout({ work, selection, onSelect, none }: { work: ReadonlyMap<MuscleSlug, SideWork>; selection: Selection | null; onSelect: (s: Selection) => void; none: string }) {
   const t = useTheme();
   if (!selection) return <Key work={work} />;
-  const { chosen, layers } = selection;
+  const { chosen } = selection;
   const group = groupOf(chosen);
   let total = 0;
   for (const v of work.values()) total += totalWork(v);
@@ -24,10 +24,6 @@ export function MuscleReadout({ work, selection, onSelect, none }: { work: Reado
   // Named only where one side did more: even sides need no words.
   const uneven = sideText(sides);
   const share = total > 0 ? (mine / total) * 100 : 0;
-  // The group of the front muscle first, unless that muscle is all of it, then the pile.
-  const top = wholeOf(topLevelGroupIdOf(layers[0]!));
-  const chips = [...(top.kind === 'group' ? [top] : []), ...layers.map((slug) => ({ kind: 'muscle', slug }) as const)];
-  const isChosen = (c: Chosen) => (c.kind === 'group' ? chosen.kind === 'group' && c.id === chosen.id : chosen.kind === 'muscle' && c.slug === chosen.slug);
   return (
     <View style={{ gap: t.space.sm }}>
       <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.space.sm }}>
@@ -40,17 +36,28 @@ export function MuscleReadout({ work, selection, onSelect, none }: { work: Reado
           {uneven ? <Label tone="ink">{uneven}</Label> : null}
         </View>
       </View>
-      <ChipRow accessibilityLabel="Muscles under your finger, from the skin in" shown={Math.max(0, chips.findIndex(isChosen))}>
-        {chips.map((c) => (
-          <Chip
-            key={c.kind === 'group' ? `all ${c.id}` : c.slug}
-            label={c.kind === 'group' ? `All ${muscleSlugLabel(c.id).toLowerCase()}` : muscleSlugLabel(c.slug)}
-            active={isChosen(c)}
-            onPress={() => onSelect({ ...selection, chosen: c })}
-          />
-        ))}
-      </ChipRow>
+      <LayerChips selection={selection} onSelect={onSelect} />
     </View>
+  );
+}
+
+/** The group of the front muscle, unless that muscle is all of it, then every layer under the finger, from the skin in. */
+export function LayerChips({ selection, onSelect }: { selection: Selection; onSelect: (s: Selection) => void }) {
+  const { chosen, layers } = selection;
+  const top = wholeOf(topLevelGroupIdOf(layers[0]!));
+  const chips = [...(top.kind === 'group' ? [top] : []), ...layers.map((slug) => ({ kind: 'muscle', slug }) as const)];
+  const isChosen = (c: Chosen) => (c.kind === 'group' ? chosen.kind === 'group' && c.id === chosen.id : chosen.kind === 'muscle' && c.slug === chosen.slug);
+  return (
+    <ChipRow accessibilityLabel={selection.spot ? 'Muscles under your finger, from the skin in' : 'Its muscles'} shown={Math.max(0, chips.findIndex(isChosen))}>
+      {chips.map((c) => (
+        <Chip
+          key={c.kind === 'group' ? `all ${c.id}` : c.slug}
+          label={c.kind === 'group' ? `All ${muscleSlugLabel(c.id).toLowerCase()}` : muscleSlugLabel(c.slug)}
+          active={isChosen(c)}
+          onPress={() => onSelect({ ...selection, chosen: c })}
+        />
+      ))}
+    </ChipRow>
   );
 }
 

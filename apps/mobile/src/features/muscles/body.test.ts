@@ -9,7 +9,7 @@ import { MUSCLE_SLUGS, isMuscleSlug, topLevelGroupIdOf } from '@swole/shared';
 import { readBody } from './bodyFile';
 import { FRONT, closeUp, viewMatrix, turned, rayAt, type BodyView } from './camera';
 import { createFirstStart } from './firstStart';
-import { bodyLooks, heatOf } from './looks';
+import { bodyLooks, heatOf, trendHeat } from './looks';
 import { musclesAt, musclesUnderFinger } from './pick';
 import { createScene } from './scene';
 import { tapped, type Selection } from './selection';
@@ -149,7 +149,27 @@ test('colours: rest is grey, more work is stronger, a choice is lit and the rest
   assert.ok(picked[6]! < 0.5 && picked[7] === 0);
 });
 
-function scene(o: { still?: boolean; draw?: () => void } = {}) {
+test('a trend is a place from red to green, apart from grey', () => {
+  assert.deepEqual([null, 0, 0.5, 1].map(trendHeat), [0, 1, 1.5, 2]);
+  assert.deepEqual([...bodyLooks(['soleus', 'mid-chest'], new Map([['mid-chest', { left: 1.25, right: 2 }]]), null, 'trend')], [0, 0, 1, 0, 1.25, 2, 1, 0]);
+});
+
+test('a muscle that gets a trend, or loses it, never passes through the colours between', () => {
+  const seen: number[] = [];
+  const b = scene({ looks: (l) => seen.push(l[0]!) });
+  b.run();
+  b.s.paint(Float32Array.of(2, 2, 1, 0));
+  b.run();
+  b.s.paint(Float32Array.of(0, 0, 1, 0));
+  b.run();
+  assert.deepEqual([...new Set(seen)], [0, 2]);
+  b.s.paint(Float32Array.of(1.2, 1.2, 1, 0));
+  b.run();
+  b.s.paint(Float32Array.of(1.8, 1.8, 1, 0));
+  assert.ok(b.run() > 3, 'between two trends it glides');
+});
+
+function scene(o: { still?: boolean; draw?: () => void; looks?: (l: Float32Array) => void } = {}) {
   let next: ((now: number) => void) | null = null;
   let frames = 0;
   const failures: unknown[] = [];
@@ -157,7 +177,7 @@ function scene(o: { still?: boolean; draw?: () => void } = {}) {
   const s = createScene(
     {
       mesh,
-      renderer: { draw: (v) => ((shown = { ...v }), o.draw?.()) },
+      renderer: { draw: (v, l) => ((shown = { ...v }), o.looks?.(l), o.draw?.()) },
       present: () => frames++,
       frame: (fn) => {
         next = fn;

@@ -90,6 +90,8 @@ export function createScene({ mesh, renderer, present, frame, onFail, still }: S
   return {
     /** New colours and a new choice, eased into. */
     paint(next: Float32Array) {
+      // Grey is no place on a trend's way (looks.ts): one that gets its colour or loses it changes at once, never through red.
+      for (let i = 0; i < next.length; i++) if (i % 4 < 2 && (looks[i]! > 1 || next[i]! > 1) && (!looks[i] || !next[i])) looks[i] = next[i]!;
       looksGoal = next;
       ask();
     },

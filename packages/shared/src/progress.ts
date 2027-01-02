@@ -8,9 +8,7 @@ import { addDays } from './calendar.ts';
 import { SLEEP } from './lifestyle-constants.ts';
 import { circularSdMin } from './stats.ts';
 import { relativeStrength } from './body/trend.ts';
-import { addWork, type SideWork } from './muscles/sides.ts';
-import { MUSCLE_TOP_LEVEL_GROUP_IDS, muscleSlugLabel } from './muscles/taxonomy.ts';
-import { WORKOUT_STATS, muscleStimulus, recordAchievements, stimulusByGroup, workoutLengthMs, type StatContext, type Workout, type WorkoutStatId } from './workout.ts';
+import { WORKOUT_STATS, recordAchievements, workoutLengthMs, type StatContext, type Workout, type WorkoutStatId } from './workout.ts';
 
 export interface Week {
   from: string;
@@ -248,30 +246,4 @@ export function weeklyTraining(sessions: readonly TrainingSession[], weeks: read
       prs: sum((s) => recordAchievements(s.workout.records).length),
     };
   });
-}
-
-/** A muscle group's part of the work over a range. */
-export interface FocusGroup {
-  groupId: string;
-  label: string;
-  /** Of all the range's work (0–1). */
-  share: number;
-}
-
-/**
- * Where the work went over a range: the muscle stimulus the body map draws (muscleStimulus, by the
- * exercises' muscle shares), summed over the sessions and rolled into top-level groups, each as its
- * share of the whole, biggest first, and after them every group that had no work.
- */
-export function trainingFocus(sessions: readonly TrainingSession[], ctx: (w: Workout) => StatContext): FocusGroup[] {
-  const total: Record<string, SideWork> = {};
-  for (const s of sessions) for (const [slug, v] of Object.entries(muscleStimulus(s.workout, ctx(s.workout)))) total[slug] = addWork(total[slug], v);
-  const groups = stimulusByGroup(total);
-  const all = groups.reduce((a, g) => a + g.value, 0);
-  if (all <= 0) return [];
-  const worked = new Set<string>(groups.map((g) => g.groupId));
-  return [
-    ...groups.map((g) => ({ groupId: g.groupId, label: g.label, share: g.value / all })),
-    ...MUSCLE_TOP_LEVEL_GROUP_IDS.filter((id) => !worked.has(id)).map((id) => ({ groupId: id, label: muscleSlugLabel(id), share: 0 })),
-  ];
 }

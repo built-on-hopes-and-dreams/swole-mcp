@@ -70,7 +70,7 @@ test('foods: a drink, a supplement, a recipe, a plain food and energy typed in e
 });
 
 test('a lift wears the same icon in Strength and where you tick the lifts to follow', async (t) => {
-  const lift: LiftView = { id: 'bench', name: 'Bench', glyph: 'barbell', display: {}, points: [], relative: [] };
+  const lift: LiftView = { id: 'bench', name: 'Bench', glyph: 'barbell', display: {}, best: [], points: [], relative: [] };
   assert.deepEqual(badges(await render(t, <Strength lifts={[lift]} weeks={weeksEnding('2026-12-20', 4)} units={resolveUnits(null)} hide={false} onOpen={noop} onChoose={noop} />)), ['barbell']);
   const ticked = await render(t, <CheckRow badge="barbell" label="Bench" checked onToggle={noop} />);
   assert.deepEqual(badges(ticked), ['barbell']);

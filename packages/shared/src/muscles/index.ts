@@ -4,3 +4,4 @@ export * from './slugs.ts';
 export * from './types.ts';
 export * from './sides.ts';
 export * from './radar.ts';
+export * from './strength.ts';
