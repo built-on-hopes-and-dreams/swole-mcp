@@ -11,7 +11,7 @@ A training log holds no measurement of one muscle. Muscle activity (EMG) gives n
 ## Decision (`packages/shared/src/muscles/strength.ts`)
 1. **A point** is a day's best estimated 1-rep max of one lift (Epley, as everywhere in the app). Different exercises are never compared.
 2. **A lift's line** is the median of the slopes between every two of its workouts (Theil and Sen), so that a light day or a wrong entry can't bend it. Past 12 workouts it goes by each week's best, as the Strength card already did.
-3. **How sure** the direction is follows from the scatter: the published one, and the user's own more and more as workouts come in. It gives the chance that the lift went up. **That chance is the colour**: 0 red, one half gold, 1 green.
+3. **How sure** the direction is follows from the scatter: the published one, and the user's own more and more as workouts come in. It gives the chance that the lift went up. **That chance is the colour**: 0 red, one half amber, 1 green, the same three in every light and every dark theme (`TREND_COLORS`), since a theme's warning colour may be orange.
 4. **A muscle** takes its lifts together, each by the part the muscle does in it and by how well its line is known. Where lifts go apart by more than their scatter, that counts as not knowing (DerSimonian and Laird 1986), so one up and one down is "No clear change". The two sides are apart where sets were logged by side.
 5. **Words** go with the colours, and a mark that differs by shape: "Stronger" and "Weaker" from 90%, "Probably" from 75%, else "No clear change".
 6. **The Strength card's "+5 kg" is the same line**, so the card and the body can't contradict each other. Until a lift has a line, the card still shows first to last.
@@ -54,6 +54,7 @@ Four weeks are too few to see a small change, and about 3 in 10 muscles that sta
 ## Consequences
 - The estimate of the 1-rep max stays as it is everywhere: records are stored with it, so another cap would leave old and new ones apart.
 - The list of percentages is gone from Progress. What was trained, and how much, is on Home's body (ADR 0067).
+- Progress opens on 12 weeks instead of 4, which seldom are enough to tell.
 - A lift opens with the range it was opened from, or its page would say another number.
 - The body's renderer has a second scale. A muscle that gets its first colour changes at once: eased, it would pass through red.
 

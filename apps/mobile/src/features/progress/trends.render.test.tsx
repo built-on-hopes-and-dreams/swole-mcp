@@ -6,7 +6,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { CONSENT_NOTICES, COUNTED_BY_DEFAULT, resolveUnits, muscleStrength, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type CommandOutput, type SummaryDay, type TrainingWeek } from '@swole/shared';
+import { CONSENT_NOTICES, TREND_COLORS, COUNTED_BY_DEFAULT, resolveUnits, muscleStrength, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type CommandOutput, type SummaryDay, type TrainingWeek } from '@swole/shared';
 import { scope } from '../../../test/stubs/user-scope';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
@@ -216,8 +216,8 @@ test('Strength by muscle: up first, each told by a mark and in words, and a musc
   assert.match(words(card), /Press \| 48 kg \| \+7\.9 kg \| Curl \| 16 kg \| −/);
 });
 
-test('a mark has the colours of the body: the theme’s red, gold and green', () => {
-  for (const t of [atlas, matcha, ronin]) assert.deepEqual([0, 0.5, 1].map((up) => trendColor(t, up)), [t.colors.danger, t.colors.gold, t.colors.done].map((x) => x.toLowerCase()), t.id);
+test('a mark has the colours of the body: red, amber and green in every theme', () => {
+  for (const t of [atlas, matcha, ronin]) assert.deepEqual([0, 0.5, 1].map((up) => trendColor(t, up)), Object.values(TREND_COLORS[t.scheme]).map((x) => x.toLowerCase()), t.id);
 });
 
 test('Strength by muscle on day one: nothing coloured, and the day the first colours can come', async (t) => {

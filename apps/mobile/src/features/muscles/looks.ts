@@ -5,7 +5,7 @@
  * Where the body shows a trend (ADR 0122) a muscle goes from `low` over `mid` to `high` instead, and only one with no trend is grey.
  * While something is chosen, it is lit and everything else is seen through.
  */
-import { NO_WORK, leavesOfGroup, type MuscleSlug, type SideWork, type ThemeTokens } from '@swole/shared';
+import { NO_WORK, TREND_COLORS, leavesOfGroup, type MuscleSlug, type SideWork, type ThemeTokens } from '@swole/shared';
 import { restingBody } from '../../theme/restingBody';
 import type { Chosen } from './selection';
 
@@ -24,7 +24,7 @@ export interface BodyPalette {
 
 export const paletteOf = (t: ThemeTokens, scale: BodyScale = 'work'): BodyPalette => ({
   rest: restingBody(t),
-  ...(scale === 'work' ? { worked: t.colors.accent, mid: t.colors.accent, high: t.colors.accent } : { worked: t.colors.danger, mid: t.colors.gold, high: t.colors.done }),
+  ...(scale === 'work' ? { worked: t.colors.accent, mid: t.colors.accent, high: t.colors.accent } : { worked: TREND_COLORS[t.scheme].down, mid: TREND_COLORS[t.scheme].level, high: TREND_COLORS[t.scheme].up }),
   lit: t.colors.ink,
   rim: t.colors.light,
 });

@@ -12,7 +12,7 @@ import { useLifts } from '../../../../features/progress/hooks';
 import { liftView } from '../../../../features/progress/lifts';
 import { MuscleTrends } from '../../../../features/progress/MuscleTrends';
 import { Strength, TrainingWeeks } from '../../../../features/progress/Training';
-import { useTrendRange } from '../../../../features/trends/range';
+import { LONG_RANGE, useTrendRange } from '../../../../features/trends/range';
 import { WorkoutList } from '../../../../features/workout/WorkoutList';
 import { useFinishedLocal, useWorkoutCount, useWorkoutHistory } from '../../../../features/workout/history';
 import { statContextOf } from '../../../../features/workout/format';
@@ -65,7 +65,8 @@ function Weeks() {
   const { units, profile } = useProfile();
   const hide = useHideNumbers();
   const basis = useStatBasis();
-  const { range, rangeSwitch } = useTrendRange();
+  // Four weeks are seldom enough to tell whether strength moved (ADR 0122).
+  const { range, rangeSwitch } = useTrendRange(LONG_RANGE);
   const { from, to, weeks } = range;
   const { lifts } = useLifts();
   const sessions = useFinishedLocal(() => finishedWorkouts(engine, { day: { gte: from, lte: to } }).map((w) => ({ day: dayOfAt(w.startedAt), workout: w })), [from, to], LIBRARY_TABLES);

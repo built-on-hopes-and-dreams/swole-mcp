@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contrastRatio, mixColor, themeColors, withAlpha, type ThemeSourceColors } from './theme.ts';
+import { TREND_COLORS, contrastRatio, mixColor, themeColors, withAlpha, type ThemeSourceColors } from './theme.ts';
 import { ORCHID_COLORS, ORCHID_TINT } from './orchid.ts';
 import { ATLAS_COLORS, ATLAS_GROUND_DARKEST, ATLAS_TINT } from './atlas.ts';
 import { OBSIDIAN_COLORS, OBSIDIAN_TINT } from './obsidian.ts';
@@ -95,6 +95,11 @@ for (const theme of BUNDLED) {
         assert.ok(far >= 20, `${a} and ${b} are ${far.toFixed(1)} apart (${eye})`);
       }
     }
+  });
+
+  test(`${theme.id}: strength going down, staying and going up show on a card`, () => {
+    const light = contrastRatio(theme.colors.surface, '#000000') > 10;
+    for (const c of Object.values(TREND_COLORS[light ? 'light' : 'dark'])) assert.ok(contrastRatio(c, theme.colors.surface) >= 3, c);
   });
 
   test(`${theme.id}: words on a filled button clear 4.5:1 at both ends of its gradient`, () => {

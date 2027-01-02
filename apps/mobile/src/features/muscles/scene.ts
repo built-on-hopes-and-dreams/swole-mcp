@@ -115,6 +115,12 @@ export function createScene({ mesh, renderer, present, frame, onFail, still }: S
       goal.yaw = (half + 1) * Math.PI;
       ask();
     },
+    /** Turns the shorter way round until `yaw` is in front. */
+    face(yaw: number) {
+      spin = 0;
+      goal.yaw += Math.atan2(Math.sin(yaw - goal.yaw), Math.cos(yaw - goal.yaw));
+      ask();
+    },
     /** Glides in on a place in the body, or out to all of it. */
     look(at: { zoom: number; target: readonly [number, number, number] }) {
       goal = { ...goal, zoom: at.zoom, target: [...at.target] };

@@ -6,7 +6,7 @@ import { useIsFocused } from 'expo-router';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { NO_WORK, muscleSlugLabel, totalWork, type MuscleSlug, type SideWork } from '@swole/shared';
+import { leavesOfGroup, NO_WORK, muscleSlugLabel, totalWork, type MuscleSlug, type SideWork } from '@swole/shared';
 import { haptic } from '../../lib/haptics';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
@@ -22,7 +22,7 @@ import { loadBody } from './load';
 import { bodyLooks, inkOf, paletteOf, type BodyScale } from './looks';
 import { createBodyRenderer } from './renderer';
 import { createScene, type Scene } from './scene';
-import { tapped, type Selection } from './selection';
+import { groupOf, tapped, type Selection } from './selection';
 import { stage } from './stage';
 
 const firstStart = createFirstStart(Storage);
@@ -155,6 +155,11 @@ function Live({ work, scale = 'work', selection, onSelect, height, label, failed
   const at = selection?.spot?.[1] ?? null;
   const aim = useMemo(() => (at === null ? { zoom: 1, target: FRONT.target } : closeUp(at, width / height)), [at, width, height]);
   useEffect(() => scene.current?.look(aim), [aim]);
+  // Chosen by name, it may be on the far side.
+  const byName = selection && !selection.spot ? groupOf(selection.chosen) : null;
+  useEffect(() => {
+    if (byName && mesh) scene.current?.face(facing(mesh, new Map(leavesOfGroup(byName).map((slug) => [slug, { left: 1, right: 1 }]))));
+  }, [byName, mesh]);
 
   const live = onStage && mesh !== null && width > 0;
   const close = () => {

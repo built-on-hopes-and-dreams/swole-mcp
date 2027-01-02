@@ -5,9 +5,10 @@ import { useToday } from '../diet/days';
 import { shortDate } from '../../lib/dates';
 
 /** The ranges trends show: four and twelve whole weeks, within the reads' 92-day limit. */
+export const LONG_RANGE = 84;
 const RANGES = [
   { days: 28, label: '4 weeks' },
-  { days: 84, label: '12 weeks' },
+  { days: LONG_RANGE, label: '12 weeks' },
 ] as const;
 
 export interface TrendRange {

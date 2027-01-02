@@ -82,8 +82,10 @@ function Legend() {
       <Label>Weaker</Label>
       <ScaleBar colors={[worked, mid, high]} />
       <Label>Stronger</Label>
-      <View style={{ width: t.effects.rail, height: t.effects.rail, borderRadius: t.radius.pill, backgroundColor: rest, marginLeft: t.space.sm }} />
-      <Label>No trend yet</Label>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <View style={{ width: t.type.caption, height: t.type.caption, borderRadius: t.radius.pill, backgroundColor: rest }} />
+        <Label>No trend yet</Label>
+      </View>
     </View>
   );
 }

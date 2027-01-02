@@ -219,6 +219,14 @@ test('a body at rest draws nothing: frames come only while something moves', () 
   assert.ok(Math.abs(Math.cos(b.shown().yaw)) > 0.999);
 });
 
+test('a muscle chosen by name turns the body to it, the shorter way', () => {
+  const b = scene();
+  b.run();
+  b.s.face(Math.PI + 0.35);
+  b.run();
+  assert.ok(Math.abs(Math.sin((b.shown().yaw - Math.PI - 0.35) / 2)) < 0.01 && Math.abs(b.shown().yaw) < Math.PI + 0.01, `${b.shown().yaw}`);
+});
+
 test('with reduced motion every change is there in one frame', () => {
   const b = scene({ still: true });
   b.run();
