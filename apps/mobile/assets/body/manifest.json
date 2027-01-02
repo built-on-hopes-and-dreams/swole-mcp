@@ -384,6 +384,46 @@
     "extensor-hallucis-longus": [
       "Extensor hallucis longus.r",
       "Extensor hallucis longus.l"
+    ],
+    "sternocleidomastoid": [
+      "Sternocleidomastoid muscle.r",
+      "Sternocleidomastoid muscle.l"
+    ],
+    "scalenes": [
+      "Scalenus anterior muscle.r",
+      "Scalenus anterior muscle.l",
+      "Scalenus medius muscle.r",
+      "Scalenus medius muscle.l",
+      "Scalenus posterior muscle.r",
+      "Scalenus posterior muscle.l"
+    ],
+    "deep-neck-flexors": [
+      "Longus capitis muscle.r",
+      "Longus capitis muscle.l",
+      "Longus colli muscle.r",
+      "Longus colli muscle.l"
+    ],
+    "splenius": [
+      "Splenius capitis muscle.r",
+      "Splenius capitis muscle.l",
+      "Splenius colli muscle.r",
+      "Splenius colli muscle.l"
+    ],
+    "deep-neck-extensors": [
+      "Semispinalis colli muscle.r",
+      "Semispinalis colli muscle.l",
+      "Longissimus capitis muscle.r",
+      "Longissimus capitis muscle.l",
+      "Longissimus colli muscle.r",
+      "Longissimus colli muscle.l"
+    ],
+    "psoas-major": [
+      "Psoas major.r",
+      "Psoas major.l"
+    ],
+    "iliacus": [
+      "Iliacus muscle.r",
+      "Iliacus muscle.l"
     ]
   },
   "skippedEmpty": [],

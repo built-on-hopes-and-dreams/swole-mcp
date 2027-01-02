@@ -97,6 +97,11 @@ test('the abs are the first thing a tap on the belly meets, not the sheets of th
   assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, 160, 155, W, H, FRONT)[0]!)), 'obliques');
 });
 
+test('the hip flexors are met at the top of the thigh and the neck above the collarbones, though most of both lies deep', () => {
+  assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, 172, 180, W, H, FRONT)[0]!)), 'hip-flexors');
+  for (const [x, y] of [[184, 28], [196, 38]] as const) assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, x, y, W, H, FRONT)[0]!)), 'neck');
+});
+
 test('a fingertip that lands just beside an arm still takes it; one well beside the body takes nothing', () => {
   let x = 0;
   while (!musclesAt(mesh, x, 200, W, H, FRONT).length) x++;

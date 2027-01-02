@@ -117,6 +117,7 @@ export const COMPLEMENTARY_MUSCLES: Readonly<Partial<Record<MuscleGroupId, reado
   'lower-back': ['abs'],
   abductors: ['adductors'],
   adductors: ['abductors'],
+  'hip-flexors': ['glutes'],
   calves: ['shin'],
   shin: ['calves'],
 };
