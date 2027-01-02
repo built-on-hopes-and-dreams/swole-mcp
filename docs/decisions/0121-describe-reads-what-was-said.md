@@ -9,7 +9,7 @@
 2. A food's first portion stood for "one of it". In the open food tables that is whatever they list first: "Cup (4.86 large eggs)" for an egg, "Cup slices" for an apple, and nothing for 2 in 5 of the common foods, so that two eggs could be 200 g. Log food's + and the portion sheet used the same one.
 
 ## Decision
-- **A small network reads the sentence** (`packages/shared/src/diet/describe-reader.ts`; it shares `word-net.ts` with search, ADR 0118). Of each word it says whether it is a food, an amount, a measure, a size or something not eaten, and which food an amount goes with. What nobody said stays unsaid. It learned from 2,988 sentences a large language model wrote and marked (`data/search/describe/examples.txt`), with other foods, amounts and measures put in their places (`scripts/search/train_describe.py`). About 390 KB in the app: no download, offline, on every phone.
+- **A small network reads the sentence** (`packages/shared/src/diet/describe-reader.ts`; it shares `word-net.ts` with search, ADR 0118). Of each word it says whether it is a food, an amount, a measure, a size or something not eaten, and which food an amount goes with. What nobody said stays unsaid. It learned from 3,336 sentences a large language model wrote and marked (`data/search/describe/examples.txt`), with other foods, amounts and measures put in their places (`scripts/search/train_describe.py`). About 390 KB in the app: no download, offline, on every phone.
 - **What one of a food is, is data** (`features/diet/servings.json`): for each of the 6,089 foods people eat, a large language model judged what one is called and weighs, a small and a large one, a katori full and a piece. Where the food table lists that portion, it is that portion. `portionsOf` and `usualPortion` (`features/diet/servings.ts`) are the one place that says so, for Describe, Log food's rows, the portion sheet and the editors.
 - **Nothing is worked out twice or guessed in silence.** An amount nobody said is the usual one, and says "Usual amount". A measure the food doesn't list is worked out from its katori. Grams of something counted in tablets wait for the user.
 - **Foods stand under the sentence while it is typed.** There is no button that can do nothing. What the user set on a card stays while the rest is typed.
@@ -27,6 +27,8 @@ The 160 were read after the first training, to see what was missing; the 120 nev
 
 ## What stays set by hand, and why
 - What a cup, a katori or a pound holds, and that 1/2 is a half: definitions and arithmetic.
+- A bare number from 20 on that would come to over a kilo is taken for grams, and waits for the user ("200 rice").
+- No food gets two numbers, and an amount rarely crosses a comma: the one rule laid over what is read.
 - The gap of 250 ms after a letter, and five foods to choose from: choices about the screen.
 - What the large language model judged can be wrong. It is data, in the repository, and can be corrected there.
 
