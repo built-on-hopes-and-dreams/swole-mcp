@@ -187,6 +187,9 @@ test('a day weighed in both apps keeps Swole’s weigh-in, and a workout goes by
   const both = made(a, settingIn('Asia/Kolkata', { weighIns: [{ ...mine!, at: '2026-10-05T06:30:00.000+05:30' }] }));
   assert.deepEqual([both.weights.map((w) => w.value), rulesOf(both)], [[80], ['weight-there']]);
   assert.deepEqual([both.workouts[0]!.bodyMassKg, both.workouts[0]!.bodyMassWeighInId], [70, null]);
+  // The day is the one in the zone they picked, wherever they were when they weighed in.
+  const abroad = (at: string) => made({ ...a, workouts: [] }, settingIn('Asia/Kolkata', { weighIns: [{ ...mine!, at }] })).weights.map((w) => w.value);
+  assert.deepEqual([abroad('2026-10-04T15:30:00.000-04:00'), abroad('2026-10-05T23:30:00.000-04:00')], [[80], [80, 81]]);
   // One that came over before stays, though Swole has one that day since.
   assert.deepEqual(rulesOf(made(a, settingIn('Asia/Kolkata', { already: leftBy(alone), weighIns: [...alone.weights, ...mineOn(T)] }))), []);
   // A later workout goes by what is in Swole now, and not by a weigh-in that was deleted since.
