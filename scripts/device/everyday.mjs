@@ -73,10 +73,12 @@ const submit = async (what = /^Save$/) => {
   // The panel moves down after the keypad: tapped where the button was, it would be the page behind that is tapped, which closes it unsaved.
   const button = () => seen().filter(like(what)).filter((n) => n.y1 > n.y0).at(-1);
   let at = button();
-  for (let i = 0, was = null; i < 10 && at?.y !== was; i++) {
-    was = at?.y;
-    await wait(300);
+  // Three looks in a row in one place: a slow phone can stand still for a moment before the keyboard has gone.
+  for (let i = 0, still = 0; i < 20 && still < 2; i++) {
+    const was = at?.y;
+    await wait(400);
     at = button();
+    still = at?.y === was ? still + 1 : 0;
   }
   tap(at);
 };

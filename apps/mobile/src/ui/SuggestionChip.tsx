@@ -4,9 +4,9 @@ import { Label } from './Text';
 
 /**
  * A filter the app suggests but hasn't applied: a plus before its name and
- * never the accent's tint, so it doesn't pass for one you set. Tapping the label applies it; the cross removes the suggestion.
+ * never the accent's tint, so it doesn't pass for one you set. Tapping applies it.
  */
-export function SuggestionChip({ label, onApply, onRemove }: { label: string; onApply: () => void; onRemove: () => void }) {
+export function SuggestionChip({ label, onApply }: { label: string; onApply: () => void }) {
   const t = useTheme();
   return (
     <View
@@ -32,26 +32,12 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
           flexShrink: 1,
           paddingVertical: 4,
           paddingLeft: 12,
-          paddingRight: 4,
+          paddingRight: 12,
           backgroundColor: pressed ? t.colors.line : 'transparent',
         })}
       >
         <Glyph name="plus" size={12} color={t.colors.accent} />
         <Label numberOfLines={1} style={{ color: t.colors.ink, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Remove suggestion ${label}`}
-        hitSlop={4}
-        onPress={onRemove}
-        style={({ pressed }) => ({
-          justifyContent: 'center',
-          paddingLeft: 4,
-          paddingRight: 8,
-          backgroundColor: pressed ? t.colors.line : 'transparent',
-        })}
-      >
-        <Glyph name="close" size={12} color={t.colors.inkMuted} />
       </Pressable>
     </View>
   );

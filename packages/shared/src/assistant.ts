@@ -13,7 +13,7 @@ import { MUSCLE_TOP_LEVEL_GROUP_IDS, type MuscleGroupId } from './muscles/index.
 import { HOUSEHOLD_MEASURES } from './diet/vocab.ts';
 
 /**
- * The on-device assistant, layer 3 of search (ADR 0027): Hammer 2.1 0.5B answers two small jobs
+ * The on-device assistant (ADR 0027): Hammer 2.1 0.5B answers two small jobs
  * under a JSON schema (constrained decoding), and every answer is checked again here with zod. A
  * failed check is ignored; a passing one is only ever shown as suggestions the user can undo.
  * The schemas use plain keywords only (no anyOf/oneOf), which is what the constraint compiler takes.
@@ -30,23 +30,6 @@ const topGroupSchema = z.enum(MUSCLE_TOP_LEVEL_GROUP_IDS as unknown as [MuscleGr
 const customMetricSchema = z.enum(CUSTOM_METRICS as unknown as [CustomMetricId, ...CustomMetricId[]]);
 const choicePatterns = movementPatternSchema.exclude(['other']);
 
-/** Search job: the filter a sentence asks for, from fixed lists only. */
-export const searchFilterAnswerSchema = z
-  .object({
-    muscles: z.array(topGroupSchema).max(4),
-    equipment: z.array(equipmentIdSchema).max(4),
-    patterns: z.array(choicePatterns).max(4),
-    avoid: z
-      .object({
-        muscles: z.array(topGroupSchema).max(4),
-        equipment: z.array(equipmentIdSchema).max(4),
-        patterns: z.array(choicePatterns).max(4),
-      })
-      .strict(),
-  })
-  .strict();
-export type SearchFilterAnswer = z.infer<typeof searchFilterAnswerSchema>;
-
 /** Form job: what a new exercise is, from its name. Muscles are never asked of the model. */
 export const customExerciseAnswerSchema = z
   .object({
@@ -58,7 +41,6 @@ export const customExerciseAnswerSchema = z
   .strict();
 export type CustomExerciseAnswer = z.infer<typeof customExerciseAnswerSchema>;
 
-export const searchFilterJsonSchema = z.toJSONSchema(searchFilterAnswerSchema, { target: 'draft-2020-12' });
 export const customExerciseJsonSchema = z.toJSONSchema(customExerciseAnswerSchema, { target: 'draft-2020-12' });
 
 /** Checks a model answer: the parsed value, or null for anything that isn't valid JSON for the schema. */
@@ -130,21 +112,6 @@ export interface ChatMessage {
 }
 
 const list = (items: readonly { id: string; label: string }[]) => items.map((i) => `${i.id} (${i.label})`).join(', ');
-
-/** The search job's messages. The lists are also in the schema; naming them helps a small model pick. */
-export function searchFilterMessages(query: string): ChatMessage[] {
-  return [
-    {
-      role: 'system',
-      content:
-        'You turn a gym exercise search into filters. Use only what the words ask for; leave a list empty when the words say nothing about it. ' +
-        'Put what the user wants to leave out under "avoid". ' +
-        `Muscle groups: ${MUSCLE_TOP_LEVEL_GROUP_IDS.join(', ')}. Equipment: ${list(EQUIPMENT)}. ` +
-        `Movement patterns: ${list(MOVEMENT_PATTERNS.filter((p) => p.id !== 'other'))}. Answer with JSON only.`,
-    },
-    { role: 'user', content: query },
-  ];
-}
 
 /** The form job's messages. */
 export function customExerciseMessages(name: string): ChatMessage[] {

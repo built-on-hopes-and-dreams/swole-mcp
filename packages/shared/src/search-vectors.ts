@@ -7,7 +7,7 @@ declare function btoa(data: string): string;
 declare function atob(data: string): string;
 
 /**
- * Meaning search, layer 2 (ADR 0027). The server embeds every catalogue exercise with the same
+ * Closeness in meaning (ADR 0027; search itself needs none, ADR 0118). The server embeds every catalogue exercise with the same
  * MiniLM file the phone uses, and ships the vectors with the catalogue; the phone embeds the query
  * and its own exercises. Both sides build the text to embed with `exerciseSearchText`, so a change
  * here makes the shipped vectors stale (their `textHash` no longer matches) and the catalogue check fails.

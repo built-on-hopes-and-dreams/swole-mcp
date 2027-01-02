@@ -7,7 +7,6 @@
  */
 import { ASSISTANT_MIN_MEMORY_BYTES, DIET, HOUSEHOLD_MEASURES, foodDescriptionAnswerSchema, foodDescriptionJsonSchema, foodDescriptionMessages, foodOwner, readAnswer, type FoodDescriptionAnswer } from '@swole/shared';
 import type { Engine } from '../../data/engine';
-import type { FoodMeaningSource } from '../../data/foodMeaning';
 import type { Assistant } from '../exercises/assistant';
 import type { FoodBrief } from './lists';
 import { findFoods } from './search';
@@ -51,23 +50,14 @@ export function amountFor(engine: Engine, food: FoodBrief, said: { amount: numbe
 /** What Add all logs: drafts with a match and an amount, except those still to be checked (the user sets their amount first). */
 export const readyDrafts = (drafts: readonly DescribeDraft[]) => drafts.filter((d) => d.pick != null && d.quantity > 0 && !d.check);
 
-/**
- * Draft entries for the assistant's answer, each searched on the phone by words and, through
- * `meaning` (the phone's model once it agreed with the shipped vectors, else null: words alone), by
- * meaning, exactly as Log food searches: an item whose meaning lookup failed is searched by words
- * alone, never failing the answer.
- */
-export async function draftsFor(engine: Engine, answer: FoodDescriptionAnswer, today: string, meaning: FoodMeaningSource | null): Promise<DescribeDraft[]> {
-  const out: DescribeDraft[] = [];
-  for (const [i, it] of answer.items.entries()) {
-    const near = meaning ? await meaning.nearest(it.query) : null;
-    const matches = findFoods(engine, it.query, today, DIET.describeMatches, near ?? undefined);
+/** Draft entries for the assistant's answer, each searched on the phone exactly as Log food searches. */
+export const draftsFor = (engine: Engine, answer: FoodDescriptionAnswer, today: string): DescribeDraft[] =>
+  answer.items.map((it, i) => {
+    const matches = findFoods(engine, it.query, today, DIET.describeMatches);
     const first = matches[0];
     const a = first ? amountFor(engine, first, it) : { portion: null, quantity: it.amount, check: true };
-    out.push({ key: `d${i}`, said: it, matches, pick: first ? 0 : null, ...a });
-  }
-  return out;
-}
+    return { key: `d${i}`, said: it, matches, pick: first ? 0 : null, ...a };
+  });
 
 /** Asks the assistant; null when its answer fails the schema (the screen says so and keeps the text). */
 export async function describe(assistant: Assistant, text: string, signal?: AbortSignal): Promise<FoodDescriptionAnswer | null> {
