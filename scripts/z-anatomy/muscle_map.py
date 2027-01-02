@@ -34,6 +34,8 @@ _GROUPS: list[dict] = []
 _walk(_DOC["groups"], _LEAVES, _GROUPS)
 
 SLUGS: tuple[str, ...] = tuple(leaf["id"] for leaf in _LEAVES)
+# Groups cut out of the same Z-Anatomy file after the first export (add-muscles.py, ADR 0120): in muscles-added.bin only.
+ADDED_GROUPS = ("hip-flexors", "neck")
 BLEND_SLUGS: frozenset[str] = frozenset()
 
 _ABS_OBLIQUE = {"abs", "obliques"}

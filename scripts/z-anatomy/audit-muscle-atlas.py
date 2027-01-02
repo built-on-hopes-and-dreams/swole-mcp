@@ -4,8 +4,10 @@ Do not guess Z-Anatomy / BodyParts3D labels. Measure the exported pick-bin
 AABBs (same local space as muscles.glb), then check:
 
   1. Identity — taxonomy leaf ids, GLB node names, pick names, manifest keys,
-     and SVG path ids are the same 96 slugs. Filament EntitySelector matches
-     node names with ``===``, so a ``.001`` suffix is a miss.
+     and SVG path ids are the same slugs. Filament EntitySelector matches
+     node names with ``===``, so a ``.001`` suffix is a miss. The muscles of
+     ADDED_GROUPS came later (add-muscles.py, ADR 0120): they are in
+     muscles-added.bin and the manifest, and in nothing of the first export.
   2. Axis — Blender's glTF exporter writes +Y up. Confirm on landmarks
      (gluteus inferior to abs inferior to upper chest; pecs anterior of lats).
   3. Stacks — gym upper/mid/lower leaves of one muscle must be strictly
@@ -40,7 +42,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from muscle_map import BLEND_SLUGS  # noqa: E402
+from muscle_map import ADDED_GROUPS, BLEND_SLUGS  # noqa: E402
 
 REPO_ROOT = SCRIPT_DIR.parents[1]
 TAXONOMY_PATH = REPO_ROOT / "packages" / "shared" / "src" / "muscles" / "taxonomy.json"
@@ -90,6 +92,13 @@ PAIRS: tuple[tuple[str, str, str], ...] = (
         "fibularis-brevis",
         "fibularis longus origin is superior to brevis",
     ),
+    ("sternocleidomastoid", "upper-chest", "it rises from the sternum and clavicle to the skull"),
+    ("scalenes", "upper-chest", "from the neck's vertebrae down to the first two ribs"),
+    ("deep-neck-flexors", "upper-chest", "longus capitis and colli lie on the neck's vertebrae"),
+    ("splenius", "latissimus-dorsi", "from the lower neck up to the skull"),
+    ("deep-neck-extensors", "latissimus-dorsi", "semispinalis and longissimus of neck and head"),
+    ("psoas-major", "iliacus", "psoas starts at T12 to L5, iliacus in the pelvis"),
+    ("iliacus", "vastus-medialis", "the iliac fossa is above the thigh"),
 )
 
 AXIS_INFERIOR_TO_SUPERIOR = ("gluteus-maximus", "rectus-abdominis", "upper-chest")
@@ -105,7 +114,7 @@ def parse_args() -> argparse.Namespace:
         "--assets",
         type=Path,
         default=DEFAULT_ASSETS,
-        help="Directory with muscles.glb, muscles-pick.bin, SVGs, manifest.json",
+        help="Directory with muscles.glb, muscles-pick.bin, muscles-added.bin, SVGs, manifest.json",
     )
     parser.add_argument(
         "--taxonomy",
@@ -130,6 +139,10 @@ def walk_leaves(nodes: list) -> list[dict]:
             continue
         leaves.extend(walk_leaves(node.get("children") or []))
     return leaves
+
+
+def added_slugs(doc: dict) -> set[str]:
+    return {leaf["id"] for leaf in walk_leaves([g for g in doc["groups"] if g["id"] in ADDED_GROUPS])}
 
 
 def load_taxonomy(path: Path) -> tuple[dict, list[dict]]:
@@ -322,32 +335,33 @@ def stack_permutation(
 
 def collect_failures(
     slugs: list[str],
-    atlas: dict[str, dict],
     glb_names: list[str],
     manifest_slugs: dict,
     taxonomy_meshes: dict[str, list[str]],
     svg_ids: dict[str, set[str]],
+    first: dict[str, dict],
+    added: dict[str, dict],
+    added_set: set[str],
 ) -> tuple[list[str], dict[str, str]]:
     errors: list[str] = []
     repair_map: dict[str, str] = {}
 
+    atlas = {**first, **added}
     slug_set = set(slugs)
+    first_set = slug_set - added_set
     if len(slugs) != len(slug_set):
         errors.append("taxonomy leaf ids are not unique")
 
-    pick_names = set(atlas)
-    if pick_names != slug_set:
-        errors.append(
-            "pick bin slugs != taxonomy: "
-            f"extra={sorted(pick_names - slug_set)} missing={sorted(slug_set - pick_names)}"
-        )
-
-    glb_set = set(glb_names)
-    if glb_set != slug_set:
-        errors.append(
-            "GLB node names != taxonomy: "
-            f"extra={sorted(glb_set - slug_set)} missing={sorted(slug_set - glb_set)}"
-        )
+    for what, names, wanted in (
+        ("pick bin slugs", set(first), first_set),
+        ("added bin slugs", set(added), added_set),
+        ("GLB node names", set(glb_names), first_set),
+    ):
+        if names != wanted:
+            errors.append(
+                f"{what} != taxonomy: "
+                f"extra={sorted(names - wanted)} missing={sorted(wanted - names)}"
+            )
     dotted = [name for name in glb_names if "." in name]
     if dotted:
         errors.append(
@@ -370,8 +384,8 @@ def collect_failures(
             )
 
     for svg_name, ids in svg_ids.items():
-        missing = slug_set - ids
-        extra = ids - slug_set
+        missing = first_set - ids
+        extra = ids - first_set
         if missing:
             errors.append(f"{svg_name} missing path ids: {sorted(missing)}")
         if extra:
@@ -484,7 +498,8 @@ def main() -> int:
     slugs = [leaf["id"] for leaf in leaves]
     taxonomy_meshes = {leaf["id"]: list(leaf["meshes"]) for leaf in leaves}
 
-    atlas = parse_pick_bin(pick_path)
+    first = parse_pick_bin(pick_path)
+    added = parse_pick_bin(assets / "muscles-added.bin")
     glb_doc, glb_bin = read_glb(glb_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     svg_ids = {
@@ -494,11 +509,13 @@ def main() -> int:
 
     errors, repair_map = collect_failures(
         slugs,
-        atlas,
         glb_node_names(glb_doc),
         manifest.get("slugs") or {},
         taxonomy_meshes,
         svg_ids,
+        first,
+        added,
+        added_slugs(taxonomy_doc),
     )
     errors.extend(glb_alpha_mode_errors(glb_doc))
 
@@ -533,8 +550,8 @@ def main() -> int:
         print("restored GLB alphaMode: BLEND only on abs/obliques")
 
     if repair_map:
-        remapped_atlas = permute_dict(atlas, repair_map)
-        write_pick_bin(pick_path, slugs, remapped_atlas)
+        remapped = permute_dict(first, repair_map)
+        write_pick_bin(pick_path, [slug for slug in slugs if slug in remapped], remapped)
 
         remap_svg_ids(front_svg, repair_map)
         remap_svg_ids(back_svg, repair_map)
@@ -545,7 +562,7 @@ def main() -> int:
         update_taxonomy_meshes(taxonomy_doc, repair_map)
         dump_taxonomy(args.taxonomy, taxonomy_doc)
 
-    atlas = parse_pick_bin(pick_path)
+    first = parse_pick_bin(pick_path)
     glb_doc, _ = read_glb(glb_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     _, leaves = load_taxonomy(args.taxonomy)
@@ -553,7 +570,6 @@ def main() -> int:
     taxonomy_meshes = {leaf["id"]: list(leaf["meshes"]) for leaf in leaves}
     errors, leftover = collect_failures(
         slugs,
-        atlas,
         glb_node_names(glb_doc),
         manifest.get("slugs") or {},
         taxonomy_meshes,
@@ -561,6 +577,9 @@ def main() -> int:
             front_svg.name: svg_path_ids(front_svg),
             back_svg.name: svg_path_ids(back_svg),
         },
+        first,
+        added,
+        added_slugs(taxonomy_doc),
     )
     errors.extend(glb_alpha_mode_errors(glb_doc))
     if errors or leftover:

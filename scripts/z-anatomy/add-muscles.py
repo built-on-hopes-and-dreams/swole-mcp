@@ -14,8 +14,9 @@ from pathlib import Path
 
 import numpy as np
 
+from muscle_map import ADDED_GROUPS
+
 ROOT = Path(__file__).resolve().parents[2]
-ADDED = ('hip-flexors', 'neck')
 MOST = 4000  # triangles a part keeps; body:build thins them further
 # From Blender's world (z up) to the app's (y up, its middle at 0), measured on five muscles that both files hold: none is off by more than 1 mm.
 TO_APP = np.array([0, -0.7913, 0.0007])
@@ -23,7 +24,7 @@ TO_APP = np.array([0, -0.7913, 0.0007])
 
 def added():
     groups = json.loads((ROOT / 'packages/shared/src/muscles/taxonomy.json').read_text())['groups']
-    return [m for g in groups if g['id'] in ADDED for m in g['children']]
+    return [m for g in groups if g['id'] in ADDED_GROUPS for m in g['children']]
 
 
 def cut(blend, out):
