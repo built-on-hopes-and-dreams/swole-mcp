@@ -7,11 +7,15 @@ permissions:
 jobs:
   eval:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
-          for r in Z-Anatomy/Models-of-human-anatomy Z-Anatomy/The-blend Z-Anatomy/Z-Anatomy LluisV/Z-Anatomy; do
-            echo "== $r"; curl -s "https://api.github.com/repos/$r" | grep -E '"(full_name|size|default_branch|message|spdx_id|homepage)"' | head -6
-            curl -s "https://api.github.com/repos/$r/contents" | grep -E '"(name|size|download_url)"' | head -60
-            curl -s "https://api.github.com/repos/$r/releases?per_page=3" | grep -E '"(tag_name|name|size|browser_download_url)"' | head -20
-          done
+          U=https://raw.githubusercontent.com/Z-Anatomy/Models-of-human-anatomy/master
+          curl -fsSL $U/License.txt; echo; curl -fsSL $U/Readme.md
+          mkdir z && curl -fsSL -o z.zip $U/Z-Anatomy.zip && sha256sum z.zip && unzip -q z.zip -d z && find z -type f | head -40
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon0 libsm6 libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 >/dev/null
+          pip install -q uv && uv venv -q -p 3.11 .v && . .v/bin/activate && uv pip install -q 'bpy==4.2.0' --extra-index-url https://download.blender.org/pypi/
+          python ev/cut.py
