@@ -1,5 +1,5 @@
 {
-"weights": {"typed":0.783,"steep":5.21,"turn":0.0773,"named":11.3,"own":0.0293,"use":0.0287,"source":0.0641,"also":0.0934,"alsoNot":0.212,"many":0.212,"words":0.287,"common":0.478,"not":0.252,"left":8.53,"leftFrom":0.209,"near":0.85,"nearMeant":0.8,"least":0.425,"leastMeant":0.85},
+"weights": {"typed":0.783,"steep":5.21,"turn":0.0148,"named":11.3,"own":0.0511,"use":0.0275,"source":0.0601,"also":0.087,"alsoNot":0.547,"many":0.212,"words":0.153,"common":0.939,"not":0.405,"left":52.4,"leftFrom":0.371,"near":0.85,"nearMeant":0.85,"least":0.425,"leastMeant":0.2},
 "rows": {
 "f-bls-b106800": {"of":"184e0151","names":["walnut bread","nut bread"],"use":1,"has":"0145ITgh"},
 "f-bls-b111000": {"of":"fb85afde","names":["whole wheat loaf","100 percent whole wheat bread","multigrain bread"],"use":3,"has":"014ITfgh"},

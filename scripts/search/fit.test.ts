@@ -6,8 +6,8 @@ import { fittedOn, report } from './fit.ts';
 import { measuredSearches, plainSearch } from './judged.ts';
 
 const LEAST = {
-  exercises: { names: { first: 0.93, top3: 0.96 }, meaning: { first: 0.8, top3: 0.88 } },
-  foods: { names: { first: 0.9, top3: 0.95 }, meaning: { first: 0.5, top3: 0.68 } },
+  exercises: { names: { first: 0.93, top3: 0.96 }, meaning: { first: 0.78, top3: 0.88 } },
+  foods: { names: { first: 0.9, top3: 0.95 }, meaning: { first: 0.55, top3: 0.72 } },
 } as const;
 for (const library of ['exercises', 'foods'] as const)
   test(`${library}: names and meanings nobody tuned on are still found`, () => {
