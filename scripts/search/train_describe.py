@@ -8,7 +8,7 @@ amounts and measures put in their places. It leaves out every sentence of test.j
 """
 import argparse, itertools, json, random, re, unicodedata
 from pathlib import Path
-import jax, jax.numpy as jnp, numpy as np, optax
+import jax, jax.numpy as jnp, numpy as np, optax, regex
 from net import PIECES, ROWS, along, encoded, packed, slip
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,8 +23,10 @@ SIZES = ['small', 'medium', 'large']
 
 def tokens(text):
     """Numbers, words and single signs, with digits read by their length alone; the same as in describe-reader.ts."""
+    text = ''.join(f' {c}' if unicodedata.category(c) == 'No' else str(unicodedata.decimal(c)) if unicodedata.category(c) == 'Nd' else c for c in text)
     plain = re.sub('[\u0300-\u036f]', '', unicodedata.normalize('NFKD', text.lower()))
-    return re.findall(r'\d+(?:\.\d+)?|[^\W\d_]+|[^\w\s]', plain)
+    found = regex.findall(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)|\d+(?:[.,]\d+)?|[\p{L}\p{M}]+|[^\p{L}\p{M}\p{N}\s_]', plain)
+    return [w.replace(',', '') if re.fullmatch(r'\d{1,3}(,\d{3})+(\.\d+)?', w) else w.replace(',', '.') if w[0].isdigit() else w for w in found]
 
 
 seen = lambda t: re.sub(r'\d', '0', t)

@@ -9,7 +9,7 @@ import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { answersOf, judge, type Meal } from './describe-check';
 import { describeReader, draftAmount, draftItem, draftsFor, readyDrafts } from './describe';
 import { foodBriefs, supplements } from './lists';
-import { amountOf, portionsOf, servings, usualPortion } from './servings';
+import { amountOf, portionKey, portionsOf, servings, usualPortion } from './servings';
 
 const DAY = '2027-01-02';
 const { engine } = lifestyleEngine({ now: () => new Date(`${DAY}T08:00:00Z`) });
@@ -55,6 +55,38 @@ test('measures: the one a food lists, else what a katori of it weighs, else the 
   assert.equal(draftAmount(amountOf(egg, { amount: 3, unit: null, size: null })), 150);
 });
 
+test('numbers as people write them', () => {
+  const grams = (q: string) => draftsFor(engine, q, DAY).map((d) => [draftAmount(d), d.from]);
+  const said = (q: string) => describeReader()(q)[0]!.amount;
+  for (const [q, n] of [['1,000 ml milk', 1000], ['1,5 kg chicken', 1.5], ['2½ roti', 2.5], ['½ katori dal', 0.5], ['1 1/2 cup rice', 1.5], ['२ roti', 2]] as const) assert.equal(said(q), n, q);
+  assert.deepEqual(grams('200 rice'), [[200, 'check']], 'grams, never 200 cups');
+  assert.equal(draftsFor(engine, 'g paneer', DAY)[0]?.from ?? 'usual', 'usual');
+});
+
+test('two curries are two katoris, ten almonds are ten', () => {
+  const g = (q: string) => draftAmount(draftsFor(engine, q, DAY)[0]!);
+  assert.ok(g('1 chicken curry') >= 120 && g('2 chicken curry') >= 240, `${g('1 chicken curry')} ${g('2 chicken curry')}`);
+  assert.ok(g('10 almonds') > 8 && g('10 almonds') < 20, String(g('10 almonds')));
+});
+
+test('what the user set comes back with the words it was set on', () => {
+  const mine = { ...draftsFor(engine, '2 roti', DAY)[0]!, quantity: 5 };
+  assert.deepEqual(draftsFor(engine, '2 roti, 1 kat', DAY, [mine]).filter((d) => d.key === mine.key).map((d) => d.quantity), draftsFor(engine, '2 roti, 1 kat', DAY).some((d) => d.key === mine.key) ? [5] : []);
+  assert.equal(draftsFor(engine, '2 roti, 1 katori dal', DAY, [mine]).find((d) => d.key === mine.key)!.quantity, 5);
+});
+
+test('a food counted in units takes the number said, and two portions of one name are both there', () => {
+  const unit = { id: 'own', basisAmount: 1, basisUnit: 'unit' as const, portions: [] };
+  assert.deepEqual(amountOf(unit, { amount: 2, unit: null, size: null }), { portion: null, quantity: 2, from: 'said' });
+  const two = { id: 'own', basisAmount: 100, basisUnit: 'g' as const, portions: [{ id: 'a', label: 'Slice', basisAmount: 30, measureId: null }, { id: 'b', label: 'slice', basisAmount: 60, measureId: null }] };
+  assert.equal(portionsOf(two).length, 2);
+});
+
+test('more than it reads at once is read in parts', () => {
+  const foods = Array.from({ length: 40 }, () => 'roti').join(', ');
+  assert.equal(describeReader()(foods).length, 40);
+});
+
 test('grams said of a food counted in units wait for the user', () => {
   const tablet = supplements(engine.sql, engine.owner).find((f) => f.basisUnit === 'unit')!;
   const a = amountOf(tablet, { amount: 150, unit: 'g', size: null });
@@ -78,7 +110,7 @@ test('every judged serving is a food of the pack, in order of size, and the meas
     assert.ok(f, id);
     assert.ok(noun && small > 0 && small <= grams && grams <= large, `${id} ${noun} ${small} ${grams} ${large}`);
     if (listed !== undefined) assert.ok(Math.abs(f.portions[listed]!.basisAmount - grams) < 0.01, `${id}: its listed portion changed`);
-    const labels = portionsOf(f).map((p) => p.label.toLowerCase());
+    const labels = portionsOf(f).map(portionKey);
     assert.equal(new Set(labels).size, labels.length, id);
   }
   for (const [id, { ml }] of Object.entries(MEASURE_SIZES)) if (ml) assert.equal(MEASURE_ML[id as keyof typeof MEASURE_ML], ml, id);

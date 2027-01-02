@@ -36,7 +36,7 @@ export const draftItem = (d: DescribeDraft) => {
   return d.portion?.id ? { foodId, portionId: d.portion.id, quantity: d.quantity } : { foodId, amount: draftAmount(d) };
 };
 
-/** Draft entries for what was typed so far. `before`: the drafts on the screen, kept as they are where the same was said. */
+/** Draft entries for what was typed so far. `before`: the drafts on the screen and those the user changed, kept as they are where the same was said. */
 export function draftsFor(engine: Engine, text: string, today: string, before: readonly DescribeDraft[] = [], read: DescribeReader = describeReader()): DescribeDraft[] {
   const was = new Map(before.map((d) => [d.key, d]));
   const found = new Map(before.map((d) => [d.said.food.toLowerCase(), d.matches]));

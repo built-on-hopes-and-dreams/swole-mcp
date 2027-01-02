@@ -42,13 +42,16 @@ export function usualPortion(f: Served): Portion | null {
   return listed && Math.abs(listed.basisAmount - row[1]) < 0.01 ? { ...listed, label: capital(row[0]) } : { id: null, label: capital(row[0]), basisAmount: row[1] };
 }
 
+/** Two portions of one name are two when they weigh differently. */
+export const portionKey = (p: Portion): string => `${p.label.toLowerCase()} ${Math.round(p.basisAmount * 10)}`;
+
 /** Every way to say how much of a food, the usual one first; the basis unit itself is not among them. */
 export function portionsOf(f: Served): Portion[] {
   const row = rowOf(f);
   const usual = usualPortion(f);
   const out: Portion[] = [];
   const add = (p: Portion | null) => {
-    if (p && !out.some((x) => x.label.toLowerCase() === p.label.toLowerCase() || (p.id && x.id === p.id))) out.push(p);
+    if (p && !out.some((x) => portionKey(x) === portionKey(p) || (p.id && x.id === p.id))) out.push(p);
   };
   add(usual);
   if (row && usual && row[2] < row[1]) add({ id: null, label: `Small ${row[0]}`, basisAmount: row[2] });
@@ -63,6 +66,10 @@ export function portionsOf(f: Served): Portion[] {
 const GRAMS: Record<string, number> = { g: 1, kg: 1000, oz: 28.35, lb: 453.6 };
 const ML: Record<string, number> = { ml: 1, l: 1000, ...MEASURE_ML };
 
+/** From so many of a thing on, and when they come to more than this many grams, the number was the grams. */
+const MANY = 20;
+const HEAVY = 1000;
+
 export interface Amount {
   /** Null: an amount of the basis unit. */
   portion: Portion | null;
@@ -75,7 +82,7 @@ export interface Amount {
 }
 
 /** Whether anyone said what one of it weighs. */
-const judged = (f: Served) => !!rowOf(f) || f.portions.length > 0;
+const judged = (f: Served) => !!rowOf(f) || f.portions.length > 0 || f.basisUnit === 'unit';
 
 /**
  * How much of a food was said. `like`: the other foods found for the same words, nearest first. A food nobody judged, or one that
@@ -98,6 +105,7 @@ export function amountOf(f: Served, said: Pick<SaidFood, 'amount' | 'unit' | 'si
   const usual = usualPortion(f);
   const n = said.amount ?? 1;
   const { unit } = said;
+  const noun = row?.[0].split(' ').pop();
   // A small or a large one, in whichever measure: as its own weights differ.
   const sized = (p: Portion): Portion => {
     const own = row && said.size === 'small' ? row[2] / row[1] : row && said.size === 'large' ? row[3] / row[1] : 1;
@@ -107,16 +115,24 @@ export function amountOf(f: Served, said: Pick<SaidFood, 'amount' | 'unit' | 'si
   };
   const one = (p: Portion | null, from: Amount['from']): Amount => (p ? { portion: sized(p), quantity: n, from } : { portion: null, quantity: f.basisAmount * n, from });
   const grams = unit ? GRAMS[unit] : undefined;
+  const weighed = !!grams || unit === 'ml' || unit === 'l';
+  // "g paneer": the number isn't there yet.
+  if (weighed && said.amount == null) return one(usual, 'usual');
+  // A tablet, a bar, a serving of your own recipe: counted, whatever it was called.
+  if (f.basisUnit === 'unit' && !weighed) return one(usual, said.amount != null ? 'said' : 'usual');
   if (grams) return f.basisUnit === 'g' ? { portion: null, quantity: n * grams, from: 'said' } : { ...one(usual, 'check'), quantity: usual ? 1 : f.basisAmount };
   if (!unit) {
-    // "10 almonds" are ten of them, where "almonds" is a handful.
-    const piece = row && row[5] > 0 && said.amount != null && row[5] !== row[1] ? { id: null, label: 'Piece', basisAmount: row[5] } : null;
-    return one(piece ?? usual, said.amount != null || said.size ? 'said' : 'usual');
+    // "10 almonds" are ten of them, where "almonds" is a handful; but two curries are two katoris, not two pieces out of one.
+    const poured = !!noun && ML[noun] !== undefined;
+    const piece = row && row[5] > 0 && n >= 2 && row[5] !== row[1] && !poured ? { id: null, label: 'Piece', basisAmount: row[5] } : null;
+    const counted = one(piece ?? usual, said.amount != null || said.size ? 'said' : 'usual');
+    // "200 rice" is grams that weren't called so: nobody eats kilos of a thing by the piece.
+    if (f.basisUnit === 'g' && n >= MANY && counted.portion && n * counted.portion.basisAmount > HEAVY) return { portion: null, quantity: n, from: 'check' };
+    return counted;
   }
   const ml = ML[unit];
   if (f.basisUnit === 'ml' && ml) return unit === 'ml' || unit === 'l' ? { portion: null, quantity: n * ml, from: 'said' } : one({ id: null, label: capital(unit), basisAmount: ml }, 'said');
   // The measure that was said, if the food comes in it.
-  const noun = row?.[0].split(' ').pop();
   const listed = f.portions.find((p) => p.measureId === unit);
   if (usual && noun === unit) return one(usual, 'said');
   if (listed) return one(listed, 'said');

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { scaled } from '@swole/shared';
 import { undoableAll } from '../../../../features/diet/actions';
@@ -8,7 +8,7 @@ import { describeReader, draftAmount, draftItem, draftsFor, readyDrafts, type De
 import { basisAmountText, basisCellUnit, basisName, basisToSI, energyText, siToBasis } from '../../../../features/diet/format';
 import { useDietUnits, useHideNumbers } from '../../../../features/diet/hooks';
 import { MealChips, useMeal } from '../../../../features/diet/MealChips';
-import { amountAmong, portionsOf } from '../../../../features/diet/servings';
+import { amountAmong, portionKey, portionsOf } from '../../../../features/diet/servings';
 import { useDebounced } from '../../../../lib/useDebounced';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -43,16 +43,32 @@ export default function Describe() {
   const [text, setText] = useState('');
   const said = useDebounced(text, 250);
   const [drafts, setDrafts] = useState<DescribeDraft[]>([]);
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  /** What was taken off, by what was said of it: said again later, it is back. */
+  const [removed, setRemoved] = useState<ReadonlyMap<string, string>>(new Map());
+  /** What the user set on a card, also while a word half typed makes the sentence read otherwise. */
+  const touched = useRef(new Map<string, DescribeDraft>());
   const [adding, setAdding] = useState(false);
   // Read once the screen stands, so that the first word doesn't wait for it.
   useEffect(() => {
     const soon = setTimeout(describeReader, 300);
     return () => clearTimeout(soon);
   }, []);
-  useEffect(() => setDrafts((before) => draftsFor(engine, said, today(), before)), [engine, said]);
+  useEffect(() => {
+    setDrafts((before) => draftsFor(engine, said, today(), [...before, ...touched.current.values()]));
+    const now = said.toLowerCase();
+    setRemoved((was) => ([...was.values()].every((words) => now.includes(words)) ? was : new Map([...was].filter(([, words]) => now.includes(words)))));
+  }, [engine, said]);
   const shown = useMemo(() => drafts.filter((d) => !removed.has(d.key)), [drafts, removed]);
-  const update = (key: string, patch: Partial<DescribeDraft>) => setDrafts((d) => d.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+  // From the draft as it stands: a number typed just before is in it already.
+  const update = (key: string, change: (d: DescribeDraft) => Partial<DescribeDraft>) =>
+    setDrafts((all) =>
+      all.map((x) => {
+        if (x.key !== key) return x;
+        const next = { ...x, ...change(x) };
+        touched.current.set(key, next);
+        return next;
+      }),
+    );
   const ready = readyDrafts(shown);
   const energyOf = (d: DescribeDraft): number | null => {
     const f = d.pick != null ? d.matches[d.pick]! : null;
@@ -86,12 +102,12 @@ export default function Describe() {
           const energy = energyOf(d);
           const listed = f ? portionsOf(f) : [];
           // A measure worked out from what was said (a bowl of it) stands with the others.
-          const portions = d.portion && !listed.some((p) => p.label === d.portion!.label) ? [d.portion, ...listed] : listed;
+          const portions = d.portion && !listed.some((p) => portionKey(p) === portionKey(d.portion!)) ? [d.portion, ...listed] : listed;
           return (
             <Section
               key={d.key}
               title={`“${d.said.words}”`}
-              end={<IconButton glyph="trash" accessibilityLabel={`Remove ${d.said.food}`} onPress={() => setRemoved((x) => new Set(x).add(d.key))} />}
+              end={<IconButton glyph="trash" accessibilityLabel={`Remove ${d.said.food}`} onPress={() => setRemoved((x) => new Map(x).set(d.key, d.said.words.toLowerCase()))} />}
             >
               {f ? (
                 <>
@@ -99,31 +115,32 @@ export default function Describe() {
                     label="Food"
                     value={String(d.pick)}
                     options={d.matches.map((m, i) => ({ value: String(i), label: m.name }))}
-                    onChange={(i) => update(d.key, { pick: Number(i), ...amountAmong(d.matches[Number(i)]!, d.said, d.matches) })}
+                    onChange={(i) => update(d.key, (x) => ({ pick: Number(i), ...amountAmong(x.matches[Number(i)]!, x.said, x.matches) }))}
                   />
                   <SelectField
                     label="Portion"
-                    value={d.portion ? d.portion.label : BASIS}
-                    options={[...portions.map((p) => ({ value: p.label, label: p.label, detail: basisAmountText(p.basisAmount, f.basisUnit, units) })), { value: BASIS, label: basisName(f.basisUnit, units) }]}
-                    onChange={(label) => {
-                      const portion = portions.find((p) => p.label === label) ?? null;
-                      update(d.key, { portion, quantity: portion ? (d.portion ? d.quantity : 1) : Math.round(draftAmount(d) * 10) / 10, from: 'said' });
+                    value={d.portion ? portionKey(d.portion) : BASIS}
+                    options={[...portions.map((p) => ({ value: portionKey(p), label: p.label, detail: basisAmountText(p.basisAmount, f.basisUnit, units) })), { value: BASIS, label: basisName(f.basisUnit, units) }]}
+                    onChange={(key) => {
+                      const portion = portions.find((p) => portionKey(p) === key) ?? null;
+                      update(d.key, (x) => ({ portion, quantity: portion ? (x.portion ? x.quantity : 1) : Math.round(draftAmount(x) * 10) / 10, from: 'said' }));
                     }}
                   />
                   <CellField label={d.portion ? 'How many' : 'How much'} hint={HINT[d.from]}>
                     <NumberCell
-                      key={`${d.key}-${d.pick}-${d.portion?.label ?? BASIS}`}
+                      key={`${d.key}-${d.pick}-${d.portion ? portionKey(d.portion) : BASIS}`}
                       si={d.portion ? d.quantity : basisToSI(d.quantity, f.basisUnit)}
                       unit={d.portion ? null : basisCellUnit(f.basisUnit, units)}
                       fraction={!!d.portion || f.basisUnit === 'unit'}
                       locked={false}
                       label={`${f.name} amount`}
                       group="describe"
-                      onCommit={(si) => si != null && si > 0 && update(d.key, { quantity: d.portion ? si : siToBasis(si, f.basisUnit), from: 'said' })}
+                      onCommit={(si) => si != null && si > 0 && update(d.key, (x) => ({ quantity: x.portion ? si : siToBasis(si, f.basisUnit), from: 'said' }))}
                     />
                   </CellField>
                   <GroupRow>
                     <Body>{`${basisAmountText(draftAmount(d), f.basisUnit, units)}${energy == null ? '' : ` · ${energyText(energy, units.energy, hide)}`}`}</Body>
+                    {d.from === 'check' ? <TextButton label="Use this amount" onPress={() => update(d.key, () => ({ from: 'said' }))} /> : null}
                   </GroupRow>
                 </>
               ) : (

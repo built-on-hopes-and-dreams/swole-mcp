@@ -6,7 +6,7 @@ import { basisAmountText, basisCellUnit, basisName, basisToSI, siToBasis } from 
 import { isCatalogueFood, useDietUnits, useFood, useHideNumbers } from '../../../../features/diet/hooks';
 import { MacroStrip } from '../../../../features/diet/NutrientGroups';
 import { ReportSheet } from '../../../../features/diet/ReportSheet';
-import { portionsOf } from '../../../../features/diet/servings';
+import { portionKey, portionsOf } from '../../../../features/diet/servings';
 import { tray } from '../../../../features/diet/tray';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -51,9 +51,9 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
   const r = food.current;
   // The usual one first, as it is meant by the food's name alone.
   const portions = portionsOf({ id: food.id, basisAmount: r.basisAmount, basisUnit: r.basisUnit, portions: food.portions });
-  const [choice, setChoice] = useState<string>(portions[0]?.label ?? BASIS);
+  const [choice, setChoice] = useState<string>(portions[0] ? portionKey(portions[0]) : BASIS);
   const [count, setCount] = useState<number | null>(portions[0] ? 1 : r.basisAmount);
-  const portion = portions.find((p) => p.label === choice) ?? null;
+  const portion = portions.find((p) => portionKey(p) === choice) ?? null;
   const amount = count == null ? null : portion ? count * portion.basisAmount : count;
   const v = amount == null ? null : scaled(r.values, r, amount);
   const text = portion ? `${round1(count ?? 0)} × ${portion.label}` : amount != null ? basisAmountText(amount, r.basisUnit, units) : '';
@@ -68,11 +68,11 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
       <ChipWrap label="Portion">
         {portions.map((p) => (
           <Chip
-            key={p.label}
+            key={portionKey(p)}
             label={`${p.label} · ${basisAmountText(p.basisAmount, r.basisUnit, units)}`}
-            active={choice === p.label}
+            active={choice === portionKey(p)}
             onPress={() => {
-              setChoice(p.label);
+              setChoice(portionKey(p));
               setCount(1);
             }}
           />

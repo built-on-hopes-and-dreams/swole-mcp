@@ -24,6 +24,13 @@ export interface SaidFood {
 }
 export type DescribeReader = (text: string) => SaidFood[];
 
+/** The value of a digit of any script: each script has its ten in a row, from a zero that no digit stands before. */
+function digitOf(ch: string): number {
+  let n = 0;
+  for (let p = ch.codePointAt(0)! - 1; n < 9 && /\p{Nd}/u.test(String.fromCodePoint(p)); p--) n++;
+  return n;
+}
+
 interface Token {
   text: string;
   at: number;
@@ -36,14 +43,18 @@ function tokensOf(text: string): Token[] {
   let plain = '';
   let at = 0;
   for (const ch of text) {
-    for (const c of ch.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')) {
+    // "2½" is two and a half, not 21/2; and digits of any script are digits.
+    if (/\p{No}/u.test(ch)) (from.push(at), (plain += ' '));
+    for (const c of (/\p{Nd}/u.test(ch) ? String(digitOf(ch)) : ch).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')) {
       for (let k = 0; k < c.length; k++) from.push(at);
       plain += c;
     }
     at += ch.length;
   }
   from.push(text.length);
-  return [...plain.matchAll(/\p{Nd}+(?:\.\p{Nd}+)?|[\p{L}\p{M}]+|[^\p{L}\p{M}\p{N}\s_]/gu)].map((m) => ({ text: m[0], at: from[m.index]!, end: from[m.index + m[0].length - 1]! + 1 }));
+  // "1,000" is a thousand, and "1,5" one and a half.
+  const number = (s: string) => (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.'));
+  return [...plain.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)|\d+(?:[.,]\d+)?|[\p{L}\p{M}]+|[^\p{L}\p{M}\p{N}\s_]/gu)].map((m) => ({ text: number(m[0]), at: from[m.index]!, end: from[m.index + m[0].length - 1]! + 1 }));
 }
 
 /** What the digits in an amount come to ("1/2", "1 1/2", "2-3" the middle), or null: arithmetic, the same as `literal` in train_describe.py. */
@@ -55,6 +66,11 @@ export function digitsIn(words: readonly string[]): number | null {
   if (f && Number(f[2]) > 0) return Number(f[1]) / Number(f[2]) + (rest[0] ?? 0);
   return rest.length ? rest.reduce((a, b) => a + b, 0) / rest.length : null;
 }
+
+/** How much speaks against two numbers for one food, and against an amount across a comma, beside what was read (a logit). */
+const AGAINST = 8;
+/** How many ways to place the amounts are followed at once. */
+const WAYS = 16;
 
 interface Part {
   tag: string;
@@ -78,8 +94,17 @@ export function createDescribeReader(model: DescribeReaderModel): DescribeReader
     return sum.indexOf(Math.max(...sum));
   };
   return (text) => {
-    const tokens = tokensOf(text).slice(0, model.words);
-    if (!tokens.length) return [];
+    // More than it reads at once is read in parts, each up to a comma or the like.
+    const all = tokensOf(text);
+    const out: SaidFood[] = [];
+    while (all.length) {
+      let n = all.length;
+      if (n > model.words) for (n = model.words; n > 1 && /[\p{L}\p{N}]/u.test(all[n - 1]!.text); ) n--;
+      out.push(...read(text, all.splice(0, n > 1 ? n : model.words)));
+    }
+    return out;
+  };
+  function read(text: string, tokens: readonly Token[]): SaidFood[] {
     const states = inContext(tokens.map((t) => t.text.replace(/\d/g, '0')));
     const [tags, back, values, units, sizes] = ['t', 'b', 'v', 'u', 's'].map((h) => head(h, states)) as [Float32Array[], Float32Array[], Float32Array[], Float32Array[], Float32Array[]];
     const parts: Part[] = [];
@@ -93,27 +118,47 @@ export function createDescribeReader(model: DescribeReaderModel): DescribeReader
     const foods = parts.filter((p) => p.tag === 'f');
     if (!foods.length) return [];
     const held = foods.map(() => ({}) as Partial<Record<'n' | 'u' | 's', Part>>);
-    // Each amount goes to the food before or after it, whichever it was read to belong to; the surest first, and no food gets two.
-    const wishes = parts
-      .filter((p) => p.tag === 'n' || p.tag === 'u' || p.tag === 's')
-      .map((p) => {
-        let sum = 0;
-        for (let i = p.from; i < p.to; i++) sum += back[i]![1]! - back[i]![0]!;
-        const after = foods.findIndex((f) => f.from >= p.to);
-        const before = after < 0 ? foods.length - 1 : after - 1;
-        return { p, sure: Math.abs(sum), order: (sum > 0 ? [before, after] : [after, before]).filter((f) => f >= 0) };
-      })
-      .sort((a, b) => b.sure - a.sure);
-    for (const w of wishes) {
-      const k = w.p.tag as 'n' | 'u' | 's';
-      const f = w.order.find((i) => !held[i]![k]);
-      if (f !== undefined) held[f]![k] = w.p;
+    // An amount is its number, measure and size together ("1 small katori"), and belongs as a whole to the food before or after it.
+    const groups: { parts: Part[]; back: number }[] = [];
+    const sign = (from: number, to: number) => tokens.slice(from, to).some((t) => !/[\p{L}\p{N}]/u.test(t.text));
+    for (const p of parts) {
+      if (p.tag !== 'n' && p.tag !== 'u' && p.tag !== 's') continue;
+      let g = groups[groups.length - 1];
+      const last = g?.parts[g.parts.length - 1];
+      if (!g || g.parts.some((x) => x.tag === p.tag) || parts.some((x) => (x.tag === 'f' || x.tag === 'x') && x.from >= last!.to && x.to <= p.from) || sign(last!.to, p.from)) groups.push((g = { parts: [], back: 0 }));
+      g.parts.push(p);
+      for (let i = p.from; i < p.to; i++) g.back += back[i]![1]! - back[i]![0]!;
     }
+    for (const g of groups) {
+      const [from, to] = [g.parts[0]!.from, g.parts[g.parts.length - 1]!.to];
+      const after = foods.findIndex((f) => f.from >= to);
+      const before = after < 0 ? foods.length - 1 : after - 1;
+      Object.assign(g, { before, after, over: { before: before >= 0 && sign(foods[before]!.to, from), after: after >= 0 && sign(to, foods[after]!.from) } });
+    }
+    // All at once, so that one food's second number goes to the food that has none: what was read of each amount, against a food with
+    // two of a kind, and against a comma or the like between the two.
+    type Placed = (typeof groups)[number] & { before: number; after: number; over: { before: boolean; after: boolean } };
+    let ways: { cost: number; at: number[]; held: Set<string> }[] = [{ cost: 0, at: [], held: new Set() }];
+    for (const g of groups as Placed[]) {
+      const next: typeof ways = [];
+      for (const w of ways)
+        for (const [f, cost] of [[g.before, Math.max(0, -g.back) + (g.over.before ? AGAINST : 0)], [g.after, Math.max(0, g.back) + (g.over.after ? AGAINST : 0)]] as const) {
+          if (f < 0) continue;
+          const mine = g.parts.map((p) => `${f}${p.tag}`);
+          next.push({ cost: w.cost + cost + mine.filter((k) => w.held.has(k)).length * AGAINST, at: [...w.at, f], held: new Set([...w.held, ...mine]) });
+        }
+      ways = next.sort((a, b) => a.cost - b.cost).slice(0, WAYS);
+    }
+    groups.forEach((g, k) => {
+      const f = ways[0]!.at[k]!;
+      for (const p of g.parts) held[f]![p.tag as 'n' | 'u' | 's'] ??= p;
+    });
     return foods.map((f, i) => {
       const { n, u, s } = held[i]!;
       const value = n && model.values[best(values, n)]!;
       const digits = n ? digitsIn(tokens.slice(n.from, n.to).map((t) => t.text)) : null;
-      const amount = !n ? null : value === 'digits' || !value ? digits : Number(value);
+      const fraction = !!n && tokens.slice(n.from, n.to).some((t) => t.text === '/' || t.text === '\u2044');
+      const amount = !n ? null : value === 'digits' || !value || (fraction && digits) ? digits : Number(value);
       const all = [f, n, u, s].filter((p): p is Part => !!p);
       const [from, to] = [Math.min(...all.map((p) => p.from)), Math.max(...all.map((p) => p.to))];
       return {
@@ -124,5 +169,5 @@ export function createDescribeReader(model: DescribeReaderModel): DescribeReader
         words: text.slice(tokens[from]!.at, tokens[to - 1]!.end),
       };
     });
-  };
+  }
 }
