@@ -119,6 +119,8 @@ test('who will see what comes over stands at the start, as their own setting has
   for (const [said, privacy, minor] of [['Friends', DEFAULT_PRIVACY, false], ['Only me', to('only_me', 'private'), false], ['Everyone', to('everyone', 'public'), false], ['Friends', to('everyone', 'private'), false], ['Friends', to('everyone', 'public'), true]] as const) {
     const { r } = await page(t, start, privacy, minor);
     assert.match(text(r), /Who will see these workouts/);
+    // Until the server has said who is a minor, it only says whose setting it goes by.
+    for (let i = 0; i < 100 && find(r, 'Your privacy settings'); i++) await turn();
     assert.ok(find(r, said), said);
   }
 });
