@@ -175,8 +175,10 @@ insert into app.muscles (id, parent_id, kind) values
   ('forearms', null, 'group'),
   ('glutes', null, 'group'),
   ('hamstrings', null, 'group'),
+  ('hip-flexors', null, 'group'),
   ('lats', null, 'group'),
   ('lower-back', null, 'group'),
+  ('neck', null, 'group'),
   ('obliques', null, 'group'),
   ('quads', null, 'group'),
   ('shin', null, 'group'),
@@ -196,6 +198,8 @@ insert into app.muscles (id, parent_id, kind) values
   ('brachialis', 'biceps', 'leaf'),
   ('brachioradialis', 'forearms', 'leaf'),
   ('coracobrachialis', 'biceps', 'leaf'),
+  ('deep-neck-extensors', 'neck', 'leaf'),
+  ('deep-neck-flexors', 'neck', 'leaf'),
   ('deep-posterior-leg', 'calves', 'group'),
   ('deep-spine', 'lower-back', 'group'),
   ('erector-spinae', 'lower-back', 'group'),
@@ -211,6 +215,7 @@ insert into app.muscles (id, parent_id, kind) values
   ('gluteus-medius', 'abductors', 'leaf'),
   ('gluteus-minimus', 'abductors', 'leaf'),
   ('gracilis', 'adductors', 'leaf'),
+  ('iliacus', 'hip-flexors', 'leaf'),
   ('internal-oblique', 'obliques', 'leaf'),
   ('latissimus-dorsi', 'lats', 'leaf'),
   ('levator-scapulae', 'traps', 'leaf'),
@@ -220,6 +225,7 @@ insert into app.muscles (id, parent_id, kind) values
   ('mid-traps', 'traps', 'leaf'),
   ('pec-minor', 'chest', 'leaf'),
   ('pectineus', 'adductors', 'leaf'),
+  ('psoas-major', 'hip-flexors', 'leaf'),
   ('pyramidalis', 'abs', 'leaf'),
   ('quadratus-lumborum', 'lower-back', 'leaf'),
   ('rear-delt', 'shoulders', 'leaf'),
@@ -229,12 +235,15 @@ insert into app.muscles (id, parent_id, kind) values
   ('rhomboid-minor', 'upper-back', 'leaf'),
   ('rotator-cuff', 'shoulders', 'group'),
   ('sartorius', 'quads', 'leaf'),
+  ('scalenes', 'neck', 'leaf'),
   ('semimembranosus', 'hamstrings', 'leaf'),
   ('semitendinosus', 'hamstrings', 'leaf'),
   ('serratus-anterior', 'chest', 'leaf'),
   ('serratus-posterior-inferior', 'lower-back', 'leaf'),
   ('side-delt', 'shoulders', 'leaf'),
   ('soleus', 'calves', 'leaf'),
+  ('splenius', 'neck', 'leaf'),
+  ('sternocleidomastoid', 'neck', 'leaf'),
   ('subclavius', 'chest', 'leaf'),
   ('tensor-fasciae-latae', 'abductors', 'leaf'),
   ('teres-major', 'upper-back', 'leaf'),
@@ -293,7 +302,7 @@ insert into app.muscles (id, parent_id, kind) values
   ('pronator-teres-deep', 'pronator-teres', 'leaf'),
   ('pronator-teres-superficial', 'pronator-teres', 'leaf')
 on conflict (id) do update set parent_id = excluded.parent_id, kind = excluded.kind, retired_at = null;
-update app.muscles set retired_at = now() where retired_at is null and (id) not in (('abductors'), ('abs'), ('adductors'), ('biceps'), ('calves'), ('chest'), ('forearms'), ('glutes'), ('hamstrings'), ('lats'), ('lower-back'), ('obliques'), ('quads'), ('shin'), ('shoulders'), ('traps'), ('triceps'), ('upper-back'), ('adductor-brevis'), ('adductor-longus'), ('adductor-magnus'), ('adductor-minimus'), ('anconeus'), ('biceps-femoris-long-head'), ('biceps-femoris-short-head'), ('biceps-long-head'), ('biceps-short-head'), ('brachialis'), ('brachioradialis'), ('coracobrachialis'), ('deep-posterior-leg'), ('deep-spine'), ('erector-spinae'), ('extensor-digitorum-longus'), ('extensor-hallucis-longus'), ('external-oblique'), ('fibularis'), ('forearm-extensors'), ('forearm-flexors'), ('front-delt'), ('gastrocnemius'), ('gluteus-maximus'), ('gluteus-medius'), ('gluteus-minimus'), ('gracilis'), ('internal-oblique'), ('latissimus-dorsi'), ('levator-scapulae'), ('lower-chest'), ('lower-traps'), ('mid-chest'), ('mid-traps'), ('pec-minor'), ('pectineus'), ('pyramidalis'), ('quadratus-lumborum'), ('rear-delt'), ('rectus-abdominis'), ('rectus-femoris'), ('rhomboid-major'), ('rhomboid-minor'), ('rotator-cuff'), ('sartorius'), ('semimembranosus'), ('semitendinosus'), ('serratus-anterior'), ('serratus-posterior-inferior'), ('side-delt'), ('soleus'), ('subclavius'), ('tensor-fasciae-latae'), ('teres-major'), ('tibialis-anterior'), ('transversus-abdominis'), ('triceps-lateral-head'), ('triceps-long-head'), ('triceps-medial-head'), ('upper-chest'), ('upper-traps'), ('vastus-intermedius'), ('vastus-lateralis'), ('vastus-medialis'), ('abductor-pollicis-longus'), ('extensor-carpi-radialis-brevis'), ('extensor-carpi-radialis-longus'), ('extensor-carpi-ulnaris'), ('extensor-digiti-minimi'), ('extensor-digitorum'), ('extensor-indicis'), ('extensor-pollicis-longus'), ('fibularis-brevis'), ('fibularis-longus'), ('fibularis-tertius'), ('flexor-carpi-radialis'), ('flexor-carpi-ulnaris'), ('flexor-digitorum-longus'), ('flexor-digitorum-profundus'), ('flexor-digitorum-superficialis'), ('flexor-hallucis-longus'), ('flexor-pollicis-longus'), ('gastrocnemius-lateral'), ('gastrocnemius-medial'), ('iliocostalis-lumborum'), ('iliocostalis-thoracis'), ('infraspinatus'), ('longissimus-thoracis'), ('multifidus-lumborum'), ('multifidus-thoracis'), ('palmaris-longus'), ('pronator-quadratus'), ('pronator-teres'), ('semispinalis-thoracis'), ('spinalis-thoracis'), ('subscapularis'), ('supinator'), ('supraspinatus'), ('teres-minor'), ('tibialis-posterior'), ('extensor-carpi-ulnaris-humeral'), ('extensor-carpi-ulnaris-ulnar'), ('flexor-carpi-ulnaris-humeral'), ('flexor-carpi-ulnaris-ulnar'), ('flexor-digitorum-superficialis-humero-ulnar'), ('flexor-digitorum-superficialis-radial'), ('pronator-teres-deep'), ('pronator-teres-superficial'));
+update app.muscles set retired_at = now() where retired_at is null and (id) not in (('abductors'), ('abs'), ('adductors'), ('biceps'), ('calves'), ('chest'), ('forearms'), ('glutes'), ('hamstrings'), ('hip-flexors'), ('lats'), ('lower-back'), ('neck'), ('obliques'), ('quads'), ('shin'), ('shoulders'), ('traps'), ('triceps'), ('upper-back'), ('adductor-brevis'), ('adductor-longus'), ('adductor-magnus'), ('adductor-minimus'), ('anconeus'), ('biceps-femoris-long-head'), ('biceps-femoris-short-head'), ('biceps-long-head'), ('biceps-short-head'), ('brachialis'), ('brachioradialis'), ('coracobrachialis'), ('deep-neck-extensors'), ('deep-neck-flexors'), ('deep-posterior-leg'), ('deep-spine'), ('erector-spinae'), ('extensor-digitorum-longus'), ('extensor-hallucis-longus'), ('external-oblique'), ('fibularis'), ('forearm-extensors'), ('forearm-flexors'), ('front-delt'), ('gastrocnemius'), ('gluteus-maximus'), ('gluteus-medius'), ('gluteus-minimus'), ('gracilis'), ('iliacus'), ('internal-oblique'), ('latissimus-dorsi'), ('levator-scapulae'), ('lower-chest'), ('lower-traps'), ('mid-chest'), ('mid-traps'), ('pec-minor'), ('pectineus'), ('psoas-major'), ('pyramidalis'), ('quadratus-lumborum'), ('rear-delt'), ('rectus-abdominis'), ('rectus-femoris'), ('rhomboid-major'), ('rhomboid-minor'), ('rotator-cuff'), ('sartorius'), ('scalenes'), ('semimembranosus'), ('semitendinosus'), ('serratus-anterior'), ('serratus-posterior-inferior'), ('side-delt'), ('soleus'), ('splenius'), ('sternocleidomastoid'), ('subclavius'), ('tensor-fasciae-latae'), ('teres-major'), ('tibialis-anterior'), ('transversus-abdominis'), ('triceps-lateral-head'), ('triceps-long-head'), ('triceps-medial-head'), ('upper-chest'), ('upper-traps'), ('vastus-intermedius'), ('vastus-lateralis'), ('vastus-medialis'), ('abductor-pollicis-longus'), ('extensor-carpi-radialis-brevis'), ('extensor-carpi-radialis-longus'), ('extensor-carpi-ulnaris'), ('extensor-digiti-minimi'), ('extensor-digitorum'), ('extensor-indicis'), ('extensor-pollicis-longus'), ('fibularis-brevis'), ('fibularis-longus'), ('fibularis-tertius'), ('flexor-carpi-radialis'), ('flexor-carpi-ulnaris'), ('flexor-digitorum-longus'), ('flexor-digitorum-profundus'), ('flexor-digitorum-superficialis'), ('flexor-hallucis-longus'), ('flexor-pollicis-longus'), ('gastrocnemius-lateral'), ('gastrocnemius-medial'), ('iliocostalis-lumborum'), ('iliocostalis-thoracis'), ('infraspinatus'), ('longissimus-thoracis'), ('multifidus-lumborum'), ('multifidus-thoracis'), ('palmaris-longus'), ('pronator-quadratus'), ('pronator-teres'), ('semispinalis-thoracis'), ('spinalis-thoracis'), ('subscapularis'), ('supinator'), ('supraspinatus'), ('teres-minor'), ('tibialis-posterior'), ('extensor-carpi-ulnaris-humeral'), ('extensor-carpi-ulnaris-ulnar'), ('flexor-carpi-ulnaris-humeral'), ('flexor-carpi-ulnaris-ulnar'), ('flexor-digitorum-superficialis-humero-ulnar'), ('flexor-digitorum-superficialis-radial'), ('pronator-teres-deep'), ('pronator-teres-superficial'));
 
 insert into app.perf_metrics (id, scope) values
   ('e1rm', 'set'),

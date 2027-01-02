@@ -2,7 +2,7 @@
 
 | File | What |
 |---|---|
-| `exercises.json` | **Canonical catalog** — 868 exercises: name, aliases, muscle shares (taxonomy slugs, sum to 1), equipment, categories, movement pattern, metrics, default sets/values, description, image URL, research sources. |
+| `exercises.json` | **Canonical catalog** — 876 exercises: name, aliases, muscle shares (taxonomy slugs, sum to 1), equipment, categories, movement pattern, metrics, default sets/values, description, image URL, research sources. |
 | `source/free-exercise-db.json` | Raw upstream data (876 items). |
 | `source/movement-patterns.json` | Exercise id → movement pattern. |
 | `research/` | Provenance for the muscle shares (researched allocations, manifest, taxonomy leaves). |

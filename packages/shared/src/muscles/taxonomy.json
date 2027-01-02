@@ -18,11 +18,9 @@
     {
       "reason": "Dropped from the heatmap atlas (not exported in muscles.glb)",
       "examples": [
-        "neck",
         "face",
         "hands",
         "feet",
-        "iliopsoas",
         "deep hip rotators",
         "diaphragm",
         "intercostals",
@@ -31,9 +29,9 @@
     }
   ],
   "stats": {
-    "groups": 30,
-    "muscles": 96,
-    "meshes": 192
+    "groups": 32,
+    "muscles": 103,
+    "meshes": 218
   },
   "groups": [
     {
@@ -364,6 +362,98 @@
           "meshes": [
             "Levator scapulae.r",
             "Levator scapulae.l"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neck",
+      "kind": "group",
+      "label": "Neck",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "sternocleidomastoid",
+          "kind": "muscle",
+          "label": "Sternocleidomastoid",
+          "include": true,
+          "zAnatomy": [
+            "Sternocleidomastoid muscle"
+          ],
+          "meshes": [
+            "Sternocleidomastoid muscle.r",
+            "Sternocleidomastoid muscle.l"
+          ]
+        },
+        {
+          "id": "scalenes",
+          "kind": "muscle",
+          "label": "Scalenes",
+          "include": true,
+          "zAnatomy": [
+            "Scalenus anterior muscle",
+            "Scalenus medius muscle",
+            "Scalenus posterior muscle"
+          ],
+          "meshes": [
+            "Scalenus anterior muscle.r",
+            "Scalenus anterior muscle.l",
+            "Scalenus medius muscle.r",
+            "Scalenus medius muscle.l",
+            "Scalenus posterior muscle.r",
+            "Scalenus posterior muscle.l"
+          ]
+        },
+        {
+          "id": "deep-neck-flexors",
+          "kind": "muscle",
+          "label": "Deep neck flexors",
+          "include": true,
+          "zAnatomy": [
+            "Longus capitis muscle",
+            "Longus colli muscle"
+          ],
+          "meshes": [
+            "Longus capitis muscle.r",
+            "Longus capitis muscle.l",
+            "Longus colli muscle.r",
+            "Longus colli muscle.l"
+          ]
+        },
+        {
+          "id": "splenius",
+          "kind": "muscle",
+          "label": "Splenius",
+          "include": true,
+          "zAnatomy": [
+            "Splenius capitis muscle",
+            "Splenius colli muscle"
+          ],
+          "meshes": [
+            "Splenius capitis muscle.r",
+            "Splenius capitis muscle.l",
+            "Splenius colli muscle.r",
+            "Splenius colli muscle.l"
+          ]
+        },
+        {
+          "id": "deep-neck-extensors",
+          "kind": "muscle",
+          "label": "Deep neck extensors",
+          "include": true,
+          "zAnatomy": [
+            "Semispinalis colli muscle",
+            "Longissimus capitis muscle",
+            "Longissimus colli muscle"
+          ],
+          "meshes": [
+            "Semispinalis colli muscle.r",
+            "Semispinalis colli muscle.l",
+            "Longissimus capitis muscle.r",
+            "Longissimus capitis muscle.l",
+            "Longissimus colli muscle.r",
+            "Longissimus colli muscle.l"
           ]
         }
       ]
@@ -1136,6 +1226,41 @@
           "meshes": [
             "Sartorius muscle.r",
             "Sartorius muscle.l"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hip-flexors",
+      "kind": "group",
+      "label": "Hip flexors",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "psoas-major",
+          "kind": "muscle",
+          "label": "Psoas major",
+          "include": true,
+          "zAnatomy": [
+            "Psoas major"
+          ],
+          "meshes": [
+            "Psoas major.r",
+            "Psoas major.l"
+          ]
+        },
+        {
+          "id": "iliacus",
+          "kind": "muscle",
+          "label": "Iliacus",
+          "include": true,
+          "zAnatomy": [
+            "Iliacus muscle"
+          ],
+          "meshes": [
+            "Iliacus muscle.r",
+            "Iliacus muscle.l"
           ]
         }
       ]

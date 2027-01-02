@@ -11,9 +11,9 @@ import { commandErrorSchema, noticeSchema } from './commands/define.ts';
  * An app on a lower one gets 426, keeps its queue, and is held at an update screen once there is an update to get.
  * It goes up whenever an app from before can't work with this server: a synced table added or replaced (such an app can't
  * store its rows; sync-protocol.test.ts asks), or any other call it makes that would now fail. Nothing else raises it. History:
- * 1 the relational tables (ADR 0049) · 2 progression rules, counted sets and timers (ADRs 0068, 0069, 0071) · 3 one table of body measurements (ADR 0073) · 4 photos and videos of a workout (ADR 0088)
+ * 1 the relational tables (ADR 0049) · 2 progression rules, counted sets and timers (ADRs 0068, 0069, 0071) · 3 one table of body measurements (ADR 0073) · 4 photos and videos of a workout (ADR 0088) · 5 hip flexors and neck, muscles an app from before can't draw or name (ADR 0120)
  */
-export const SYNC_PROTOCOL = 4;
+export const SYNC_PROTOCOL = 5;
 /** Mutations in one push. */
 export const SYNC_PUSH_MAX = 100;
 /** Rows in one pull page (a page never splits one change, so a single big change may exceed it). */

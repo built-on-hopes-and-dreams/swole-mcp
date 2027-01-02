@@ -4,7 +4,7 @@
 **Owner area:** db + shared
 
 ## What
-868 exercises with muscle shares that drive the 3D body heat map, filtering and suggestions.
+876 exercises with muscle shares that drive the 3D body heat map, filtering and suggestions.
 
 ## Where
 - Data: `data/exercises/` (see its README for files, sources, licenses).

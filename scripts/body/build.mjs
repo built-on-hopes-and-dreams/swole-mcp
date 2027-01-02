@@ -1,6 +1,6 @@
 /**
  * Makes the app's 3D body, apps/mobile/assets/body/body.bin, from the exported muscles
- * (scripts/z-anatomy, `muscles-pick.bin`): `npm run body:build`. `--check` fails when the file in git
+ * (scripts/z-anatomy, `muscles-pick.bin` and `muscles-added.bin`): `npm run body:build`. `--check` fails when the file in git
  * isn't what this makes. The layout is described once, in apps/mobile/src/features/muscles/bodyFile.ts.
  *
  * The export has 200,000 triangles, twice what a phone's screen can show of it. Each muscle is
@@ -22,6 +22,7 @@ const OUT = join(DIR, 'body.bin');
 /** Share of each muscle's triangles kept, and how far (as a share of its size) its surface may move. */
 const KEEP = 0.42;
 const MAX_ERROR = 0.01;
+const KEEP_ADDED = 0.16;
 /** A muscle this small keeps every triangle. */
 const SMALL = 400;
 /** Directions light is tried from, and the size of each one's depth picture. */
@@ -30,9 +31,9 @@ const DEPTH = 640;
 
 await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready]);
 
-function readExport() {
-  const b = readFileSync(join(DIR, 'muscles-pick.bin'));
-  if (b.toString('latin1', 0, 4) !== 'MPCK' || b.readUInt16LE(4) !== 1) throw new Error('muscles-pick.bin is not the export this reads');
+function readExport(file) {
+  const b = readFileSync(join(DIR, file));
+  if (b.toString('latin1', 0, 4) !== 'MPCK' || b.readUInt16LE(4) !== 1) throw new Error(file + ' is not the export this reads');
   let o = 8;
   const out = [];
   for (let n = b.readUInt16LE(6); n > 0; n--) {
@@ -126,10 +127,11 @@ function uncoverAbs(all) {
   return all;
 }
 
-const muscles = readExport().map((m) => ({ ...m, n: normals(m) }));
+// The first export, and the muscles cut out of the same Z-Anatomy file later (ADR 0120), which are finer and lie deep: they keep less.
+const muscles = [...readExport('muscles-pick.bin').map((m) => ({ ...m, keep: KEEP })), ...readExport('muscles-added.bin').map((m) => ({ ...m, keep: KEEP_ADDED }))].map((m) => ({ ...m, n: normals(m) }));
 uncoverAbs(muscles);
 const parts = muscles.splice(0).map(({ n, ...m }) => {
-  const want = Math.floor((m.idx.length / 3) * KEEP) * 3;
+  const want = Math.floor((m.idx.length / 3) * m.keep) * 3;
   const idx = m.idx.length / 3 <= SMALL ? Uint32Array.from(m.idx) : Uint32Array.from(MeshoptSimplifier.simplify(m.idx, m.pos, 3, want, MAX_ERROR)[0]);
   // Renumbers `idx` in place, near triangles next to near ones (tight boxes for taps, a warm vertex cache).
   const [remap, used] = MeshoptEncoder.reorderMesh(idx, true, false);

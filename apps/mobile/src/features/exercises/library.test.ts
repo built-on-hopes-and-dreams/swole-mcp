@@ -170,10 +170,10 @@ test('the bundled snapshot is the generated catalogue and every row is a valid e
   const snap = JSON.parse(readFileSync(new URL('./catalog-snapshot.json', import.meta.url), 'utf8')) as BundledExercises;
   const version = JSON.parse(readFileSync(new URL('../../../../../data/exercises/catalog-version.json', import.meta.url), 'utf8')).version;
   assert.equal(snap.version, version);
-  assert.equal(snap.exercises.length, 868);
+  assert.equal(snap.exercises.length, 876);
   for (const e of snap.exercises) exerciseSchema.parse(e);
   const { engine } = testEngine(ME, { catalog: [bundledExerciseRelease(snap, null)] });
-  assert.equal(createExerciseLibrary(engine).all().length, 868);
+  assert.equal(createExerciseLibrary(engine).all().length, 876);
 });
 
 test('own exercises keep a movement pattern and exact shares when given', async () => {
