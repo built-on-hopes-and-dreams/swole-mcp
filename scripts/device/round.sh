@@ -14,6 +14,7 @@ full() {
   adb shell wm density reset
 }
 case "$1" in
+  import) node scripts/device/import-look.mjs "$out/import" ;;
   away) node scripts/device/away.mjs "$out/away" ;;
   everyday | everyday-12)
     small
