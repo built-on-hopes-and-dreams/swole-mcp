@@ -124,15 +124,17 @@ export function foodsOf(run: Run, account: OldAccount): { foods: Food[]; entries
   return { foods: [...foods.values()], entries };
 }
 
-/** Every weigh-in, the ones an earlier import made too: a workout goes by them. */
+/** The weigh-ins that move now. */
 export function weightsOf(run: Run, account: OldAccount): BodyMeasurement[] {
+  const days = new Set(run.to.weighIns.filter((w) => !run.to.already.has(w.id)).map((w) => w.at.slice(0, 10)));
   return saved(account.weights).flatMap((m): BodyMeasurement[] => {
     const id = run.id('weight', m.id);
-    const there = run.to.already.has(id);
-    const note: Note = there ? () => {} : run.on('weight', m.id);
+    if (run.to.already.has(id)) return [];
+    const note = run.on('weight', m.id);
     if (!run.past(m.recordedAt)) return note('weight-date', 'recordedAt', m, null), [];
     if (m.value < 20) return note('body-weight-left', 'value', m, null), [];
-    if (!there) run.became('weight', m.id, id);
+    if (days.has(run.iso(m.recordedAt).slice(0, 10))) return note('weight-there', 'value', m, null), [];
+    run.became('weight', m.id, id);
     return [{ id, at: run.iso(m.recordedAt), kind: 'weight', side: 'none', pose: 'none', value: m.value, method: 'manual', sourceId: run.to.weightSource, externalId: id, note: '' }];
   });
 }

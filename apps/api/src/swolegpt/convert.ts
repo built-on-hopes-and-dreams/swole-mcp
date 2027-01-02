@@ -73,7 +73,7 @@ export function convert(input: unknown, to: Setting): { ok: true; made: Converte
       workouts,
       foods,
       entries,
-      weights: weights.filter((w) => !to.already.has(w.id)),
+      weights,
       archived: [...exercises.archived, ...routines.placeholders.map((t) => t.id)],
       offers: templates.offers,
       changes: run.changes,

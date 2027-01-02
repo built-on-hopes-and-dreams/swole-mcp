@@ -22,6 +22,9 @@ const user = (owner: string) => ({ owner, kind: 'app' as const, changeSet: rando
 
 const settled = (r: SwoleGptReview): SwoleGptSave => ({ review: r.id, overlaps: Object.fromEntries(r.overlaps.map((o) => [o.id, 'both'])), foodDays: Object.fromEntries(r.foodDays.map((d) => [d.day, 'both'])), offers: [], countAll: r.countsAll });
 
+/** As an account whose sets were saved without a body weight. */
+const weightless = (a: OldAccount) => ({ ...a, workouts: a.workouts.map((w) => ('exercises' in w ? { ...w, exercises: (w.exercises as { sets: object[] }[]).map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, bodyMassKg: undefined })) })) } : w)) }) as OldAccount;
+
 describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
   let kit: Kit;
   let app: ReturnType<typeof buildApp>;
@@ -203,7 +206,10 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     // One deleted in Swole stays deleted; one done since comes; a day with food in both is asked about.
     const [gone] = kit.pg.sql(`select id from app.workouts where owner_id = '${ME}' order by started_at limit 1;`).split('\n');
     kit.pg.api(user(ME), `delete from app.workouts where owner_id = '${ME}' and id = '${gone}';`);
-    const last = account.workouts[47] as Extract<OldAccount['workouts'][number], { startedAt: number }>;
+    // So is a weigh-in, which the new workout, saved without a weight, can't go by any more.
+    const [weighed] = kit.pg.sql(`select id from app.body_measurements where owner_id = '${ME}' order by at desc limit 1;`).split('\n');
+    kit.pg.api(user(ME), `delete from app.body_measurements where owner_id = '${ME}' and id = '${weighed}';`);
+    const last = weightless(account).workouts[47] as Extract<OldAccount['workouts'][number], { startedAt: number }>;
     const at = NOW - 3 * 3_600_000;
     account = { ...account, workouts: [...account.workouts, { ...last, id: 'later', startedAt: at, endedAt: at + 3_600_000 }] };
     const review = await lookAt(ME);
@@ -235,25 +241,35 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
   test('training and food in both apps are each asked about, and Swole’s alone can stay', async () => {
     // Someone new to it, with a workout and food of their own at the same times, and a meal gone.
     kit.pg.sql(`set swole.purging = 'on'; insert into app.consents (owner_id, id, purpose, notice_version, granted_at) values ('${NEW}', gen_random_uuid(), 'health_data', '1', now()); reset swole.purging;`);
-    account = { ...everydayAccount(NOW, 2), account: 'old-2' };
+    account = { ...weightless(everydayAccount(NOW, 2)), account: 'old-2' };
     const w = account.workouts[0] as { startedAt: number };
     const slots = defaultMealSlots(NEW);
     const t = (ms: number) => new Date(ms).toISOString();
     kit.pg.api(user(NEW), `
       insert into app.workouts (owner_id, id, name, started_at, utc_offset_min, ended_at, updated_at) values ('${NEW}', '${u(0xb302)}', 'Mine', '${t(w.startedAt + 1_800_000)}', 330, '${t(w.startedAt + 5_400_000)}', now());
       ${slots.map((s, i) => `insert into app.meal_slots (owner_id, id, name, usual_time, position, archived_at) values ('${NEW}', '${s.id}', '${s.name}', '${s.usualTime}', 'a${i}', ${s.name === 'Snacks' ? 'now()' : 'null'});`).join('\n')}
-      insert into app.food_entries (owner_id, id, at, utc_offset_min, meal_slot_id, food_id, food_revision, quantity, origin_id) values ('${NEW}', '${u(0xb303)}', '${t(w.startedAt)}', 330, '${slots[0]!.id}', 'f-usda-sr-173944', 1, 100, 'search');`);
+      insert into app.food_entries (owner_id, id, at, utc_offset_min, meal_slot_id, food_id, food_revision, quantity, origin_id) values ('${NEW}', '${u(0xb303)}', '${t(w.startedAt)}', 330, '${slots[0]!.id}', 'f-usda-sr-173944', 1, 100, 'search');
+      insert into app.data_sources (owner_id, id, kind, label) values ('${NEW}', '${u(0xb304)}', 'manual', 'Typed') on conflict do nothing;
+      insert into app.body_measurements (owner_id, id, at, utc_offset_min, kind_id, value, source_id) select '${NEW}', '${u(0xb305)}', '${t((account.weights[0] as { recordedAt: number }).recordedAt + 60_000)}', 330, 'weight', 70, id from app.data_sources where owner_id = '${NEW}' and kind = 'manual' limit 1;`);
+    /** What was theirs in Swole before, whole. */
+    const mine = () => kit.pg.sql(['workouts', 'food_entries', 'body_measurements'].map((x) => `select t::text from app.${x} t where owner_id = '${NEW}' and id::text = any(array['${u(0xb302)}','${u(0xb303)}','${u(0xb305)}'])`).join(' union all ') + ' order by 1;');
+    const before = mine();
+    assert.equal(before.split('\n').length, 3);
     const r = await call(NEW, 'POST', '/finish', await begin(NEW));
     assert.deepEqual(r.body, { state: 'meals', missing: ['snacks'], slots: slots.filter((s) => s.name !== 'Snacks').map((s) => ({ id: s.id, name: s.name })) }, JSON.stringify(r.body).slice(0, 400));
     const picked = swoleGptViewSchema.parse((await call(NEW, 'PUT', '/meals', { meals: { snacks: slots[1]!.id } })).body);
     assert.equal(picked.state, 'review');
     const { review } = picked as Extract<SwoleGptView, { state: 'review' }>;
     assert.equal(review.overlaps.length, 1);
+    assert.equal(review.adds.weights, 1);
+    assert.deepEqual(review.left.filter((l) => l.rule === 'weight-there').map((l) => l.count), [1]);
     assert.deepEqual(review.foodDays.map((d) => [d.old, d.swole]), [[5, 1]]);
     assert.equal((await call(NEW, 'POST', '/save', { ...settled(review), overlaps: {} })).status, 400);
     assert.equal((await call(NEW, 'POST', '/save', { ...settled(review), overlaps: { [review.overlaps[0]!.id]: 'swole' }, foodDays: { [review.foodDays[0]!.day]: 'swole' } })).status, 202);
     assert.equal((await over(NEW)).state, 'saved');
     assert.equal(rows('workouts', NEW), 8);
+    assert.equal(rows('body_measurements', NEW), 2);
+    assert.equal(mine(), before);
     assert.equal(rows('food_entries', NEW), 70 - 5 + 1);
     // Settled: it isn't asked about again.
     assert.deepEqual((await lookAt(NEW)).overlaps, []);
@@ -261,9 +277,18 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     // Undone, everything is as it was, and it can all be brought over again, the same.
     assert.equal((await call(NEW, 'POST', '/undo')).status, 202);
     assert.equal((await over(NEW)).state, 'start');
-    assert.deepEqual([rows('workouts', NEW), rows('food_entries', NEW), rows('templates', NEW), rows('foods', NEW), rows('exercises', NEW), rows('body_measurements', NEW)], [1, 1, 0, 0, 0, 0]);
+    assert.deepEqual([rows('workouts', NEW), rows('food_entries', NEW), rows('templates', NEW), rows('foods', NEW), rows('exercises', NEW), rows('body_measurements', NEW)], [1, 1, 0, 0, 0, 1]);
+    assert.equal(mine(), before);
     const again = await lookAt(NEW);
     assert.deepEqual([again.adds.workouts, again.overlaps.length, again.adds.entries], [8, 1, 70]);
+    // Deleting a weigh-in of their own, which its workouts go by, doesn't stand in the way of an undo.
+    assert.equal((await call(NEW, 'POST', '/save', { ...settled(again), foodDays: Object.fromEntries(again.foodDays.map((d) => [d.day, 'both'])) })).status, 202);
+    assert.equal((await over(NEW)).state, 'saved');
+    assert.ok(Number(kit.pg.sql(`select count(*) from app.workouts where owner_id = '${NEW}' and body_mass_kg = 70;`)) > 0);
+    kit.pg.api(user(NEW), `delete from app.body_measurements where owner_id = '${NEW}' and id = '${u(0xb305)}';`);
+    assert.equal((await call(NEW, 'POST', '/undo')).status, 202);
+    assert.equal((await over(NEW)).state, 'start');
+    assert.deepEqual([rows('workouts', NEW), rows('food_entries', NEW), rows('body_measurements', NEW)], [1, 1, 0]);
   });
 
   test('a record no SwoleGPT saved stops it, by name, and nothing is written', async () => {

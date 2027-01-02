@@ -84,6 +84,8 @@ function endOf(w: OldWorkout, run: Run, note: Note): number {
 }
 
 export function workoutsOf(run: Run, account: OldAccount, exercises: Exercises, links: { templates: ReadonlyMap<string, string>; routines: ReadonlyMap<string, string> }, weights: readonly BodyMeasurement[]): Workout[] {
+  const here = new Set(weights);
+  const all = [...weights, ...run.to.weighIns];
   return saved(account.workouts).flatMap((w): Workout[] => {
     const id = run.id('workout', w.id);
     if (run.to.already.has(id)) return [];
@@ -158,7 +160,7 @@ export function workoutsOf(run: Run, account: OldAccount, exercises: Exercises, 
     // The weight its last ticked set was saved with, else the last weigh-in by then: never one from later.
     const mass = masses.reduce<(typeof masses)[number] | null>((a, b) => (a && a.at > b.at ? a : b), null);
     for (const m of masses) if (m.kg !== mass!.kg) note('body-weight-one', m.where, m.kg, mass!.kg);
-    const weighIn = mass ? null : (weights.filter((m) => Date.parse(m.at) <= start).sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? -1 : 1))[0] ?? null);
+    const weighIn = mass ? null : (all.filter((m) => Date.parse(m.at) <= start).sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? -1 : 1))[0] ?? null);
     return [
       {
         id: run.became('workout', w.id, id),
@@ -170,7 +172,8 @@ export function workoutsOf(run: Run, account: OldAccount, exercises: Exercises, 
         endedAt: at(end),
         note: textOf(w.notes, NOTE_MOST.workout, note, 'notes'),
         bodyMassKg: mass?.kg ?? weighIn?.value ?? null,
-        bodyMassWeighInId: weighIn?.id ?? null,
+        // One that was in Swole already gives only its weight: linked, deleting it would change this workout, and the import couldn't be undone.
+        bodyMassWeighInId: weighIn && here.has(weighIn) ? weighIn.id : null,
         exercises: made,
         records: [],
         audience: 'default',

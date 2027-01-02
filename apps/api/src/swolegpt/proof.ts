@@ -27,6 +27,7 @@ export const settingIn = (timeZone: string, more: Partial<Setting> = {}): Settin
   already: new Map(),
   meals: { breakfast: { id: uuid(11), usualTime: '08:00' }, lunch: { id: uuid(12), usualTime: null }, dinner: { id: uuid(13), usualTime: '23:59' }, snacks: { id: uuid(14), usualTime: '00:00' } },
   weightSource: uuid(20),
+  weighIns: [],
   templateNames: ['Push', 'push 2'],
   ...more,
 });
@@ -67,7 +68,8 @@ export function fits(m: Converted, already: Setting['already'] = new Map(), now 
   const templates = ids(m.templates);
   const routines = ids(m.routines);
   const foods = ids(m.foods);
-  const weights = ids(m.weights);
+  // Only one of this very import: another may be gone, or be deleted later.
+  const weights = new Set(m.weights.map((w) => w.id));
   for (const e of [...m.workouts, ...m.templates].flatMap((x) => x.exercises)) {
     assert.ok(own.has(e.exerciseId) || catalogue.has(e.exerciseId));
     for (const s of e.sets) assert.ok(e.setTypes.includes(s.type) && Object.keys(s.values).every((v) => e.metrics.includes(v as never)));

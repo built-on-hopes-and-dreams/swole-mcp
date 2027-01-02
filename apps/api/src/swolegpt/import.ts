@@ -128,6 +128,7 @@ async function settingOf(tx: PgTx, row: Row & { exported_at: Date }, account: Ol
     food: (id) => foods.get(wanted.get(id) ?? '') ?? null,
     meals,
     weightSource: weightSource(tx.owner),
+    weighIns: await tx.aggregates('body_measurement', { kind_id: 'weight' }),
     already,
     templateNames: (await tx.select('templates', { archived_at: null })).map((t) => t.name),
   };

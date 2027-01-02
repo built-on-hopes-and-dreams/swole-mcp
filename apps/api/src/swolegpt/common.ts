@@ -1,5 +1,5 @@
 /** What every part of the import shares: ids, text, times, and the list of what was changed or left out. */
-import { dateKeyAt, derivedUuid, isoAtOffset, offsetAt, type Exercise, type MetricId, type Nutrients } from '@swole/shared';
+import { dateKeyAt, derivedUuid, isoAtOffset, offsetAt, type BodyMeasurement, type Exercise, type MetricId, type Nutrients } from '@swole/shared';
 import type { OldMealName, Outcome } from './input.js';
 
 /** What Swole knows that an old account does not. Everything here is an argument, so the same input always gives the same result. */
@@ -20,6 +20,8 @@ export interface Setting {
   meals: Readonly<Record<OldMealName, { id: string; usualTime: string | null }>>;
   /** The data source their old weigh-ins are filed under. */
   weightSource: string;
+  /** Every weigh-in that is in Swole now, the ones earlier imports made (`already`) too. A day they weighed in in Swole keeps that one. */
+  weighIns: readonly BodyMeasurement[];
   /**
    * What earlier imports made, by its id in Swole: for an exercise the exercise as it is now, else null. None of it is made
    * or changed again, whatever has happened to it since in either app; new things are linked to it.
@@ -64,6 +66,7 @@ export const RULES = {
   'body-weight-one': 'Swole keeps one body weight for a workout, the one of its last set',
   'body-weight-left': 'Not between 20 and 400 kg',
   'weight-date': 'Before 1970 or still to come',
+  'weight-there': 'You weighed in that day in Swole, and that one stays',
   'routine-dates': 'Has a day before 1970 or more than 10 years ahead',
   'routine-no-days': 'Has no training day',
   'routine-steps': 'Has more than 30 steps, the most Swole plans',

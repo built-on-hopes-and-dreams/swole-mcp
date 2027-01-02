@@ -2,6 +2,7 @@
 // converts, fits Swole's own schemas and its database's limits, and says what it changed or left out (proof.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { derivedUuid, type BodyMeasurement } from '@swole/shared';
 import { RULES, type Rule } from './common.js';
 import { convert, type Converted } from './convert.js';
 import type { OldAccount, OldWorkout } from './input.js';
@@ -12,6 +13,9 @@ import { NOW, randomFrom } from './sample.js';
 const KINDS = Object.keys(LISTS) as (keyof typeof LISTS)[];
 const byId = (xs: readonly { id: string }[]) => [...xs].sort((x, y) => (x.id < y.id ? -1 : 1));
 
+/** A weigh-in of Swole's own, 70 kg at this moment. */
+const mineOn = (ms: unknown): BodyMeasurement[] => (typeof ms !== 'number' || ms < 0 || ms > NOW ? [] : [{ id: derivedUuid('mine', String(ms)), at: new Date(Math.floor(ms)).toISOString().replace('Z', '+00:00'), kind: 'weight', side: 'none', pose: 'none', value: 70, method: 'manual', sourceId: derivedUuid('mine'), externalId: null, note: '' }]);
+
 const SEEDS = 1200;
 test(`${SEEDS} made-up accounts: each converts, fits Swole, and says what changed`, () => {
   const seen = new Set<Rule>();
@@ -19,7 +23,8 @@ test(`${SEEDS} made-up accounts: each converts, fits Swole, and says what change
   for (let seed = 1; seed <= SEEDS; seed++) {
     const r = randomFrom(seed);
     const a = accountFrom(r);
-    const to = seed % 3 === 0 ? settingIn(r.pick(['America/New_York', 'Pacific/Kiritimati', 'Africa/Monrovia', 'Australia/Lord_Howe'])) : setting;
+    const weighIns = seed % 4 === 0 ? a.weights.filter((_, i) => i % 2 === 0).flatMap((w) => mineOn(w.recordedAt)) : [];
+    const to = { ...(seed % 3 === 0 ? settingIn(r.pick(['America/New_York', 'Pacific/Kiritimati', 'Africa/Monrovia', 'Australia/Lord_Howe'])) : setting), weighIns };
     try {
       const m = made(a, to);
       fits(m);
@@ -169,6 +174,24 @@ test('food, by hand: portions, energy and a person’s own meal', () => {
   assert.deepEqual([e1!.food, e1!.quantity, e1!.portion, e1!.at], [{ id: meal!.id, revision: 1 }, 2, { label: '1 serving', basisAmount: 350 }, '2026-10-05T06:30:00.000+05:30']);
   assert.deepEqual([e2!.food!.id, e2!.quantity, e2!.portion, e2!.at], [vegemite!.id, 5, null, '2026-10-04T23:59:00.000+05:30']);
   assert.deepEqual(rulesOf(m).sort(), ['ash', 'food-own', 'food-time', 'no-place']);
+});
+
+test('a day weighed in both apps keeps Swole’s weigh-in, and a workout goes by it', () => {
+  const H = 3_600_000;
+  const weights = [T - 48 * H, T + H].map((recordedAt, i) => ({ id: `b${i}`, metricId: 'body-mass' as const, value: 80 + i, recordedAt, updatedAt: T }));
+  const workouts: OldWorkout[] = [{ id: 'w', title: 'Push', status: 'completed', startedAt: T + 2 * H, endedAt: T + 3 * H, exercises: [{ id: 'e', name: 'Bench', catalogExerciseId: 'cat-bench', metrics: [{ key: 'reps', kind: 'count' }], setTypes: ['main'], sets: [{ id: 's', typeId: 'main', completed: true, completedAt: T + 2 * H, values: { reps: 5 } }] }] }];
+  const a = { ...NOTHING, weights, workouts };
+  const alone = made(a);
+  assert.deepEqual([alone.weights.map((w) => w.value), alone.workouts[0]!.bodyMassKg], [[80, 81], 81]);
+  const [mine] = mineOn(T);
+  const both = made(a, settingIn('Asia/Kolkata', { weighIns: [{ ...mine!, at: '2026-10-05T06:30:00.000+05:30' }] }));
+  assert.deepEqual([both.weights.map((w) => w.value), rulesOf(both)], [[80], ['weight-there']]);
+  assert.deepEqual([both.workouts[0]!.bodyMassKg, both.workouts[0]!.bodyMassWeighInId], [70, null]);
+  // One that came over before stays, though Swole has one that day since.
+  assert.deepEqual(rulesOf(made(a, settingIn('Asia/Kolkata', { already: leftBy(alone), weighIns: [...alone.weights, ...mineOn(T)] }))), []);
+  // A later workout goes by what is in Swole now, and not by a weigh-in that was deleted since.
+  const later = (weighIns: readonly BodyMeasurement[]) => made({ ...a, workouts: [...workouts, { ...workouts[0]!, id: 'later' }] }, settingIn('Asia/Kolkata', { already: leftBy(alone), weighIns })).workouts.map((w) => [w.bodyMassKg, w.bodyMassWeighInId]);
+  assert.deepEqual([later(alone.weights), later(alone.weights.slice(0, 1)), later([])], [[[81, null]], [[80, null]], [[null, null]]]);
 });
 
 test('a routine, by hand: its days point at the right templates', () => {
