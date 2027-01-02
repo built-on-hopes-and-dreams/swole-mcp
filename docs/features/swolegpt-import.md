@@ -17,6 +17,7 @@ A person brings their SwoleGPT workouts, templates, routines, own exercises, foo
 ## Decisions
 - ADR 0097: proved by its input. A new rule goes in `RULES`, and the test fails until a made-up account meets it.
 - Progression rules are only offered: the two apps work out the next target differently.
+- The first page says who will see the workouts that come over: they follow the person's own Workouts setting.
 - What is in Swole stays as it is. Workouts at the same time and days with food in both apps are asked about; a day weighed in both keeps Swole's weigh-in, and a workout without a body weight takes the last weigh-in before it from either.
 - Records and medals are left empty; the save works them out, oldest workout first.
 - ADR 0100: signing in, looking, saving and undoing whole.

@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { SwoleGptReview, SwoleGptView } from '@swole/shared';
+import { AGGREGATES, DEFAULT_PRIVACY, type PrivacySettings, type SwoleGptReview, type SwoleGptView } from '@swole/shared';
 import { server } from '../../../test/stubs/api-client';
 import { browser } from '../../../test/stubs/browser';
 import { scope } from '../../../test/stubs/user-scope';
@@ -62,12 +62,19 @@ function Page() {
   if (v.state === 'saving') return <Saving />;
   return <Saved view={v} onAgain={() => {}} />;
 }
-async function page(t: TestContext, at: SwoleGptView) {
-  const { engine } = lifestyleEngine();
+async function page(t: TestContext, at: SwoleGptView, privacy: PrivacySettings = DEFAULT_PRIVACY, minor = false) {
+  const { engine, sql } = lifestyleEngine();
+  const { owner_id: owner } = sql.getFirstSync<{ owner_id: string }>('SELECT owner_id FROM main.profiles')!;
+  for (const [table, rows] of Object.entries(AGGREGATES.privacy.toRows(owner, { ...privacy, bio: '' }, {})))
+    for (const row of rows) {
+      const all = { ...row, ...(table === 'privacy_settings' ? { seq: 1, version: 1 } : {}) };
+      sql.runSync(`INSERT INTO main.${table} (${Object.keys(all).join(', ')}) VALUES (${Object.keys(all).map(() => '?').join(', ')})`, ...Object.values(all).map((v) => (typeof v === 'boolean' ? Number(v) : (v as string | number))));
+    }
   scope.engine = engine;
   scope.marks = createLiveMarks({ versionOf: () => null });
   const s = { at, sent: [] as { what: string; body: unknown }[], refuse: null as ApiError | null };
   server.answer = (method, path, body) => {
+    if (path === '/v1/social/me') return { settings: privacy, bio: '', minor };
     if (method === 'GET') return s.at;
     s.sent.push({ what: `${method} ${path}`, body });
     if (s.refuse) throw s.refuse;
@@ -105,6 +112,15 @@ test('sign in: the two things to do first, then the browser, then the review', a
   await press(r, 'Sign in to SwoleGPT');
   assert.deepEqual(s.sent.at(-1), { what: 'POST /v1/swolegpt/finish', body: { state: 'x', code: 'c' } });
   assert.match(text(r), /Coming over/);
+});
+
+test('who will see what comes over stands at the start, as their own setting has it', async (t) => {
+  const to = (workouts: 'everyone' | 'friends' | 'only_me', account: 'public' | 'private') => ({ ...DEFAULT_PRIVACY, account, audiences: { ...DEFAULT_PRIVACY.audiences, workouts } });
+  for (const [said, privacy, minor] of [['Friends', DEFAULT_PRIVACY, false], ['Only me', to('only_me', 'private'), false], ['Everyone', to('everyone', 'public'), false], ['Friends', to('everyone', 'private'), false], ['Friends', to('everyone', 'public'), true]] as const) {
+    const { r } = await page(t, start, privacy, minor);
+    assert.match(text(r), /Who will see these workouts/);
+    assert.ok(find(r, said), said);
+  }
 });
 
 test('review: everything is shown, nothing is chosen for them, and what they chose is what is sent', async (t) => {

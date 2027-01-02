@@ -263,13 +263,19 @@ const taken = (e: { constraint_name?: string }): never => {
   throw e;
 };
 
-/** Working an account out fills much of this server's memory, so it is done for one person at a time. */
-let last: Promise<unknown> = Promise.resolve();
-const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
-  const mine = last.then(fn);
-  last = mine.catch(() => {});
-  return mine;
+/** One at a time, in the order asked. */
+const queue = () => {
+  let last: Promise<unknown> = Promise.resolve();
+  return <T>(fn: () => Promise<T>): Promise<T> => {
+    const mine = last.then(fn);
+    last = mine.catch(() => {});
+    return mine;
+  };
 };
+/** Working an account out fills much of this server's memory, so it is done for one person at a time. */
+const inTurn = queue();
+/** So are the exports read, which SwoleGPT's server works out whole too. A slow one holds up only others that are being read. */
+const readInTurn = queue();
 
 // ── the import ────────────────────────────────────────────────────────────────
 
@@ -426,7 +432,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
       const [mine] = await reading(owner, (_tx, sql) => sql<{ id: string; code_verifier: string }[]>`
         select id, code_verifier from app.swolegpt_imports where owner_id = ${owner} and state = 'signing_in' and oauth_state = ${state} and began_at > ${since}`);
       if (!mine) throw new CommandError('conflict', 'That sign-in is over. Start again.');
-      const text = await source.read(code, mine.code_verifier);
+      const text = await readInTurn(() => source.read(code, mine.code_verifier));
       const account = accountIn(text);
       const read = iso();
       await noting(owner, async (sql) => {
