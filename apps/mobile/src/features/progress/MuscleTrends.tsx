@@ -16,7 +16,7 @@ import { Sparkline } from '../../ui/Sparkline';
 import { Body, Label } from '../../ui/Text';
 import { paletteOf, trendHeat } from '../muscles/looks';
 import { MuscleBody } from '../muscles/MuscleBody';
-import { LayerChips } from '../muscles/MuscleReadout';
+import { LayerChips, ScaleBar } from '../muscles/MuscleReadout';
 import { groupOf, named, wholeOf, type Selection } from '../muscles/selection';
 import { LINES_UP_TO, liftText, movedLift, type LiftView } from './lifts';
 import { TrendMark } from './TrendMark';
@@ -80,7 +80,7 @@ function Legend() {
   return (
     <View accessible accessibilityLabel="Red is weaker, green is stronger. Grey has no trend yet." style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: t.space.sm, rowGap: t.space.xs }}>
       <Label>Weaker</Label>
-      <View style={{ flexGrow: 1, minWidth: 64, height: t.effects.rail, borderRadius: t.radius.pill, backgroundImage: `linear-gradient(90deg, ${worked}, ${mid}, ${high})` }} />
+      <ScaleBar colors={[worked, mid, high]} />
       <Label>Stronger</Label>
       <View style={{ width: t.effects.rail, height: t.effects.rail, borderRadius: t.radius.pill, backgroundColor: rest, marginLeft: t.space.sm }} />
       <Label>No trend yet</Label>

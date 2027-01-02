@@ -61,6 +61,12 @@ export function LayerChips({ selection, onSelect }: { selection: Selection; onSe
   );
 }
 
+/** The body's colours from one end of their scale to the other. */
+export function ScaleBar({ colors }: { colors: readonly string[] }) {
+  const t = useTheme();
+  return <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 64, height: t.effects.rail, borderRadius: t.radius.pill, backgroundImage: `linear-gradient(90deg, ${colors.join(', ')})` }} />;
+}
+
 /** What the colours mean and where one side did more (a shade is easy to miss). */
 function Key({ work }: { work: ReadonlyMap<MuscleSlug, SideWork> }) {
   const t = useTheme();
@@ -70,7 +76,7 @@ function Key({ work }: { work: ReadonlyMap<MuscleSlug, SideWork> }) {
     <View style={{ gap: t.space.xs }}>
       <View accessible accessibilityLabel="Grey muscles had no work. The stronger a muscle's colour, the more of the work it took." style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
         <Label>No work</Label>
-        <View style={{ flex: 1, height: t.effects.rail, borderRadius: t.radius.pill, backgroundImage: `linear-gradient(90deg, ${rest}, ${worked})` }} />
+        <ScaleBar colors={[rest, worked]} />
         <Label>Most work</Label>
       </View>
       {uneven ? (
