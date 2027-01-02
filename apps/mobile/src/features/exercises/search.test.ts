@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { exerciseSchema, librarySearchesSchema, muscleGroupShares, textWords } from '@swole/shared';
+import { exerciseSchema, muscleGroupShares, textWords } from '@swole/shared';
 import type { LibraryExercise } from './library';
 import { exerciseLine } from './present';
 import { COMPLEMENTARY_MUSCLES, NO_FILTERS, NO_SESSION, allExercises, emptyBox, firstOf, librarySearches, narrow, narrowings, sameNamed, searchExercises, sessionContext, titlesOf, type SearchContext } from './search';
@@ -45,11 +45,6 @@ test('your own exercise, which nobody wrote searches for, goes by the words the 
   const renamed = { ...byId('cat-plank'), name: 'Wall sit' };
   assert.deepEqual(titlesOf(renamed)[0], 'Wall sit');
   assert.ok(!titlesOf(renamed).some((n) => librarySearches().rows['cat-plank']!.names.includes(n)));
-});
-
-test('the words that stand for each other are learned from the library', () => {
-  const { same } = librarySearchesSchema.parse(librarySearches());
-  assert.ok(same.db!.includes('dumbbell') && same.dumbbell!.includes('db') && same.bb!.includes('barbell') && same.rdl!.includes('romanian deadlift'));
 });
 
 test('what you do or starred comes first among equals, never before a better answer', () => {

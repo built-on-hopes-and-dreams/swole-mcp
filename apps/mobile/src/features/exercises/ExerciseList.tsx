@@ -45,7 +45,7 @@ import {
   hasFilters,
   narrow,
   narrowings,
-  indexOf,
+  readySearch,
   searchExercises,
   type ExerciseFilters,
   type Narrowing,
@@ -127,7 +127,7 @@ export function ExerciseList({
   }, [mode, favorites, stats, replacing, session]);
 
   const typed = q.trim();
-  useEffect(() => inParts((ms) => indexOf(all).grow(ms)), [all]);
+  useEffect(() => inParts(readySearch(all)), [all]);
   const found = useMemo(() => (typed ? searchExercises(all, typed, filters, ctx) : null), [all, typed, filters, ctx]);
   /** The only one it finds is the one being replaced, which the list leaves out. */
   const onlyItself = useMemo(() => found?.length === 0 && replacing !== undefined && searchExercises(all, typed, filters, { ...ctx, replacing: undefined }).length > 0, [found, replacing, all, typed, filters, ctx]);

@@ -1,37 +1,55 @@
 import {
-  askKey,
-  asksForAll,
+  TraitTable,
+  answers,
   compareInstants,
+  createSearchReader,
   createTextIndex,
-  factFit,
   muscleGroupShares,
-  otherWays,
-  readFacts,
-  sameWork,
-  MUSCLE_COUNTS,
+  nameness,
+  nearOf,
+  rankWeightsSchema,
+  readAsked,
+  scoreOf,
   textWords,
   titlesHash,
+  unpackTraits,
+  type Asked,
   type CategoryId,
   type EquipmentId,
-  type LibrarySearches,
+  type Evidence,
   type MovementPatternId,
   type MuscleGroupId,
+  type RankWeights,
+  type SearchReader,
+  type SearchReaderModel,
   type TextIndex,
 } from '@swole/shared';
+import { z } from 'zod';
 import type { LibraryExercise } from './library';
 
 /**
- * Exercise search (ADR 0118). What lifters mean by what they type was worked out ahead of time: a large language model read the
- * whole library and wrote how people search for each exercise, and that ships with the app (`catalog-searches.json`, made by
- * scripts/catalog/searches.ts). So a search is only a comparison of texts here: it answers every keystroke, offline, from the
- * first start. No word is known to this file, and the numbers it ranks with are fitted on labelled searches, not set by hand.
+ * Exercise search (ADR 0118). Two things answer it, on the phone, offline and from the first start. What lifters call each
+ * exercise was written ahead of time by a large language model that read the whole library (`catalog-searches.json`): what is typed
+ * is compared with that by its letters, so slips and half a name still find it. And a small network that learned from searches such a
+ * model wrote (`search-reader.json`) reads what is wanted and what is to be left out, in a word or a whole sentence, which is
+ * compared with what that model judged each exercise to be. No word is known to this file, and the numbers it ranks with are
+ * fitted on labelled searches, not set by hand.
  */
+export const librarySearchesSchema = z.object({
+  weights: rankWeightsSchema,
+  /** `of`: the names it was written for. `use`: how commonly lifters do it. `has`: what it is, beyond the library's own columns (packTraits). */
+  rows: z.record(z.string(), z.object({ of: z.string().length(8), names: z.array(z.string().min(1)).max(12), use: z.number().int().min(1).max(5), has: z.string() })),
+});
+export type LibrarySearches = z.infer<typeof librarySearchesSchema>;
 let shipped: LibrarySearches | undefined;
 /** Its shape is checked before a release (`catalog:check`), not on every phone. */
 export function librarySearches(): LibrarySearches {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return (shipped ??= require('./catalog-searches.json') as LibrarySearches);
 }
+let reader: SearchReader | undefined;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+export const searchReader = (): SearchReader => (reader ??= createSearchReader(require('./search-reader.json') as SearchReaderModel));
 
 /** What the user tapped: every part must hold. */
 export interface ExerciseFilters {
@@ -123,6 +141,8 @@ function groupsOf(e: LibraryExercise): ReadonlyMap<MuscleGroupId, number> {
   if (!g) groups.set(e, (g = muscleGroupShares(e.muscles)));
   return g;
 }
+/** A muscle filter keeps an exercise when that group does at least this share of its work. */
+const MUSCLE_COUNTS = 0.2;
 const groupShare = (d: ReadonlyMap<MuscleGroupId, number>, groups: readonly MuscleGroupId[]) => groups.reduce((s, g) => s + (d.get(g) ?? 0), 0);
 
 function passes(e: LibraryExercise, f: ExerciseFilters, ctx: SearchContext): boolean {
@@ -138,82 +158,120 @@ function passes(e: LibraryExercise, f: ExerciseFilters, ctx: SearchContext): boo
 
 // ── searching ─────────────────────────────────────────────────────────────────
 
-/**
- * Everything an exercise goes by: its name, its other names, and the searches written for it. One that none were written for
- * (your own, or newer than this app) goes by its names, and by those names with the words the library taught stand for each other.
- */
-export function titlesOf(e: LibraryExercise, s: LibrarySearches = librarySearches()): string[] {
+const written = (e: LibraryExercise, s: LibrarySearches) => {
   const row = s.rows[e.id];
-  const names = [e.name, ...e.aliases];
-  return row && row.of === titlesHash(e) ? [...names, ...row.names] : [...names, ...names.flatMap((n) => otherWays(n, s.same))];
+  return row?.of === titlesHash(e) ? row : undefined;
+};
+/** Everything an exercise goes by: its name, its other names, and the searches written for it. */
+export const titlesOf = (e: LibraryExercise, s: LibrarySearches = librarySearches()): string[] => [e.name, ...e.aliases, ...(written(e, s)?.names ?? [])];
+
+/** What an exercise is: what the library's own columns say, and what it was judged to be; your own, or one newer than this app, as the reader takes its name. */
+function* traitsOf(e: LibraryExercise, s: LibrarySearches, r: SearchReader): Generator<readonly [number, number]> {
+  const at = placeOf(r);
+  const own = new Map<number, number>();
+  const is = (id: string, has = 1) => {
+    const t = at.get(id);
+    if (t !== undefined) own.set(t, has);
+  };
+  const shares = [...groupsOf(e)];
+  const most = Math.max(...shares.map(([, x]) => x));
+  for (const [g, share] of shares) is(`muscle:${g}`, share / most);
+  for (const q of e.equipment) is(`equipment:${q}`);
+  for (const c of e.categories) is(`category:${c}`);
+  is(`pattern:${e.movementPattern}`);
+  yield* own;
+  const row = written(e, s);
+  if (row) for (const t of unpackTraits(row.has)) yield [t, 1];
+  else for (const [t, p] of r.traitsOf(e.name).entries()) if (!r.traits[t]!.includes(':') && p >= 0.5) yield [t, p];
+}
+const places = new WeakMap<SearchReader, ReadonlyMap<string, number>>();
+function placeOf(r: SearchReader): ReadonlyMap<string, number> {
+  let m = places.get(r);
+  if (!m) places.set(r, (m = new Map(r.traits.map((t, i) => [t, i]))));
+  return m;
 }
 
-const indexes = new WeakMap<readonly LibraryExercise[], WeakMap<LibrarySearches['rows'], TextIndex>>();
-/** The library's index, made once for each state of the library. */
-export function indexOf(items: readonly LibraryExercise[], s: LibrarySearches = librarySearches()): TextIndex {
-  let made = indexes.get(items);
-  if (!made) indexes.set(items, (made = new WeakMap()));
-  let index = made.get(s.rows);
-  if (!index) made.set(s.rows, (index = createTextIndex(items.map((e) => titlesOf(e, s)))));
-  return index;
+interface Kit {
+  index: TextIndex;
+  traits: TraitTable;
+}
+const kits = new WeakMap<readonly LibraryExercise[], WeakMap<LibrarySearches['rows'], Kit>>();
+/** What a search needs of the library, made once for each state of it. */
+function kitOf(items: readonly LibraryExercise[], s: LibrarySearches, r: SearchReader): Kit {
+  let made = kits.get(items);
+  if (!made) kits.set(items, (made = new WeakMap()));
+  let kit = made.get(s.rows);
+  if (!kit) made.set(s.rows, (kit = { index: createTextIndex(items.map((e) => titlesOf(e, s))), traits: new TraitTable(items.length, (i) => traitsOf(items[i]!, s, r)) }));
+  return kit;
+}
+/** Gets the library ready before anyone types, in parts, so the first letter doesn't wait for all of it. */
+export function readySearch(items: readonly LibraryExercise[]): (ms: number) => boolean {
+  let kit: Kit | undefined;
+  return (ms) => {
+    if (kit) return kit.index.grow(ms);
+    // The reader in one part, the library's traits in the next.
+    if (!reader) searchReader();
+    else kit = kitOf(items, librarySearches(), searchReader());
+    return false;
+  };
+}
+
+/** What a search says and how each exercise stands to it; the weights come after, so they can be fitted on it (scripts/search/fit.ts). */
+export interface Weighed {
+  asked: Asked;
+  /** Likeness of the best title. */
+  best: number;
+  of(at: number): Evidence;
+  whole(at: number): boolean;
+  /** 2: what was typed is just its name; 1: just another thing it is called. */
+  just(at: number): 0 | 1 | 2;
+}
+export function weigh(items: readonly LibraryExercise[], query: string, w: Pick<RankWeights, 'typed' | 'many'>, s: LibrarySearches = librarySearches(), r: SearchReader = searchReader()): Weighed {
+  const { index, traits } = kitOf(items, s, r);
+  const asked = readAsked(r, query);
+  const typed = index.find(query, w);
+  const wanted = asked.wanted === query ? typed : index.find(asked.wanted, w);
+  const left = asked.left ? index.find(asked.left, w, false) : null;
+  const fit = traits.fit(asked.want, w);
+  const against = traits.against(asked.not);
+  return {
+    asked,
+    best: Math.max(typed.match.reduce((a, b) => Math.max(a, b), 0), wanted.match.reduce((a, b) => Math.max(a, b), 0)),
+    of: (i) => ({ typed: typed.match[i]!, wanted: wanted.match[i]!, left: left ? left.match[i]! : 0, own: typed.title[i] === 0, fit: fit[i]!, against: against[i]!, use: (s.rows[items[i]!.id]?.use ?? 0) / 5, source: 0 }),
+    whole: (i) => typed.whole[i] === 1,
+    just: (i) => (typed.match[i] === 1 ? (typed.title[i] === 0 ? 2 : 1) : 0),
+  };
 }
 
 /**
- * The exercises `query` asks for among those the filters leave, best first: how alike it is to what an exercise goes by, its
- * own name before the others. What you do or starred comes first among equals, then what most lifters do.
+ * The exercises `query` asks for among those the filters leave, best first. Just its name comes before all else. For a name,
+ * what you do or starred comes first among equals; for anything else (a muscle, "easy on the knees") first among what is listed.
  */
-export function searchExercises(items: readonly LibraryExercise[], query: string, filters: ExerciseFilters, ctx: SearchContext, searches: LibrarySearches = librarySearches()): LibraryExercise[] {
-  const { rows, weights, facts } = searches;
+export const searchExercises = (items: readonly LibraryExercise[], query: string, filters: ExerciseFilters, ctx: SearchContext, searches: LibrarySearches = librarySearches()): LibraryExercise[] =>
+  rankExercises(items, weigh(items, query, searches.weights, searches), filters, ctx, searches.weights);
+export function rankExercises(items: readonly LibraryExercise[], x: Weighed, filters: ExerciseFilters, ctx: SearchContext, weights: RankWeights): LibraryExercise[] {
+  if (!x.asked.words.length) return [];
+  const name = nameness(x.asked, x.best, weights);
   const alone = { ...ctx, mode: 'browse' as const };
-  const known = (e: LibraryExercise) => {
+  const found: Found[] = [];
+  let named = false;
+  for (const [i, e] of items.entries()) {
+    if (!passes(e, filters, ctx)) continue;
     const yours = contextBoost(e, alone);
     // What you do or made counts as much as what every lifter does.
-    return { yours, use: e.custom || yours > 0 ? 5 : (rows[e.id]?.use ?? 0) };
-  };
-  const found: Found[] = [];
-  for (const [at, m] of indexOf(items, searches).find(query, weights)) {
-    const e = items[at]!;
-    if (!passes(e, filters, ctx)) continue;
-    const { yours, use } = known(e);
-    const score = m.match + (m.title === 0 ? weights.name : 0) + (weights.use * use) / 5;
-    found.push({ e, score, just: m.match === 1 ? (m.title === 0 ? 2 : 1) : 0, all: m.whole, named: m.whole && m.title === 0, yours, use });
+    const seen = e.custom || yours > 0 ? { ...x.of(i), use: 1 } : x.of(i);
+    const all = x.whole(i);
+    named ||= all && seen.own;
+    found.push({ e, score: scoreOf(seen, name, weights), just: x.just(i), all, yours: yours + (e.custom ? 1 : 0), use: seen.use });
   }
-  // It asks for a muscle, gear, a type or a movement: what is that, and what has those words in its name. What you do and made
-  // comes first, then what the model put first for it.
-  const asked = readFacts(query, facts) ?? (found.some((x) => x.all) ? null : readFacts(query, facts, true));
-  // "workout" asks for everything; "in" is the beginning of a name.
-  if (!asked && asksForAll(query, facts) && !found.some((x) => x.named)) return allExercises(items, filters, ctx);
-  if (asked) {
-    const typed = textWords(query);
-    const first = asked.map((any) => facts.first[askKey(any)] ?? []);
-    const place = (id: string) => Math.min(...first.map((ids) => (ids.includes(id) ? ids.indexOf(id) : Infinity)));
-    const just = new Map(found.flatMap((x) => (x.just ? [[x.e.id, x.just] as const] : [])));
-    const are = items.flatMap((e) => {
-      if (!passes(e, filters, ctx)) return [];
-      const fit = factFit(e, asked);
-      const named = wordsOf(e).some((ws) => typed.every((t, i) => ws.some((w) => (i === typed.length - 1 ? w.startsWith(t) : w === t))));
-      // Two words or more that stand in a name are that name being typed ("cable lift").
-      const called = just.has(e.id) ? 1 + just.get(e.id)! : named && typed.length > 1 ? 1 : 0;
-      return fit > 0 || named || called ? [{ e, called, place: place(e.id), fit, ...known(e) }] : [];
-    });
-    if (are.length) return are.sort((a, b) => b.called - a.called || b.yours - a.yours || Number(b.e.custom) - Number(a.e.custom) || (a.place === b.place ? 0 : a.place - b.place) || b.use - a.use || b.fit - a.fit || a.e.name.localeCompare(b.e.name)).map((x) => x.e);
-  }
-  const first = found.sort(better)[0];
-  if (!first) return [];
-  // The others, by how alike they are to what was typed and to the first: a lift for the same work may be written less alike.
-  const close = weights.near * first.score;
-  for (const x of found) x.score += weights.alike * sameWork(x.e, first.e);
-  return found
-    .filter((x) => x.all || x.score >= close)
-    .sort(better)
-    .map((x) => x.e);
-}
-const words = new WeakMap<LibraryExercise, string[][]>();
-/** The words of its name and of each alias. */
-function wordsOf(e: LibraryExercise): string[][] {
-  let w = words.get(e);
-  if (!w) words.set(e, (w = [e.name, ...e.aliases].map(textWords)));
-  return w;
+  // "my workout": no word of it says anything, so it asks for everything.
+  const sure = answers(x.asked, x.best, weights);
+  if (!named && x.asked.says.every((k) => k === 0) && !x.asked.want.some((p) => p >= weights.leastMeant)) return allExercises(items, filters, ctx);
+  const close = sure ? nearOf(name, weights) * found.reduce((a, f) => Math.max(a, f.score), 0) : Infinity;
+  // Read as a description, not as a name, whatever titles share its words ("biceps").
+  const yoursFirst = x.asked.name < 0.5;
+  const listed = found.filter((f) => f.all || f.score >= close);
+  return listed.sort((a, b) => b.just - a.just || (yoursFirst ? b.yours - a.yours : 0) || better(a, b)).map((f) => f.e);
 }
 interface Found {
   e: LibraryExercise;
@@ -222,12 +280,11 @@ interface Found {
   just: 0 | 1 | 2;
   /** One of its titles has all of what was typed. */
   all: boolean;
-  /** Its own name has. */
-  named: boolean;
+  /** How much you do it, over 1 for one you made. */
   yours: number;
   use: number;
 }
-const better = (a: Found, b: Found) => b.just - a.just || b.score - a.score || b.yours - a.yours || b.use - a.use || a.e.name.localeCompare(b.e.name);
+const better = (a: Found, b: Found) => b.score - a.score || b.yours - a.yours || b.use - a.use || a.e.name.localeCompare(b.e.name);
 
 /** Every exercise the filters leave, A to Z. */
 export const allExercises = (items: readonly LibraryExercise[], filters: ExerciseFilters, ctx: SearchContext): LibraryExercise[] =>

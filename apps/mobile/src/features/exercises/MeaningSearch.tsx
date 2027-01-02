@@ -4,7 +4,6 @@ import { useUserScope } from '../../user/UserScope';
 import { useExercises } from './catalog';
 import type { LibraryExercise } from './library';
 import { checkAgreement, createMeaningStore, embedOwnExercises, embedSaved, type Embedder, type MeaningIndex, type MeaningStore } from './meaning';
-import { embedOwnFoods } from '../../data/foodMeaning';
 
 /** The catalogue vectors built into the app (scripts/catalog/vectors.ts). Read once, on first use; a bad pack throws. */
 let bundled: VectorPack | undefined;
@@ -25,7 +24,7 @@ interface Meaning {
 const MeaningContext = createContext<Meaning | null>(null);
 
 /**
- * The meaning model for the signed-in user (form fill, own foods; exercise search needs none, ADR 0118). `embedder` is it
+ * The meaning model for the signed-in user (the exercise form's fill; search needs none, ADR 0118). `embedder` is it
  * once it is ready, or null (not downloaded, not supported). The model is
  * used only after it agrees with the server's vectors on the shipped probes; meanwhile and on
  * disagreement, nothing waits for it.
@@ -63,23 +62,7 @@ export function MeaningProvider({ embedder, children }: PropsWithChildren<{ embe
   }, [agreed, store, all]);
 
   const value = useMemo(() => ({ store, embedder: agreed }), [store, agreed]);
-  return (
-    <MeaningContext value={value}>
-      <OwnFoodVectors />
-      {children}
-    </MeaningContext>
-  );
-}
-
-/** The user's own foods kept embedded with the agreed model, so food search finds them by meaning too (lifestyle 2.5 layer 2). */
-function OwnFoodVectors() {
-  useOwnFoodVectors();
-  return null;
-}
-
-/** The phone's MiniLM once it agrees with the shipped vectors, or null: meaning search beyond exercises (foods) embeds with it. */
-export function useAgreedEmbedder(): Embedder | null {
-  return use(MeaningContext)?.embedder ?? null;
+  return <MeaningContext value={value}>{children}</MeaningContext>;
 }
 
 /** The meaning index over the library and the agreed model, for jobs beyond search (the form fill). */
@@ -108,46 +91,4 @@ export function useEmbedOnSave(): (exercise: LibraryExercise) => void {
     },
     [meaning],
   );
-}
-
-/** The tables whose change can leave an own food without a current vector. */
-const OWN_FOOD_TABLES = ['foods', 'food_revisions'] as const;
-
-/**
- * Keeps the user's own foods embedded (lifestyle 2.5 layer 2 covers them too): once the model agreed,
- * and again whenever a food is saved, renamed or arrives from another phone or an agent, the foods
- * without a current vector are embedded with the query's model. One pass at a time; stops with the
- * model or the session.
- */
-function useOwnFoodVectors(): void {
-  const { engine } = useUserScope();
-  const embedder = useAgreedEmbedder();
-  useEffect(() => {
-    if (!embedder) return;
-    const ac = new AbortController();
-    let running: Promise<unknown> | null = null;
-    let again = false;
-    const pass = () => {
-      if (ac.signal.aborted) return;
-      if (running) {
-        again = true;
-        return;
-      }
-      running = embedOwnFoods(engine.sql, engine.owner, embedder, ac.signal)
-        .catch((e: unknown) => console.warn('[meaning] embedding own foods failed:', e))
-        .finally(() => {
-          running = null;
-          if (again) {
-            again = false;
-            pass();
-          }
-        });
-    };
-    pass();
-    const off = engine.subscribe(OWN_FOOD_TABLES, pass);
-    return () => {
-      ac.abort();
-      off();
-    };
-  }, [engine, embedder]);
 }

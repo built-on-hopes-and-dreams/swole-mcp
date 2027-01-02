@@ -1,7 +1,7 @@
 /**
- * Food search on the phone (lifestyle 2.5, layers 1 and 2): always the local catalogue made from the
+ * Food search on the phone (lifestyle 2.5): always the local catalogue made from the
  * food pack, never the server. Candidates come from the two FTS5 tables (word prefixes; letter trigrams for
- * spellings), plus the user's own foods; @swole/shared's rankFoods orders them with the user's history.
+ * spellings), from what was written and judged for the foods people eat, and the user's own; @swole/shared's rankFoods orders them.
  * The acceptance scripts (scripts/foods/accept.ts) run this same function on a catalogue made from the pack.
  */
 import { grouped } from '../lib/grouped';
@@ -9,16 +9,25 @@ import { inParts } from '../lib/whenIdle';
 import {
   CATALOGUE_ACCOUNT,
   DIET,
+  TraitTable,
+  createSearchReader,
   createTextIndex,
   rankFoods,
+  readAsked,
   titlesHash,
   trigramQuery,
+  unpackTraits,
+  weighFoods,
   wordQuery,
+  type Asked,
   type FoodCandidate,
   type FoodSearches,
   type FoodUse,
   type RankedFood,
+  type SearchReader,
+  type SearchReaderModel,
   type TextIndex,
+  type WeighedFood,
 } from '@swole/shared';
 import { catalogRev } from './catalog';
 import type { SqlDb } from './sqlite';
@@ -69,21 +78,36 @@ export function foodSearches(): FoodSearches {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return (shipped ??= require('../features/diet/food-searches.json') as FoodSearches);
 }
+let reader: SearchReader | undefined;
+/** Reads what a food search means; it learned from searches for food (`food-reader.json`, scripts/search/train.py). */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+export const foodReader = (): SearchReader => (reader ??= createSearchReader(require('../features/diet/food-reader.json') as SearchReaderModel));
+
 interface Written {
   ids: string[];
+  at: ReadonlyMap<string, number>;
   index: TextIndex;
+  /** What each of these foods was judged to be. */
+  traits: TraitTable;
 }
 const indexes = new WeakMap<FoodSearches['rows'], Written>();
 function writtenIndex({ rows }: FoodSearches): Written {
   let w = indexes.get(rows);
   if (!w) {
     const ids = Object.keys(rows);
-    indexes.set(rows, (w = { ids, index: createTextIndex(ids.map((id) => rows[id]!.names)) }));
+    const has = (i: number) => unpackTraits(rows[ids[i]!]!.has).map((t) => [t, 1] as const);
+    indexes.set(rows, (w = { ids, at: new Map(ids.map((id, i) => [id, i])), index: createTextIndex(ids.map((id) => rows[id]!.names)), traits: new TraitTable(ids.length, has) }));
   }
   return w;
 }
-/** Reads the written searches in before anyone types, in parts, so the first letter doesn't wait for all of them. */
-export const readyFoodSearch = (): (() => void) => inParts((ms) => writtenIndex(foodSearches()).index.grow(ms));
+/** Reads what was written and learned in before anyone types, in parts, so the first letter doesn't wait for all of them. */
+export const readyFoodSearch = (): (() => void) =>
+  inParts((ms) => {
+    // The reader in a part of its own.
+    if (reader) return writtenIndex(foodSearches()).index.grow(ms);
+    foodReader();
+    return false;
+  });
 
 /** The catalogue's foods already read, for one catalogue file and food release: the next letter asks for mostly the same ones. */
 const read = new WeakMap<SqlDb, { rev: number; rows: FoodSearches['rows']; foods: Map<string, FoodCandidate | null> }>();
@@ -105,38 +129,81 @@ function catalogueFoods(sql: SqlDb, ids: ReadonlySet<string>, rows: FoodSearches
   return [...ids].flatMap((id) => foods.get(id) ?? []);
 }
 
-/** Candidates taken from the written searches, the most alike first. */
-const WRITTEN = 60;
+/** What the user's own foods are, as the reader takes their names: nobody judged them. */
+const taken = new Map<string, readonly (readonly [number, number])[]>();
+function ownTraits(name: string, r: SearchReader): readonly (readonly [number, number])[] {
+  let t = taken.get(name);
+  if (!t) taken.set(name, (t = [...r.traitsOf(name).entries()].filter(([, p]) => p >= 0.5)));
+  return t;
+}
 
-/**
- * Search the catalogue and the user's own foods; `order`: the region's source order. `meaning`: the foods closest to the query
- * by meaning with their cosine (foodMeaning.ts), once the phone's model has answered.
- */
+/** Candidates taken by what was written for the foods people eat, and by what those foods are, the best first. */
+const WRITTEN = 60;
+/** The places of the `n` highest of `scores`, all above 0. */
+const topOf = (scores: Float32Array, n: number): number[] => [...scores.keys()].filter((i) => scores[i]! > 0).sort((a, b) => scores[b]! - scores[a]!).slice(0, n);
+
+/** Everything a search is ranked on, before the weights that can be fitted on it (scripts/search/fit.ts). */
+export function weighFoodSearch(
+  sql: SqlDb,
+  owner: string,
+  query: string,
+  o: { history?: ReadonlyMap<string, FoodUse>; order?: readonly string[] } = {},
+  searches: FoodSearches = foodSearches(),
+  r: SearchReader = foodReader(),
+): { asked: Asked; weighed: WeighedFood[] } {
+  const { rows, weights } = searches;
+  const order = o.order ?? DIET.familyOrderIndia;
+  const asked = readAsked(r, query);
+  if (!asked.words.length) return { asked, weighed: [] };
+  const { ids: known, at, index, traits } = writtenIndex(searches);
+  const fit = traits.fit(asked.want, weights);
+  const against = traits.against(asked.not);
+  // The user's own foods are few: every one is compared.
+  const mine = sql.getAllSync<CandidateRow>(DETAILS('main'), owner).map((x) => ({ ...candidate(x), mine: true }));
+  const theirs = new TraitTable(mine.length, (i) => ownTraits(mine[i]!.name, r));
+  const [ownFit, ownAgainst] = [theirs.fit(asked.want, weights), theirs.against(asked.not)];
+  const own = mine.map((c, i) => ({ ...c, fit: ownFit[i]!, against: ownAgainst[i]! }));
+  const ids = new Set<string>(o.history?.keys() ?? []);
+  const weighed = () =>
+    weighFoods(
+      asked,
+      [
+        ...catalogueFoods(sql, ids, rows).map((c) => {
+          const i = at.get(c.id);
+          return Object.assign(c, { fit: i === undefined ? 0 : fit[i]!, against: i === undefined ? 0 : against[i]! });
+        }),
+        ...own,
+      ],
+      weights,
+      order,
+    );
+  const add = (table: 'food_search' | 'food_trigram', by: string, match: string) => {
+    for (const x of sql.getAllSync<{ food_id: string }>(`SELECT food_id FROM cat.${table} WHERE ${table} MATCH ? ORDER BY ${by} LIMIT ${CANDIDATES}`, match)) ids.add(x.food_id);
+  };
+  const like = index.find(query, weights);
+  const wanted = asked.wanted === query ? like : index.find(asked.wanted, weights);
+  // What has all of what was typed, then the most alike.
+  for (const i of topOf(like.match.map((m, i) => m + like.whole[i]!), WRITTEN)) ids.add(known[i]!);
+  for (const i of topOf(fit.map((f, i) => (f > 0 ? f + weights.words * wanted.match[i]! + (weights.common * rows[known[i]!]!.use) / 5 - weights.not * against[i]! : 0)), WRITTEN)) ids.add(known[i]!);
+  // One or two letters are half the table: the foods people eat stand for it until there is a third.
+  const words = query.trim().length < 3 && ids.size >= WRITTEN ? null : wordQuery(asked.wanted);
+  if (words) add('food_search', 'bm25(food_search, 0, 10, 6)', words);
+  const found = weighed();
+  // Letters are for what no food has in whole words: a slip, a spelling of its own, words run together.
+  const tri = found.some((f) => f.whole) ? null : trigramQuery(asked.wanted);
+  if (!tri) return { asked, weighed: found };
+  add('food_trigram', 'rank', tri);
+  return { asked, weighed: weighed() };
+}
+
+/** Search the catalogue and the user's own foods, best first; `order`: the region's source order. */
 export function searchFoods(
   sql: SqlDb,
   owner: string,
   query: string,
-  o: { history?: ReadonlyMap<string, FoodUse>; order?: readonly string[]; limit?: number; meaning?: ReadonlyMap<string, number> } = {},
+  o: { history?: ReadonlyMap<string, FoodUse>; order?: readonly string[]; limit?: number } = {},
   searches: FoodSearches = foodSearches(),
 ): RankedFood[] {
-  const { rows, weights } = searches;
-  // The user's own foods are few: every one is compared.
-  const own = sql.getAllSync<CandidateRow>(DETAILS('main'), owner).map((r) => ({ ...candidate(r), mine: true }));
-  const ids = new Set<string>([...(o.meaning?.keys() ?? []), ...(o.history?.keys() ?? [])]);
-  const rank = () => rankFoods(query, [...catalogueFoods(sql, ids, rows), ...own], weights, o);
-  const add = (table: 'food_search' | 'food_trigram', order: string, match: string) => {
-    for (const r of sql.getAllSync<{ food_id: string }>(`SELECT food_id FROM cat.${table} WHERE ${table} MATCH ? ORDER BY ${order} LIMIT ${CANDIDATES}`, match)) ids.add(r.food_id);
-  };
-  const { ids: known, index } = writtenIndex(searches);
-  const like = [...index.find(query, weights)].sort((a, b) => Number(b[1].whole) - Number(a[1].whole) || b[1].match - a[1].match).slice(0, WRITTEN);
-  for (const [at] of like) ids.add(known[at]!);
-  // One or two letters are half the table: the foods people eat stand for it until there is a third.
-  const words = like.length === WRITTEN && query.trim().length < 3 ? null : wordQuery(query);
-  if (words) add('food_search', 'bm25(food_search, 0, 10, 6)', words);
-  const found = rank();
-  // Letters are for what no food has in whole words: a slip, a spelling of its own, words run together.
-  const tri = found.some((f) => f.whole) ? null : trigramQuery(query);
-  if (!tri) return found;
-  add('food_trigram', 'rank', tri);
-  return rank();
+  const { asked, weighed } = weighFoodSearch(sql, owner, query, o, searches);
+  return rankFoods(asked, weighed, searches.weights, o);
 }

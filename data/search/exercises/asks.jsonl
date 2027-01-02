@@ -1,0 +1,643 @@
+{"q": "ab", "want": ["muscle:abs"], "not": []}
+{"q": "ab crunches", "want": ["pattern:core-flexion"], "not": []}
+{"q": "ab day", "want": ["muscle:abs", "muscle:obliques", "pattern:core-flexion", "pattern:core-rotation", "pattern:core-stability"], "not": []}
+{"q": "ab roller", "want": ["equipment:ab-wheel"], "not": []}
+{"q": "ab rollers", "want": ["equipment:ab-wheel"], "not": []}
+{"q": "ab wheel", "want": ["equipment:ab-wheel"], "not": []}
+{"q": "ab wheels", "want": ["equipment:ab-wheel"], "not": []}
+{"q": "abdominal", "want": ["muscle:abs"], "not": []}
+{"q": "abdominals", "want": ["muscle:abs"], "not": []}
+{"q": "abduction", "want": ["pattern:hip-abduction"], "not": []}
+{"q": "abductions", "want": ["pattern:hip-abduction"], "not": []}
+{"q": "abductor", "want": ["muscle:abductors"], "not": []}
+{"q": "abductors", "want": ["muscle:abductors"], "not": []}
+{"q": "abs", "want": ["muscle:abs"], "not": []}
+{"q": "accessories", "want": ["category:isolation"], "not": []}
+{"q": "accessory", "want": ["category:isolation"], "not": []}
+{"q": "adductor", "want": ["muscle:adductors"], "not": []}
+{"q": "adductors", "want": ["muscle:adductors"], "not": []}
+{"q": "adjustable bench", "want": ["equipment:bench"], "not": []}
+{"q": "aerobic", "want": ["category:cardio", "pattern:cardio"], "not": []}
+{"q": "aerobics", "want": ["category:cardio", "pattern:cardio"], "not": []}
+{"q": "air bike", "want": ["equipment:bike"], "not": []}
+{"q": "ankle", "want": ["muscle:shin"], "not": []}
+{"q": "ankles", "want": ["muscle:shin"], "not": []}
+{"q": "anterior delt", "want": ["pattern:front-raise"], "not": []}
+{"q": "anterior delts", "want": ["pattern:front-raise"], "not": []}
+{"q": "anti extension", "want": ["pattern:core-stability"], "not": []}
+{"q": "anti rotation", "want": ["pattern:core-rotation", "pattern:core-stability"], "not": []}
+{"q": "arm", "want": ["muscle:biceps", "muscle:triceps", "muscle:forearms"], "not": []}
+{"q": "arm curl", "want": ["pattern:elbow-flexion"], "not": []}
+{"q": "arm curls", "want": ["pattern:elbow-flexion"], "not": []}
+{"q": "arm day", "want": ["muscle:biceps", "muscle:triceps", "muscle:forearms", "pattern:elbow-flexion", "pattern:elbow-extension"], "not": []}
+{"q": "arm extension", "want": ["pattern:elbow-extension"], "not": []}
+{"q": "arm extensions", "want": ["pattern:elbow-extension"], "not": []}
+{"q": "arms", "want": ["muscle:biceps", "muscle:triceps", "muscle:forearms"], "not": []}
+{"q": "ass", "want": ["muscle:glutes"], "not": []}
+{"q": "assault bike", "want": ["equipment:bike"], "not": []}
+{"q": "at home", "want": ["equipment:bodyweight", "category:bodyweight"], "not": []}
+{"q": "back", "want": ["muscle:lats", "muscle:upper-back", "muscle:traps", "muscle:lower-back"], "not": []}
+{"q": "back day", "want": ["muscle:lats", "muscle:upper-back", "muscle:traps", "pattern:horizontal-row", "pattern:vertical-pull", "pattern:straight-arm-pull"], "not": []}
+{"q": "back of thigh", "want": ["muscle:hamstrings"], "not": []}
+{"q": "back row", "want": ["pattern:horizontal-row"], "not": []}
+{"q": "back rows", "want": ["pattern:horizontal-row"], "not": []}
+{"q": "back thickness", "want": ["muscle:upper-back"], "not": []}
+{"q": "back width", "want": ["pattern:vertical-pull"], "not": []}
+{"q": "balance ball", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "band", "want": ["equipment:bands"], "not": []}
+{"q": "banded", "want": ["equipment:bands"], "not": []}
+{"q": "bands", "want": ["equipment:bands"], "not": []}
+{"q": "barbell", "want": ["equipment:barbell"], "not": []}
+{"q": "barbells", "want": ["equipment:barbell"], "not": []}
+{"q": "battle rope", "want": ["equipment:rope"], "not": []}
+{"q": "battle ropes", "want": ["equipment:rope"], "not": []}
+{"q": "battling ropes", "want": ["equipment:rope"], "not": []}
+{"q": "bb", "want": ["equipment:barbell"], "not": []}
+{"q": "belly", "want": ["muscle:abs"], "not": []}
+{"q": "benches", "want": ["equipment:bench"], "not": []}
+{"q": "bi", "want": ["muscle:biceps"], "not": []}
+{"q": "bicep", "want": ["muscle:biceps"], "not": []}
+{"q": "biceps", "want": ["muscle:biceps"], "not": []}
+{"q": "bicycle", "want": ["equipment:bike"], "not": []}
+{"q": "big 3", "want": ["category:powerlifting"], "not": []}
+{"q": "big lifts", "want": ["category:compound"], "not": []}
+{"q": "big three", "want": ["category:powerlifting"], "not": []}
+{"q": "bike", "want": ["equipment:bike"], "not": []}
+{"q": "bikes", "want": ["equipment:bike"], "not": []}
+{"q": "bis", "want": ["muscle:biceps"], "not": []}
+{"q": "bis and tris", "want": ["muscle:biceps", "muscle:triceps"], "not": []}
+{"q": "body weight", "want": ["equipment:bodyweight", "category:bodyweight"], "not": []}
+{"q": "bodyweight", "want": ["equipment:bodyweight", "category:bodyweight"], "not": []}
+{"q": "booty", "want": ["muscle:glutes"], "not": []}
+{"q": "booty band", "want": ["equipment:bands"], "not": []}
+{"q": "booty bands", "want": ["equipment:bands"], "not": []}
+{"q": "boulder shoulders", "want": ["muscle:shoulders"], "not": []}
+{"q": "bounding", "want": ["pattern:plyometric"], "not": []}
+{"q": "box", "want": ["equipment:box"], "not": []}
+{"q": "boxes", "want": ["equipment:box"], "not": []}
+{"q": "brachialis", "want": ["muscle:biceps"], "not": []}
+{"q": "brachioradialis", "want": ["muscle:forearms"], "not": []}
+{"q": "bracing", "want": ["pattern:core-stability"], "not": []}
+{"q": "bum", "want": ["muscle:glutes"], "not": []}
+{"q": "bumper plate", "want": ["equipment:plate"], "not": []}
+{"q": "bumper plates", "want": ["equipment:plate"], "not": []}
+{"q": "bumpers", "want": ["equipment:plate"], "not": []}
+{"q": "butt", "want": ["muscle:glutes"], "not": []}
+{"q": "buttocks", "want": ["muscle:glutes"], "not": []}
+{"q": "bw", "want": ["equipment:bodyweight", "category:bodyweight"], "not": []}
+{"q": "cable", "want": ["equipment:cable"], "not": []}
+{"q": "cable machine", "want": ["equipment:cable"], "not": []}
+{"q": "cable machines", "want": ["equipment:cable"], "not": []}
+{"q": "cable stack", "want": ["equipment:cable"], "not": []}
+{"q": "cable station", "want": ["equipment:cable"], "not": []}
+{"q": "cables", "want": ["equipment:cable"], "not": []}
+{"q": "calf", "want": ["muscle:calves"], "not": []}
+{"q": "calis", "want": ["category:bodyweight"], "not": []}
+{"q": "calisthenic", "want": ["equipment:bodyweight", "category:bodyweight"], "not": []}
+{"q": "calisthenics", "want": ["equipment:bodyweight", "category:bodyweight"], "not": []}
+{"q": "calves", "want": ["muscle:calves"], "not": []}
+{"q": "cambered curl bar", "want": ["equipment:ez-bar"], "not": []}
+{"q": "cardio", "want": ["category:cardio", "pattern:cardio"], "not": []}
+{"q": "cardio day", "want": ["category:cardio"], "not": []}
+{"q": "cardio machine", "want": ["equipment:treadmill", "equipment:bike", "equipment:rower", "equipment:elliptical", "equipment:stair-climber"], "not": []}
+{"q": "cardio machines", "want": ["equipment:treadmill", "equipment:bike", "equipment:rower", "equipment:elliptical", "equipment:stair-climber"], "not": []}
+{"q": "carries", "want": ["pattern:carry"], "not": []}
+{"q": "carrying", "want": ["pattern:carry"], "not": []}
+{"q": "chain", "want": ["equipment:chains"], "not": []}
+{"q": "chains", "want": ["equipment:chains"], "not": []}
+{"q": "chest", "want": ["muscle:chest"], "not": []}
+{"q": "chest day", "want": ["muscle:chest", "pattern:horizontal-press", "pattern:incline-press", "pattern:chest-fly"], "not": []}
+{"q": "chest flies", "want": ["pattern:chest-fly"], "not": []}
+{"q": "chest fly", "want": ["pattern:chest-fly"], "not": []}
+{"q": "chest flye", "want": ["pattern:chest-fly"], "not": []}
+{"q": "chest flyes", "want": ["pattern:chest-fly"], "not": []}
+{"q": "chest flys", "want": ["pattern:chest-fly"], "not": []}
+{"q": "chest presses", "want": ["pattern:horizontal-press"], "not": []}
+{"q": "chin up bar", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "chin-up bar", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "chinup bar", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "climbing rope", "want": ["equipment:rope"], "not": []}
+{"q": "compound", "want": ["category:compound"], "not": []}
+{"q": "compound exercise", "want": ["category:compound"], "not": []}
+{"q": "compound exercises", "want": ["category:compound"], "not": []}
+{"q": "compound lift", "want": ["category:compound"], "not": []}
+{"q": "compound lifts", "want": ["category:compound"], "not": []}
+{"q": "compound movement", "want": ["category:compound"], "not": []}
+{"q": "compound movements", "want": ["category:compound"], "not": []}
+{"q": "compounds", "want": ["category:compound"], "not": []}
+{"q": "concept 2", "want": ["equipment:rower"], "not": []}
+{"q": "conditioning", "want": ["category:cardio", "pattern:cardio"], "not": []}
+{"q": "cool down", "want": ["category:stretching", "pattern:mobility"], "not": []}
+{"q": "cooldown", "want": ["category:stretching", "pattern:mobility"], "not": []}
+{"q": "core", "want": ["muscle:lower-back", "muscle:abs", "muscle:obliques", "pattern:core-flexion", "pattern:core-rotation", "pattern:core-stability"], "not": []}
+{"q": "core day", "want": ["muscle:abs", "muscle:obliques", "pattern:core-flexion", "pattern:core-rotation", "pattern:core-stability"], "not": []}
+{"q": "core rotation", "want": ["pattern:core-rotation"], "not": []}
+{"q": "core stability", "want": ["pattern:core-stability"], "not": []}
+{"q": "core strength", "want": ["pattern:core-stability"], "not": []}
+{"q": "cross trainer", "want": ["equipment:elliptical"], "not": []}
+{"q": "crunching", "want": ["pattern:core-flexion"], "not": []}
+{"q": "curl bar", "want": ["equipment:ez-bar"], "not": []}
+{"q": "curling", "want": ["pattern:elbow-flexion"], "not": []}
+{"q": "cycle", "want": ["equipment:bike"], "not": []}
+{"q": "cycling", "want": ["equipment:bike"], "not": []}
+{"q": "db", "want": ["equipment:dumbbell"], "not": []}
+{"q": "dbs", "want": ["equipment:dumbbell"], "not": []}
+{"q": "delt", "want": ["muscle:shoulders"], "not": []}
+{"q": "deltoid", "want": ["muscle:shoulders"], "not": []}
+{"q": "deltoids", "want": ["muscle:shoulders"], "not": []}
+{"q": "delts", "want": ["muscle:shoulders"], "not": []}
+{"q": "dip bar", "want": ["equipment:dip-bars"], "not": []}
+{"q": "dip bars", "want": ["equipment:dip-bars"], "not": []}
+{"q": "dip belt", "want": ["equipment:belt"], "not": []}
+{"q": "dip belts", "want": ["equipment:belt"], "not": []}
+{"q": "dip stand", "want": ["equipment:dip-bars"], "not": []}
+{"q": "dip station", "want": ["equipment:dip-bars"], "not": []}
+{"q": "doorway bar", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "dumbbell", "want": ["equipment:dumbbell"], "not": []}
+{"q": "dumbbells", "want": ["equipment:dumbbell"], "not": []}
+{"q": "dynamic stretch", "want": ["category:stretching"], "not": []}
+{"q": "dynamic stretches", "want": ["category:stretching"], "not": []}
+{"q": "elastic band", "want": ["equipment:bands"], "not": []}
+{"q": "elastic bands", "want": ["equipment:bands"], "not": []}
+{"q": "elbow extension", "want": ["pattern:elbow-extension"], "not": []}
+{"q": "elbow extensions", "want": ["pattern:elbow-extension"], "not": []}
+{"q": "elbow flexion", "want": ["pattern:elbow-flexion"], "not": []}
+{"q": "elliptical", "want": ["equipment:elliptical"], "not": []}
+{"q": "elliptical machine", "want": ["equipment:elliptical"], "not": []}
+{"q": "elliptical trainer", "want": ["equipment:elliptical"], "not": []}
+{"q": "ellipticals", "want": ["equipment:elliptical"], "not": []}
+{"q": "endurance", "want": ["category:cardio", "pattern:cardio"], "not": []}
+{"q": "equipment free", "want": ["equipment:bodyweight"], "not": []}
+{"q": "erector", "want": ["muscle:lower-back"], "not": []}
+{"q": "erector spinae", "want": ["muscle:lower-back"], "not": []}
+{"q": "erectors", "want": ["muscle:lower-back"], "not": []}
+{"q": "erg", "want": ["equipment:rower"], "not": []}
+{"q": "ergometer", "want": ["equipment:rower"], "not": []}
+{"q": "exercise ball", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "exercise balls", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "exercise band", "want": ["equipment:bands"], "not": []}
+{"q": "exercise bands", "want": ["equipment:bands"], "not": []}
+{"q": "exercise bike", "want": ["equipment:bike"], "not": []}
+{"q": "explosive", "want": ["category:plyometrics", "pattern:olympic-lift", "pattern:plyometric"], "not": []}
+{"q": "explosiveness", "want": ["category:plyometrics"], "not": []}
+{"q": "ez", "want": ["equipment:ez-bar"], "not": []}
+{"q": "ez bar", "want": ["equipment:ez-bar"], "not": []}
+{"q": "ez barbell", "want": ["equipment:ez-bar"], "not": []}
+{"q": "ez bars", "want": ["equipment:ez-bar"], "not": []}
+{"q": "ez curl bar", "want": ["equipment:ez-bar"], "not": []}
+{"q": "fat burner", "want": ["category:cardio"], "not": []}
+{"q": "fat burning", "want": ["category:cardio"], "not": []}
+{"q": "fitness ball", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "flat press", "want": ["pattern:horizontal-press"], "not": []}
+{"q": "flexibility", "want": ["category:stretching", "pattern:mobility"], "not": []}
+{"q": "flies", "want": ["pattern:chest-fly", "pattern:rear-delt-fly"], "not": []}
+{"q": "foam roll", "want": ["equipment:foam-roller"], "not": []}
+{"q": "foam roller", "want": ["equipment:foam-roller"], "not": []}
+{"q": "foam rollers", "want": ["equipment:foam-roller"], "not": []}
+{"q": "foam rolling", "want": ["equipment:foam-roller"], "not": []}
+{"q": "forearm", "want": ["muscle:forearms"], "not": []}
+{"q": "forearms", "want": ["muscle:forearms"], "not": []}
+{"q": "free weight", "want": ["equipment:barbell", "equipment:dumbbell", "equipment:kettlebell"], "not": []}
+{"q": "free weights", "want": ["equipment:barbell", "equipment:dumbbell", "equipment:kettlebell"], "not": []}
+{"q": "front shoulder", "want": ["pattern:front-raise"], "not": []}
+{"q": "front thigh", "want": ["muscle:quads"], "not": []}
+{"q": "full body", "want": ["category:compound"], "not": []}
+{"q": "functional trainer", "want": ["equipment:cable"], "not": []}
+{"q": "gastroc", "want": ["muscle:calves"], "not": []}
+{"q": "gastrocnemius", "want": ["muscle:calves"], "not": []}
+{"q": "glute", "want": ["muscle:glutes"], "not": []}
+{"q": "glute day", "want": ["muscle:glutes", "pattern:hip-thrust", "pattern:hip-abduction"], "not": []}
+{"q": "glute max", "want": ["muscle:glutes"], "not": []}
+{"q": "glute med", "want": ["muscle:abductors"], "not": []}
+{"q": "glute medius", "want": ["muscle:abductors"], "not": []}
+{"q": "glutes", "want": ["muscle:glutes"], "not": []}
+{"q": "gluteus", "want": ["muscle:glutes"], "not": []}
+{"q": "gluteus maximus", "want": ["muscle:glutes"], "not": []}
+{"q": "grip", "want": ["muscle:forearms"], "not": []}
+{"q": "grip strength", "want": ["muscle:forearms"], "not": []}
+{"q": "grip work", "want": ["muscle:forearms"], "not": []}
+{"q": "groin", "want": ["muscle:adductors"], "not": []}
+{"q": "guns", "want": ["muscle:biceps", "muscle:triceps"], "not": []}
+{"q": "gym ball", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "gym bench", "want": ["equipment:bench"], "not": []}
+{"q": "gym machine", "want": ["equipment:machine"], "not": []}
+{"q": "gym machines", "want": ["equipment:machine"], "not": []}
+{"q": "gymnastic ring", "want": ["equipment:suspension"], "not": []}
+{"q": "gymnastic rings", "want": ["equipment:suspension"], "not": []}
+{"q": "gymnastics rings", "want": ["equipment:suspension"], "not": []}
+{"q": "ham", "want": ["muscle:hamstrings"], "not": []}
+{"q": "ham curl", "want": ["pattern:knee-flexion"], "not": []}
+{"q": "ham curls", "want": ["pattern:knee-flexion"], "not": []}
+{"q": "hammies", "want": ["muscle:hamstrings"], "not": []}
+{"q": "hams", "want": ["muscle:hamstrings"], "not": []}
+{"q": "hamstring", "want": ["muscle:hamstrings"], "not": []}
+{"q": "hamstrings", "want": ["muscle:hamstrings"], "not": []}
+{"q": "heel raise", "want": ["pattern:calf-raise"], "not": []}
+{"q": "heel raises", "want": ["pattern:calf-raise"], "not": []}
+{"q": "hex bar", "want": ["equipment:trap-bar"], "not": []}
+{"q": "hex bars", "want": ["equipment:trap-bar"], "not": []}
+{"q": "hiit", "want": ["category:cardio", "pattern:cardio"], "not": []}
+{"q": "hinge", "want": ["pattern:hip-hinge"], "not": []}
+{"q": "hinges", "want": ["pattern:hip-hinge"], "not": []}
+{"q": "hinging", "want": ["pattern:hip-hinge"], "not": []}
+{"q": "hip", "want": ["muscle:glutes", "muscle:abductors", "muscle:adductors"], "not": []}
+{"q": "hip abduction", "want": ["pattern:hip-abduction"], "not": []}
+{"q": "hip abductions", "want": ["pattern:hip-abduction"], "not": []}
+{"q": "hip abductor", "want": ["muscle:abductors"], "not": []}
+{"q": "hip abductors", "want": ["muscle:abductors"], "not": []}
+{"q": "hip adductor", "want": ["muscle:adductors"], "not": []}
+{"q": "hip adductors", "want": ["muscle:adductors"], "not": []}
+{"q": "hip dominant", "want": ["pattern:hip-hinge"], "not": []}
+{"q": "hip hinge", "want": ["pattern:hip-hinge"], "not": []}
+{"q": "hip hinges", "want": ["pattern:hip-hinge"], "not": []}
+{"q": "hip thruster", "want": ["pattern:hip-thrust"], "not": []}
+{"q": "hip thrusters", "want": ["pattern:hip-thrust"], "not": []}
+{"q": "hips", "want": ["muscle:glutes", "muscle:abductors", "muscle:adductors"], "not": []}
+{"q": "hold", "want": ["category:isometric"], "not": []}
+{"q": "holds", "want": ["category:isometric"], "not": []}
+{"q": "home workout", "want": ["category:bodyweight"], "not": []}
+{"q": "hopping", "want": ["pattern:plyometric"], "not": []}
+{"q": "horizontal press", "want": ["pattern:horizontal-press"], "not": []}
+{"q": "horizontal presses", "want": ["pattern:horizontal-press"], "not": []}
+{"q": "horizontal pull", "want": ["pattern:horizontal-row"], "not": []}
+{"q": "horizontal pulling", "want": ["pattern:horizontal-row"], "not": []}
+{"q": "horizontal pulls", "want": ["pattern:horizontal-row"], "not": []}
+{"q": "horizontal push", "want": ["pattern:horizontal-press"], "not": []}
+{"q": "horizontal pushing", "want": ["pattern:horizontal-press"], "not": []}
+{"q": "horizontal row", "want": ["pattern:horizontal-row"], "not": []}
+{"q": "horizontal rows", "want": ["pattern:horizontal-row"], "not": []}
+{"q": "incline press", "want": ["pattern:incline-press"], "not": []}
+{"q": "incline presses", "want": ["pattern:incline-press"], "not": []}
+{"q": "incline pressing", "want": ["pattern:incline-press"], "not": []}
+{"q": "inner chest", "want": ["muscle:chest"], "not": []}
+{"q": "inner thigh", "want": ["muscle:adductors"], "not": []}
+{"q": "inner thighs", "want": ["muscle:adductors"], "not": []}
+{"q": "interval", "want": ["category:cardio", "pattern:cardio"], "not": []}
+{"q": "intervals", "want": ["category:cardio", "pattern:cardio"], "not": []}
+{"q": "iso", "want": ["category:isolation"], "not": []}
+{"q": "isolation", "want": ["category:isolation"], "not": []}
+{"q": "isolation exercise", "want": ["category:isolation"], "not": []}
+{"q": "isolation exercises", "want": ["category:isolation"], "not": []}
+{"q": "isolation movement", "want": ["category:isolation"], "not": []}
+{"q": "isolation movements", "want": ["category:isolation"], "not": []}
+{"q": "isolations", "want": ["category:isolation"], "not": []}
+{"q": "isometric", "want": ["category:isometric"], "not": []}
+{"q": "isometric hold", "want": ["category:isometric"], "not": []}
+{"q": "isometric holds", "want": ["category:isometric"], "not": []}
+{"q": "isometrics", "want": ["category:isometric"], "not": []}
+{"q": "jump rope", "want": ["equipment:jump-rope"], "not": []}
+{"q": "jump ropes", "want": ["equipment:jump-rope"], "not": []}
+{"q": "jump training", "want": ["category:plyometrics"], "not": []}
+{"q": "jumping", "want": ["category:plyometrics"], "not": []}
+{"q": "jumping rope", "want": ["equipment:jump-rope"], "not": []}
+{"q": "kb", "want": ["equipment:kettlebell"], "not": []}
+{"q": "kbs", "want": ["equipment:kettlebell"], "not": []}
+{"q": "kettlebell", "want": ["equipment:kettlebell"], "not": []}
+{"q": "kettlebells", "want": ["equipment:kettlebell"], "not": []}
+{"q": "knee dominant", "want": ["pattern:squat"], "not": []}
+{"q": "knee extension", "want": ["pattern:knee-extension"], "not": []}
+{"q": "knee extensions", "want": ["pattern:knee-extension"], "not": []}
+{"q": "knee flexion", "want": ["pattern:knee-flexion"], "not": []}
+{"q": "lat", "want": ["muscle:lats"], "not": []}
+{"q": "lat raise", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "lat raises", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "lateral delt", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "lateral delts", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "latissimus", "want": ["muscle:lats"], "not": []}
+{"q": "latissimus dorsi", "want": ["muscle:lats"], "not": []}
+{"q": "lats", "want": ["muscle:lats"], "not": []}
+{"q": "leg", "want": ["muscle:quads", "muscle:hamstrings", "muscle:glutes", "muscle:abductors", "muscle:adductors", "muscle:calves"], "not": []}
+{"q": "leg day", "want": ["muscle:quads", "muscle:hamstrings", "muscle:glutes", "muscle:abductors", "muscle:adductors", "muscle:calves", "pattern:squat", "pattern:lunge", "pattern:hip-hinge", "pattern:hip-thrust", "pattern:knee-extension", "pattern:knee-flexion", "pattern:hip-abduction", "pattern:hip-adduction", "pattern:calf-raise"], "not": []}
+{"q": "legs", "want": ["muscle:quads", "muscle:hamstrings", "muscle:glutes", "muscle:abductors", "muscle:adductors", "muscle:calves"], "not": []}
+{"q": "lift", "want": ["category:strength"], "not": []}
+{"q": "lifting", "want": ["category:strength"], "not": []}
+{"q": "lifts", "want": ["category:strength"], "not": []}
+{"q": "liss", "want": ["category:cardio", "pattern:cardio"], "not": []}
+{"q": "loaded carries", "want": ["pattern:carry"], "not": []}
+{"q": "loaded carry", "want": ["pattern:carry"], "not": []}
+{"q": "loading belt", "want": ["equipment:belt"], "not": []}
+{"q": "long head", "want": ["muscle:triceps"], "not": []}
+{"q": "loop band", "want": ["equipment:bands"], "not": []}
+{"q": "loop bands", "want": ["equipment:bands"], "not": []}
+{"q": "love handles", "want": ["muscle:obliques"], "not": []}
+{"q": "low back", "want": ["muscle:lower-back"], "not": []}
+{"q": "lower", "want": ["muscle:quads", "muscle:hamstrings", "muscle:glutes", "muscle:abductors", "muscle:adductors", "muscle:calves"], "not": []}
+{"q": "lower abs", "want": ["muscle:abs"], "not": []}
+{"q": "lower arm", "want": ["muscle:forearms"], "not": []}
+{"q": "lower arms", "want": ["muscle:forearms"], "not": []}
+{"q": "lower back", "want": ["muscle:lower-back"], "not": []}
+{"q": "lower body", "want": ["muscle:quads", "muscle:hamstrings", "muscle:glutes", "muscle:abductors", "muscle:adductors", "muscle:calves", "pattern:squat", "pattern:lunge", "pattern:hip-hinge", "pattern:hip-thrust", "pattern:knee-extension", "pattern:knee-flexion", "pattern:hip-abduction", "pattern:hip-adduction", "pattern:calf-raise"], "not": []}
+{"q": "lower chest", "want": ["muscle:chest"], "not": []}
+{"q": "lower day", "want": ["muscle:quads", "muscle:hamstrings", "muscle:glutes", "muscle:abductors", "muscle:adductors", "muscle:calves", "pattern:squat", "pattern:lunge", "pattern:hip-hinge", "pattern:hip-thrust", "pattern:knee-extension", "pattern:knee-flexion", "pattern:hip-abduction", "pattern:hip-adduction", "pattern:calf-raise"], "not": []}
+{"q": "lower leg", "want": ["muscle:calves", "muscle:shin"], "not": []}
+{"q": "lower legs", "want": ["muscle:calves", "muscle:shin"], "not": []}
+{"q": "lower traps", "want": ["muscle:traps"], "not": []}
+{"q": "lumbar", "want": ["muscle:lower-back"], "not": []}
+{"q": "lunging", "want": ["pattern:lunge"], "not": []}
+{"q": "machine", "want": ["equipment:machine"], "not": []}
+{"q": "machines", "want": ["equipment:machine"], "not": []}
+{"q": "med ball", "want": ["equipment:medicine-ball"], "not": []}
+{"q": "med balls", "want": ["equipment:medicine-ball"], "not": []}
+{"q": "medball", "want": ["equipment:medicine-ball"], "not": []}
+{"q": "medial delt", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "medial delts", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "medicine ball", "want": ["equipment:medicine-ball"], "not": []}
+{"q": "medicine balls", "want": ["equipment:medicine-ball"], "not": []}
+{"q": "metcon", "want": ["category:cardio"], "not": []}
+{"q": "mid back", "want": ["muscle:upper-back"], "not": []}
+{"q": "mid delt", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "mid delts", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "mid traps", "want": ["muscle:traps"], "not": []}
+{"q": "middle back", "want": ["muscle:upper-back"], "not": []}
+{"q": "middle delts", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "middle traps", "want": ["muscle:traps"], "not": []}
+{"q": "midsection", "want": ["muscle:abs", "muscle:obliques"], "not": []}
+{"q": "mini band", "want": ["equipment:bands"], "not": []}
+{"q": "mini bands", "want": ["equipment:bands"], "not": []}
+{"q": "misc", "want": ["equipment:other"], "not": []}
+{"q": "miscellaneous", "want": ["equipment:other"], "not": []}
+{"q": "mobility", "want": ["category:stretching", "pattern:mobility"], "not": []}
+{"q": "mobility drill", "want": ["pattern:mobility"], "not": []}
+{"q": "mobility drills", "want": ["pattern:mobility"], "not": []}
+{"q": "mobility work", "want": ["pattern:mobility"], "not": []}
+{"q": "multi joint", "want": ["category:compound"], "not": []}
+{"q": "multijoint", "want": ["category:compound"], "not": []}
+{"q": "myofascial release", "want": ["equipment:foam-roller"], "not": []}
+{"q": "no equipment", "want": ["equipment:bodyweight", "category:bodyweight"], "not": []}
+{"q": "no gear", "want": ["equipment:bodyweight"], "not": []}
+{"q": "no weights", "want": ["equipment:bodyweight", "category:bodyweight"], "not": []}
+{"q": "oblique", "want": ["muscle:obliques"], "not": []}
+{"q": "obliques", "want": ["muscle:obliques"], "not": []}
+{"q": "odd object", "want": ["equipment:strongman", "category:strongman"], "not": []}
+{"q": "odd objects", "want": ["equipment:strongman"], "not": []}
+{"q": "oly", "want": ["category:olympic"], "not": []}
+{"q": "oly lift", "want": ["category:olympic", "pattern:olympic-lift"], "not": []}
+{"q": "oly lifting", "want": ["category:olympic", "pattern:olympic-lift"], "not": []}
+{"q": "oly lifts", "want": ["category:olympic", "pattern:olympic-lift"], "not": []}
+{"q": "olympic", "want": ["category:olympic"], "not": []}
+{"q": "olympic bar", "want": ["equipment:barbell"], "not": []}
+{"q": "olympic barbell", "want": ["equipment:barbell"], "not": []}
+{"q": "olympic lift", "want": ["category:olympic", "pattern:olympic-lift"], "not": []}
+{"q": "olympic lifting", "want": ["category:olympic", "pattern:olympic-lift"], "not": []}
+{"q": "olympic lifts", "want": ["category:olympic", "pattern:olympic-lift"], "not": []}
+{"q": "olympic weightlifting", "want": ["category:olympic"], "not": []}
+{"q": "other", "want": ["equipment:other"], "not": []}
+{"q": "other equipment", "want": ["equipment:other"], "not": []}
+{"q": "outer thigh", "want": ["muscle:abductors"], "not": []}
+{"q": "outer thighs", "want": ["muscle:abductors"], "not": []}
+{"q": "overhead press", "want": ["pattern:vertical-press"], "not": []}
+{"q": "overhead presses", "want": ["pattern:vertical-press"], "not": []}
+{"q": "overhead pressing", "want": ["pattern:vertical-press"], "not": []}
+{"q": "overhead pull", "want": ["pattern:vertical-pull"], "not": []}
+{"q": "parallel bar", "want": ["equipment:dip-bars"], "not": []}
+{"q": "parallel bars", "want": ["equipment:dip-bars"], "not": []}
+{"q": "parallettes", "want": ["equipment:dip-bars"], "not": []}
+{"q": "pec", "want": ["muscle:chest"], "not": []}
+{"q": "pec flies", "want": ["pattern:chest-fly"], "not": []}
+{"q": "pec fly", "want": ["pattern:chest-fly"], "not": []}
+{"q": "pec flys", "want": ["pattern:chest-fly"], "not": []}
+{"q": "pecs", "want": ["muscle:chest"], "not": []}
+{"q": "pectoral", "want": ["muscle:chest"], "not": []}
+{"q": "pectorals", "want": ["muscle:chest"], "not": []}
+{"q": "physio ball", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "pin loaded", "want": ["equipment:machine"], "not": []}
+{"q": "pl", "want": ["category:powerlifting"], "not": []}
+{"q": "plate", "want": ["equipment:plate"], "not": []}
+{"q": "plate loaded", "want": ["equipment:machine"], "not": []}
+{"q": "plates", "want": ["equipment:plate"], "not": []}
+{"q": "platform", "want": ["equipment:box"], "not": []}
+{"q": "plyo", "want": ["category:plyometrics"], "not": []}
+{"q": "plyo box", "want": ["equipment:box"], "not": []}
+{"q": "plyo boxes", "want": ["equipment:box"], "not": []}
+{"q": "plyometric", "want": ["category:plyometrics", "pattern:plyometric"], "not": []}
+{"q": "plyometrics", "want": ["category:plyometrics", "pattern:plyometric"], "not": []}
+{"q": "plyos", "want": ["category:plyometrics"], "not": []}
+{"q": "posterior chain", "want": ["muscle:lower-back", "muscle:hamstrings", "muscle:glutes", "pattern:hip-hinge"], "not": []}
+{"q": "posterior delt", "want": ["pattern:rear-delt-fly"], "not": []}
+{"q": "posterior delts", "want": ["pattern:rear-delt-fly"], "not": []}
+{"q": "posture", "want": ["muscle:upper-back"], "not": []}
+{"q": "power", "want": ["category:plyometrics"], "not": []}
+{"q": "power lifting", "want": ["category:powerlifting"], "not": []}
+{"q": "powerlift", "want": ["category:powerlifting"], "not": []}
+{"q": "powerlifter", "want": ["category:powerlifting"], "not": []}
+{"q": "powerlifting", "want": ["category:powerlifting"], "not": []}
+{"q": "powerlifts", "want": ["category:powerlifting"], "not": []}
+{"q": "prehab", "want": ["pattern:mobility"], "not": []}
+{"q": "pressing", "want": ["pattern:horizontal-press", "pattern:incline-press", "pattern:vertical-press"], "not": []}
+{"q": "prowler", "want": ["equipment:sled"], "not": []}
+{"q": "prowler sled", "want": ["equipment:sled"], "not": []}
+{"q": "pull", "want": ["muscle:lats", "muscle:upper-back", "muscle:traps", "muscle:biceps"], "not": []}
+{"q": "pull day", "want": ["muscle:lats", "muscle:upper-back", "muscle:traps", "muscle:biceps", "pattern:rear-delt-fly", "pattern:horizontal-row", "pattern:vertical-pull", "pattern:straight-arm-pull", "pattern:shrug", "pattern:elbow-flexion", "pattern:hip-hinge"], "not": []}
+{"q": "pull up bar", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "pull up bars", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "pull-up bar", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "pull-up bars", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "pulley", "want": ["equipment:cable"], "not": []}
+{"q": "pulleys", "want": ["equipment:cable"], "not": []}
+{"q": "pulling", "want": ["pattern:horizontal-row", "pattern:vertical-pull"], "not": []}
+{"q": "pullup bar", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "pullup bars", "want": ["equipment:pull-up-bar"], "not": []}
+{"q": "push", "want": ["muscle:chest", "muscle:shoulders", "muscle:triceps"], "not": []}
+{"q": "push day", "want": ["muscle:chest", "muscle:shoulders", "muscle:triceps", "pattern:horizontal-press", "pattern:incline-press", "pattern:vertical-press", "pattern:chest-fly", "pattern:lateral-raise", "pattern:front-raise", "pattern:elbow-extension"], "not": []}
+{"q": "pushing", "want": ["pattern:horizontal-press", "pattern:incline-press", "pattern:vertical-press"], "not": []}
+{"q": "quad", "want": ["muscle:quads"], "not": []}
+{"q": "quad extension", "want": ["pattern:knee-extension"], "not": []}
+{"q": "quad extensions", "want": ["pattern:knee-extension"], "not": []}
+{"q": "quadricep", "want": ["muscle:quads"], "not": []}
+{"q": "quadriceps", "want": ["muscle:quads"], "not": []}
+{"q": "quads", "want": ["muscle:quads"], "not": []}
+{"q": "rear delt flies", "want": ["pattern:rear-delt-fly"], "not": []}
+{"q": "rear deltoid", "want": ["pattern:rear-delt-fly"], "not": []}
+{"q": "rear deltoids", "want": ["pattern:rear-delt-fly"], "not": []}
+{"q": "rear shoulder", "want": ["pattern:rear-delt-fly"], "not": []}
+{"q": "recovery", "want": ["category:stretching"], "not": []}
+{"q": "rectus abdominis", "want": ["muscle:abs"], "not": []}
+{"q": "recumbent bike", "want": ["equipment:bike"], "not": []}
+{"q": "rehab", "want": ["pattern:mobility"], "not": []}
+{"q": "resistance", "want": ["category:strength"], "not": []}
+{"q": "resistance band", "want": ["equipment:bands"], "not": []}
+{"q": "resistance bands", "want": ["equipment:bands"], "not": []}
+{"q": "resistance training", "want": ["category:strength"], "not": []}
+{"q": "reverse flies", "want": ["pattern:rear-delt-fly"], "not": []}
+{"q": "rhomboid", "want": ["muscle:upper-back"], "not": []}
+{"q": "rhomboids", "want": ["muscle:upper-back"], "not": []}
+{"q": "ring", "want": ["equipment:suspension"], "not": []}
+{"q": "rings", "want": ["equipment:suspension"], "not": []}
+{"q": "roller", "want": ["equipment:foam-roller"], "not": []}
+{"q": "roller wheel", "want": ["equipment:ab-wheel"], "not": []}
+{"q": "rope", "want": ["equipment:rope"], "not": []}
+{"q": "ropes", "want": ["equipment:rope"], "not": []}
+{"q": "rotational", "want": ["pattern:core-rotation"], "not": []}
+{"q": "row erg", "want": ["equipment:rower"], "not": []}
+{"q": "rower", "want": ["equipment:rower"], "not": []}
+{"q": "rowers", "want": ["equipment:rower"], "not": []}
+{"q": "rowing", "want": ["equipment:rower"], "not": []}
+{"q": "rowing machine", "want": ["equipment:rower"], "not": []}
+{"q": "rowing machines", "want": ["equipment:rower"], "not": []}
+{"q": "running machine", "want": ["equipment:treadmill"], "not": []}
+{"q": "sbd", "want": ["category:powerlifting"], "not": []}
+{"q": "selectorized", "want": ["equipment:machine"], "not": []}
+{"q": "serratus", "want": ["muscle:obliques"], "not": []}
+{"q": "shin", "want": ["muscle:shin"], "not": []}
+{"q": "shins", "want": ["muscle:shin"], "not": []}
+{"q": "shoulder", "want": ["muscle:shoulders"], "not": []}
+{"q": "shoulder day", "want": ["muscle:shoulders", "pattern:vertical-press", "pattern:rear-delt-fly", "pattern:lateral-raise", "pattern:front-raise", "pattern:upright-row"], "not": []}
+{"q": "shoulder presses", "want": ["pattern:vertical-press"], "not": []}
+{"q": "shoulders", "want": ["muscle:shoulders"], "not": []}
+{"q": "shrugging", "want": ["pattern:shrug"], "not": []}
+{"q": "side abs", "want": ["muscle:obliques"], "not": []}
+{"q": "side delt", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "side delts", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "side glutes", "want": ["muscle:abductors"], "not": []}
+{"q": "side raise", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "side raises", "want": ["pattern:lateral-raise"], "not": []}
+{"q": "single joint", "want": ["category:isolation"], "not": []}
+{"q": "six pack", "want": ["muscle:abs"], "not": []}
+{"q": "skip rope", "want": ["equipment:jump-rope"], "not": []}
+{"q": "skipping", "want": ["equipment:jump-rope"], "not": []}
+{"q": "skipping rope", "want": ["equipment:jump-rope"], "not": []}
+{"q": "slam ball", "want": ["equipment:medicine-ball"], "not": []}
+{"q": "slam balls", "want": ["equipment:medicine-ball"], "not": []}
+{"q": "sled", "want": ["equipment:sled"], "not": []}
+{"q": "sleds", "want": ["equipment:sled"], "not": []}
+{"q": "smr", "want": ["equipment:foam-roller"], "not": []}
+{"q": "soleus", "want": ["muscle:calves"], "not": []}
+{"q": "speed rope", "want": ["equipment:jump-rope"], "not": []}
+{"q": "spin", "want": ["equipment:bike"], "not": []}
+{"q": "spin bike", "want": ["equipment:bike"], "not": []}
+{"q": "spinal erector", "want": ["muscle:lower-back"], "not": []}
+{"q": "spinal erectors", "want": ["muscle:lower-back"], "not": []}
+{"q": "spinal flexion", "want": ["pattern:core-flexion"], "not": []}
+{"q": "split stance", "want": ["pattern:lunge"], "not": []}
+{"q": "squat pattern", "want": ["pattern:squat"], "not": []}
+{"q": "squatting", "want": ["pattern:squat"], "not": []}
+{"q": "stability ball", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "stability balls", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "stabilization", "want": ["pattern:core-stability"], "not": []}
+{"q": "stair climber", "want": ["equipment:stair-climber"], "not": []}
+{"q": "stair climbers", "want": ["equipment:stair-climber"], "not": []}
+{"q": "stair machine", "want": ["equipment:stair-climber"], "not": []}
+{"q": "stair master", "want": ["equipment:stair-climber"], "not": []}
+{"q": "stair stepper", "want": ["equipment:stair-climber"], "not": []}
+{"q": "stairmaster", "want": ["equipment:stair-climber"], "not": []}
+{"q": "stairs", "want": ["equipment:stair-climber"], "not": []}
+{"q": "static", "want": ["category:isometric"], "not": []}
+{"q": "static hold", "want": ["category:isometric"], "not": []}
+{"q": "static holds", "want": ["category:isometric"], "not": []}
+{"q": "static stretch", "want": ["category:stretching"], "not": []}
+{"q": "static stretches", "want": ["category:stretching"], "not": []}
+{"q": "stationary bike", "want": ["equipment:bike"], "not": []}
+{"q": "step", "want": ["equipment:box"], "not": []}
+{"q": "step mill", "want": ["equipment:stair-climber"], "not": []}
+{"q": "stepmill", "want": ["equipment:stair-climber"], "not": []}
+{"q": "stepper", "want": ["equipment:stair-climber"], "not": []}
+{"q": "stiff arm", "want": ["pattern:straight-arm-pull"], "not": []}
+{"q": "stomach", "want": ["muscle:abs"], "not": []}
+{"q": "straight bar", "want": ["equipment:barbell"], "not": []}
+{"q": "straps", "want": ["equipment:suspension"], "not": []}
+{"q": "strength", "want": ["category:strength"], "not": []}
+{"q": "strength training", "want": ["category:strength"], "not": []}
+{"q": "stretch", "want": ["category:stretching"], "not": []}
+{"q": "stretches", "want": ["category:stretching", "pattern:mobility"], "not": []}
+{"q": "stretching", "want": ["category:stretching", "pattern:mobility"], "not": []}
+{"q": "strong man", "want": ["category:strongman"], "not": []}
+{"q": "strongman", "want": ["equipment:strongman", "category:strongman"], "not": []}
+{"q": "strongman equipment", "want": ["equipment:strongman"], "not": []}
+{"q": "strongman event", "want": ["category:strongman"], "not": []}
+{"q": "strongman events", "want": ["category:strongman"], "not": []}
+{"q": "strongman gear", "want": ["equipment:strongman"], "not": []}
+{"q": "strongman implement", "want": ["equipment:strongman"], "not": []}
+{"q": "strongman implements", "want": ["equipment:strongman"], "not": []}
+{"q": "strongman training", "want": ["category:strongman"], "not": []}
+{"q": "strongwoman", "want": ["category:strongman"], "not": []}
+{"q": "suspension", "want": ["equipment:suspension"], "not": []}
+{"q": "suspension straps", "want": ["equipment:suspension"], "not": []}
+{"q": "suspension trainer", "want": ["equipment:suspension"], "not": []}
+{"q": "suspension training", "want": ["equipment:suspension"], "not": []}
+{"q": "swiss ball", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "swiss balls", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "teardrop", "want": ["muscle:quads"], "not": []}
+{"q": "thigh", "want": ["muscle:quads", "muscle:hamstrings", "muscle:adductors"], "not": []}
+{"q": "thigh squeeze", "want": ["pattern:hip-adduction"], "not": []}
+{"q": "thighs", "want": ["muscle:quads", "muscle:hamstrings", "muscle:adductors"], "not": []}
+{"q": "tib", "want": ["muscle:shin"], "not": []}
+{"q": "tibialis", "want": ["muscle:shin"], "not": []}
+{"q": "tibialis anterior", "want": ["muscle:shin"], "not": []}
+{"q": "tibs", "want": ["muscle:shin"], "not": []}
+{"q": "torso", "want": ["muscle:chest", "muscle:lats", "muscle:upper-back"], "not": []}
+{"q": "total body", "want": ["category:compound"], "not": []}
+{"q": "transverse abdominis", "want": ["muscle:abs"], "not": []}
+{"q": "trap", "want": ["muscle:traps"], "not": []}
+{"q": "trap bar", "want": ["equipment:trap-bar"], "not": []}
+{"q": "trap bars", "want": ["equipment:trap-bar"], "not": []}
+{"q": "trap shrug", "want": ["pattern:shrug"], "not": []}
+{"q": "trap shrugs", "want": ["pattern:shrug"], "not": []}
+{"q": "trapezius", "want": ["muscle:traps"], "not": []}
+{"q": "traps", "want": ["muscle:traps"], "not": []}
+{"q": "tread", "want": ["equipment:treadmill"], "not": []}
+{"q": "treadmill", "want": ["equipment:treadmill"], "not": []}
+{"q": "treadmills", "want": ["equipment:treadmill"], "not": []}
+{"q": "tri", "want": ["muscle:triceps"], "not": []}
+{"q": "tricep", "want": ["muscle:triceps"], "not": []}
+{"q": "triceps", "want": ["muscle:triceps"], "not": []}
+{"q": "tris", "want": ["muscle:triceps"], "not": []}
+{"q": "trunk flexion", "want": ["pattern:core-flexion"], "not": []}
+{"q": "trunk rotation", "want": ["pattern:core-rotation"], "not": []}
+{"q": "trx", "want": ["equipment:suspension"], "not": []}
+{"q": "tube", "want": ["equipment:bands"], "not": []}
+{"q": "tubing", "want": ["equipment:bands"], "not": []}
+{"q": "tummy", "want": ["muscle:abs"], "not": []}
+{"q": "twisting", "want": ["pattern:core-rotation"], "not": []}
+{"q": "unilateral leg", "want": ["pattern:lunge"], "not": []}
+{"q": "unilateral legs", "want": ["pattern:lunge"], "not": []}
+{"q": "upper", "want": ["muscle:chest", "muscle:shoulders", "muscle:lats", "muscle:upper-back", "muscle:traps", "muscle:biceps", "muscle:triceps"], "not": []}
+{"q": "upper abs", "want": ["muscle:abs"], "not": []}
+{"q": "upper arm", "want": ["muscle:biceps", "muscle:triceps"], "not": []}
+{"q": "upper arms", "want": ["muscle:biceps", "muscle:triceps"], "not": []}
+{"q": "upper back", "want": ["muscle:upper-back"], "not": []}
+{"q": "upper body", "want": ["muscle:chest", "muscle:shoulders", "muscle:lats", "muscle:upper-back", "muscle:traps", "muscle:biceps", "muscle:triceps", "muscle:forearms"], "not": []}
+{"q": "upper chest", "want": ["muscle:chest", "pattern:incline-press"], "not": []}
+{"q": "upper day", "want": ["muscle:chest", "muscle:shoulders", "muscle:lats", "muscle:upper-back", "muscle:traps", "muscle:biceps", "muscle:triceps"], "not": []}
+{"q": "upper traps", "want": ["muscle:traps"], "not": []}
+{"q": "upright rowing", "want": ["pattern:upright-row"], "not": []}
+{"q": "v taper", "want": ["muscle:lats"], "not": []}
+{"q": "vertical press", "want": ["pattern:vertical-press"], "not": []}
+{"q": "vertical presses", "want": ["pattern:vertical-press"], "not": []}
+{"q": "vertical pull", "want": ["pattern:vertical-pull"], "not": []}
+{"q": "vertical pulling", "want": ["pattern:vertical-pull"], "not": []}
+{"q": "vertical pulls", "want": ["pattern:vertical-pull"], "not": []}
+{"q": "vertical push", "want": ["pattern:vertical-press"], "not": []}
+{"q": "vertical pushing", "want": ["pattern:vertical-press"], "not": []}
+{"q": "vmo", "want": ["muscle:quads"], "not": []}
+{"q": "waist", "want": ["muscle:obliques"], "not": []}
+{"q": "warm up", "want": ["category:stretching", "pattern:mobility"], "not": []}
+{"q": "warmup", "want": ["category:stretching", "pattern:mobility"], "not": []}
+{"q": "weight", "want": ["category:strength"], "not": []}
+{"q": "weight belt", "want": ["equipment:belt"], "not": []}
+{"q": "weight bench", "want": ["equipment:bench"], "not": []}
+{"q": "weight lifting", "want": ["category:strength"], "not": []}
+{"q": "weight machine", "want": ["equipment:machine"], "not": []}
+{"q": "weight machines", "want": ["equipment:machine"], "not": []}
+{"q": "weight plate", "want": ["equipment:plate"], "not": []}
+{"q": "weight plates", "want": ["equipment:plate"], "not": []}
+{"q": "weight sled", "want": ["equipment:sled"], "not": []}
+{"q": "weight training", "want": ["category:strength"], "not": []}
+{"q": "weighted ball", "want": ["equipment:medicine-ball"], "not": []}
+{"q": "weighted belt", "want": ["equipment:belt"], "not": []}
+{"q": "weighted carries", "want": ["pattern:carry"], "not": []}
+{"q": "weighted carry", "want": ["pattern:carry"], "not": []}
+{"q": "weightlifting", "want": ["category:strength", "category:olympic", "pattern:olympic-lift"], "not": []}
+{"q": "weights", "want": ["category:strength"], "not": []}
+{"q": "wheels", "want": ["muscle:quads", "muscle:hamstrings"], "not": []}
+{"q": "whole body", "want": ["category:compound"], "not": []}
+{"q": "wings", "want": ["muscle:lats"], "not": []}
+{"q": "without equipment", "want": ["equipment:bodyweight"], "not": []}
+{"q": "workout bench", "want": ["equipment:bench"], "not": []}
+{"q": "wrist extension", "want": ["pattern:wrist"], "not": []}
+{"q": "wrist extensors", "want": ["muscle:forearms"], "not": []}
+{"q": "wrist flexion", "want": ["pattern:wrist"], "not": []}
+{"q": "wrist flexors", "want": ["muscle:forearms"], "not": []}
+{"q": "wrist work", "want": ["pattern:wrist"], "not": []}
+{"q": "yoga", "want": ["category:stretching", "pattern:mobility"], "not": []}
+{"q": "yoga ball", "want": ["equipment:exercise-ball"], "not": []}
+{"q": "yoke", "want": ["muscle:traps"], "not": []}

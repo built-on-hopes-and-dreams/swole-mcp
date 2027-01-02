@@ -6,7 +6,6 @@ import { ASSISTANT_MIN_MEMORY_BYTES, scaled } from '@swole/shared';
 import { undoableAll } from '../../../../features/diet/actions';
 import { atOnDay, dayInWords, today, useShownDay } from '../../../../features/diet/days';
 import { amountFor, describe, describeOffered, draftsFor, readyDrafts, type DescribeDraft } from '../../../../features/diet/describe';
-import { useFoodMeaningSource } from '../../../../features/diet/useFoodMeaning';
 import { basisAmountText, basisCellUnit, basisToSI, energyText, siToBasis } from '../../../../features/diet/format';
 import { useDietUnits, useHideNumbers } from '../../../../features/diet/hooks';
 import { MealChips, useMeal } from '../../../../features/diet/MealChips';
@@ -53,7 +52,6 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
   const t = useTheme();
   const { engine } = useUserScope();
   const assistant = useAssistant();
-  const meaning = useFoodMeaningSource();
   const units = useDietUnits();
   const hide = useHideNumbers();
   const { slots, slot, pick } = useMeal(day, slotParam);
@@ -72,7 +70,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
       const answer = await describe(assistant, text.trim(), a.signal);
       if (a.signal.aborted) return;
       if (!answer) return setState('failed');
-      const next = await draftsFor(engine, answer, today(), meaning);
+      const next = draftsFor(engine, answer, today());
       if (a.signal.aborted) return;
       setDrafts(next);
       setState('idle');

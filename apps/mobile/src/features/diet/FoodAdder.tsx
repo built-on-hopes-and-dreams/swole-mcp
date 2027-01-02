@@ -11,7 +11,6 @@ import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../ui/NavRow';
 import { SearchField } from '../../ui/SearchField';
 import { findFoods } from './search';
-import { useFoodMeaning } from './useFoodMeaning';
 
 type Found = ReturnType<typeof findFoods>[number];
 
@@ -20,9 +19,8 @@ export function FoodAdder({ engine, placeholder, label, detail, onAdd }: { engin
   const t = useTheme();
   const [typed, setTyped] = useState('');
   const q = typed.trim().length >= DIET.pickerMinChars ? typed.trim() : '';
-  const meaning = useFoodMeaning(q);
   useEffect(readyFoodSearch, []);
-  const found = useMemo(() => (q ? findFoods(engine, q, today(), DIET.pickerResults, meaning) : []), [engine, q, meaning]);
+  const found = useMemo(() => (q ? findFoods(engine, q, today(), DIET.pickerResults) : []), [engine, q]);
   return (
     <>
       <SearchField value={typed} onChangeText={setTyped} placeholder={placeholder} accessibilityLabel={label} />
