@@ -1,0 +1,17 @@
+name: eval
+on:
+  push:
+    branches: ['claude/z-anatomy-source']
+permissions:
+  contents: read
+jobs:
+  eval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - run: |
+          for r in Z-Anatomy/Models-of-human-anatomy Z-Anatomy/The-blend Z-Anatomy/Z-Anatomy LluisV/Z-Anatomy; do
+            echo "== $r"; curl -s "https://api.github.com/repos/$r" | grep -E '"(full_name|size|default_branch|message|spdx_id|homepage)"' | head -6
+            curl -s "https://api.github.com/repos/$r/contents" | grep -E '"(name|size|download_url)"' | head -60
+            curl -s "https://api.github.com/repos/$r/releases?per_page=3" | grep -E '"(tag_name|name|size|browser_download_url)"' | head -20
+          done
