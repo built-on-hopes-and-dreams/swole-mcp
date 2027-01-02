@@ -2,12 +2,13 @@
 -- nothing that exists is changed, and no record of anyone's is touched.
 
 -- An import that was undone: its two change sets, and the images of every row in them, have nothing left to undo. They
--- stay a week, for the phones that haven't pulled them yet, and then go as any expired ones do (sync.purge_expired).
+-- stay 90 days, as the app's own changes do, and not two years. Not shorter: what goes takes the log's horizon with it
+-- (sync.purge_expired), and an older change of the person's own could no longer be undone.
 create function app.swolegpt_undone(p_import uuid) returns void language plpgsql security definer set search_path = '' as $$
 declare uid uuid := sync.uid();
 begin
   if uid is null or sync.actor_kind() <> 'system' then raise exception 'only the import may say that it was undone' using errcode = 'insufficient_privilege'; end if;
-  update sync.change_sets c set keep_until = least(c.keep_until, now() + interval '7 days')
+  update sync.change_sets c set keep_until = least(c.keep_until, now() + interval '90 days')
   from app.swolegpt_imports i, sync.change_sets done
   where i.owner_id = uid and i.id = p_import and i.state = 'undone'
     and done.owner_id = uid and done.id = i.change_set_id and done.undone_by_id is not null and done.actor_id = 'swolegpt'

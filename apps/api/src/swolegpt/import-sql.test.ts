@@ -296,9 +296,9 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
 
   test('what an import no longer needs doesn’t stay', async () => {
     assert.equal(kit.pg.sql(`select coalesce(max(length(export)), 0) from app.swolegpt_imports where state in ('saved','undone');`), '0');
-    // Undone: both change sets go in a week, and every other stays as long as it did.
-    const weeks = (which: string) => kit.pg.sql(`select string_agg(distinct round(extract(epoch from keep_until - now()) / 86400)::int::text, ',') from sync.change_sets where owner_id = '${NEW}' and actor_id = 'swolegpt' and ${which};`);
-    assert.equal(weeks(`(undone_by_id is not null or undoes_id is not null)`), '7');
+    // Undone: both change sets go as the app's own do, and every other stays as long as it did.
+    const days = (which: string) => kit.pg.sql(`select string_agg(distinct round(extract(epoch from keep_until - now()) / 86400)::int::text, ',') from sync.change_sets where owner_id = '${NEW}' and actor_id = 'swolegpt' and ${which};`);
+    assert.equal(days(`(undone_by_id is not null or undoes_id is not null)`), '90');
     assert.match(kit.pg.sql(`select min((extract(day from keep_until - committed_at))::int) from sync.change_sets where owner_id = '${ME}' and actor_id = 'swolegpt' and undone_by_id is null and undoes_id is null;`), /^7\d\d$/);
     // A look left open for a week goes, a newer one stays.
     await lookAt(NEW);
@@ -314,6 +314,9 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     const all = await Promise.all(Array.from({ length: 12 }, () => call(NEW, 'POST', '/finish', back)));
     assert.deepEqual(all.map((a) => a.status).sort(), [200, ...Array<number>(11).fill(409)]);
     assert.equal(asked.filter((p) => p === '/v1/export').length, 1);
+    const no = await Promise.all(Array.from({ length: 12 }, () => call(NEW, 'POST', '/save', { ...settled({ overlaps: [], foodDays: [] } as never), review: 'made-up', countAll: false })));
+    assert.equal(no.filter((n) => /being saved/.test(n.body.message!)).length, 11);
+    assert.equal(no.filter((n) => /changed since you looked/.test(n.body.message!)).length, 1);
     assert.equal((await call(NEW, 'DELETE', '')).status, 200);
   });
 
@@ -332,7 +335,14 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
       await full.close();
     }
     assert.equal((await view(NEW)).state, 'review');
-    await call(NEW, 'DELETE', '');
+    // An undo may use what is kept free of imports, and no more.
+    assert.equal((await call(NEW, 'POST', '/save', settled(review))).status, 202);
+    assert.equal((await over(NEW)).state, 'saved');
+    const full = await at(Number(kit.pg.sql('select pg_database_size(current_database());')) - 40 * 1024 * 1024);
+    assert.match(((await full.post('/undo', {})).json() as { message: string }).message, /can’t take this back right now/);
+    await full.close();
+    assert.equal((await call(NEW, 'POST', '/undo')).status, 202);
+    assert.equal((await over(NEW)).state, 'start');
   });
 
   test('a record no SwoleGPT saved stops it, by name, and nothing is written', async () => {

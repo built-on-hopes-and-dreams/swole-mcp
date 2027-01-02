@@ -66,9 +66,12 @@ const CUT_SHORT = 'It stopped before it was done, and nothing was changed. Try a
  */
 const DATABASE_MOST = 450 * 1024 * 1024;
 const GROWTH = 13;
-async function needsRoom(sql: Sql, exported: number, most: number) {
+/** An undo writes up to 6 kB for each record that came over, and may use some of what is kept free of imports. */
+const UNDO_BYTES = 6 * 1024;
+const KEPT_FOR_UNDOS = 40 * 1024 * 1024;
+async function needsRoom(sql: Sql, bytes: number, most: number, otherwise: string) {
   const [db] = await sql<{ size: string }[]>`select pg_database_size(current_database()) as size`;
-  if (Number(db!.size) + GROWTH * exported > most) throw new CommandError('conflict', 'Swole can’t take this import right now, and nothing was changed. Your records are still in SwoleGPT.');
+  if (Number(db!.size) + bytes > most) throw new CommandError('conflict', otherwise);
 }
 const BUSY = () => new CommandError('in_progress', 'Your SwoleGPT records are being saved. Wait until that is done.');
 
@@ -327,7 +330,10 @@ async function requireReady(tx: PgTx) {
 
 export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: unknown) => void; now?: () => Date; /** What the database may grow to. */ most?: number }): SwoleGptImport {
   const now = o.now ?? (() => new Date());
-  const room = (sql: Sql, exported: number) => needsRoom(sql, exported, o.most ?? DATABASE_MOST);
+  const most = o.most ?? DATABASE_MOST;
+  const room = (sql: Sql, exported: number) => needsRoom(sql, GROWTH * exported, most, 'Swole can’t take this import right now, and nothing was changed. Your records are still in SwoleGPT.');
+  /** Whose save or undo is waiting or under way: one each. */
+  const changing = new Set<string>();
   /** Whose export is being read: one each, so nobody's line is another's. */
   const beingRead = new Set<string>();
   /** A look that is asked for and hasn't begun: whoever asks meanwhile gets the same one. So one person waits in line once. */
@@ -364,8 +370,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
    * and `prepare` found nothing in the way; the rest goes on, and a failure is noted on the import, which
    * stays as it was.
    */
-  const underWay = async <P>(owner: string, command: string, importOf: (sql: Sql) => Promise<{ id: string }>, prepare: (tx: PgTx, sql: Sql) => Promise<P>, finish: (tx: PgTx, sql: Sql, p: P) => Promise<void>) => {
-    await free(owner);
+  const carryOut = async <P>(owner: string, command: string, importOf: (sql: Sql) => Promise<{ id: string }>, prepare: (tx: PgTx, sql: Sql) => Promise<P>, finish: (tx: PgTx, sql: Sql, p: P) => Promise<void>) => {
     // Said beforehand and taken back at the end, so a server that stops on the way leaves its word too.
     const note = (failure: string | null, id: string) => noting(owner, (sql) => sql`update app.swolegpt_imports set failure = ${failure} where owner_id = ${owner} and id = ${id}`);
     const importId = (await noting(owner, importOf)).id;
@@ -412,6 +417,20 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
     );
     await Promise.race([accepted, done]);
     return { done };
+  };
+  const underWay = async <P>(...[owner, ...rest]: Parameters<typeof carryOut<P>>) => {
+    if (changing.has(owner)) throw BUSY();
+    changing.add(owner);
+    const over = () => void changing.delete(owner);
+    try {
+      await free(owner);
+      const { done } = await carryOut(owner, ...rest);
+      void done.then(over, over);
+      return { done };
+    } catch (e) {
+      over();
+      throw e;
+    }
   };
 
   return {
@@ -565,6 +584,8 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
         last,
         async (tx, sql) => {
           const row = await last(sql);
+          const [came] = await sql<{ n: string }[]>`select count(*) as n from app.swolegpt_records where owner_id = ${owner} and import_id = ${row.id} and made`;
+          await needsRoom(sql, UNDO_BYTES * Number(came!.n), most + KEPT_FOR_UNDOS, 'Swole can’t take this back right now, and nothing was changed. Try again tomorrow.');
           // The one undo there is: it refuses when anything in the import was changed or built on since.
           await undoChange.run({ changeId: row.change_set_id!, idempotencyKey: tx.changeId }, tx).catch((e: unknown) => {
             if (e instanceof CommandError && e.code === 'conflict') throw new CommandError('conflict', 'Something that came over was changed or used in Swole since, so it can’t all be taken back.');
@@ -588,9 +609,9 @@ function accountIn(text: string): string {
     const account = (JSON.parse(text) as { account?: unknown } | null)?.account;
     if (typeof account === 'string' && account.length > 0 && account.length <= 200) return account;
   } catch (e) {
-    throw new SourceError('SwoleGPT’s answer couldn’t be read. Try again in a minute.', { cause: e });
+    throw new SourceError('SwoleGPT’s answer couldn’t be read. Sign in again in a minute.', { cause: e });
   }
-  throw new SourceError('SwoleGPT’s answer names no account. Try again in a minute.');
+  throw new SourceError('SwoleGPT’s answer names no account. Sign in again in a minute.');
 }
 
 /** Whether warm-ups and cool-downs count, as they did in SwoleGPT. */

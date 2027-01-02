@@ -37,7 +37,7 @@ export function swoleGptSource(o: { address: string; publicUrl: string; fetch: t
     try {
       return await o.fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(PATIENCE_MS) });
     } catch (e) {
-      throw new SourceError(`SwoleGPT didn’t answer ${what}. Try again in a minute.`, { cause: e });
+      throw new SourceError(`SwoleGPT didn’t answer ${what}. Sign in again in a minute.`, { cause: e });
     }
   };
 
@@ -78,11 +78,11 @@ export function swoleGptSource(o: { address: string; publicUrl: string; fetch: t
       const token = tokenSchema.safeParse(await signedIn.json().catch(() => null));
       if (!signedIn.ok || !token.success) throw new SourceError('SwoleGPT didn’t accept that sign-in. Sign in once more.', { cause: { status: signedIn.status } });
       const answer = await call('with your records', at('/v1/export'), { headers: { accept: 'application/json', authorization: `Bearer ${token.data.access_token}` } });
-      if (!answer.ok) throw new SourceError('SwoleGPT couldn’t give your records. Try again in a minute.', { cause: { status: answer.status } });
+      if (!answer.ok) throw new SourceError('SwoleGPT couldn’t give your records. Sign in again in a minute.', { cause: { status: answer.status } });
       try {
         return await within(answer, MOST_BYTES);
       } catch (e) {
-        throw e instanceof SourceError ? e : new SourceError('SwoleGPT stopped halfway through your records. Try again in a minute.', { cause: e });
+        throw e instanceof SourceError ? e : new SourceError('SwoleGPT stopped halfway through your records. Sign in again in a minute.', { cause: e });
       }
     },
   };
