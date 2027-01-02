@@ -21,24 +21,37 @@ Three things decide a search for exercises, in the library and while logging, an
 **A new catalogue exercise or common food can't ship without its words and traits** (`catalog:check`, `foods:check`).
 
 ## Why not embeddings
-They were tried in every way we had. On 120 searches by intent that nobody tuned on, right first and in the first three:
+They were tried in every way we had. On 120 searches by intent, written by another model and read by nobody while this was built (their totals were looked at after each change), right first and in the first three:
 
 | | first | top 3 | of the first five, breaks the ask |
 | --- | --- | --- | --- |
 | Build 14, before its model has downloaded | 27 | 37 | 12 % |
 | Build 14 with its meaning model | 50 | 72 | 21 % |
 | The best blend of embeddings with the written searches | 49 | 72 | |
-| This | @F1 | @T1 | @B1 |
+| This | 98 | 113 | 3 % |
 
 An embedding puts "not a press" next to presses: closeness has no "not". It also can't say where a list ends, so it listed 567 exercises for the middle search.
 
-@TABLE
+A second set was measured once, when everything was done. It is the number to believe:
+
+| 100 exercise searches, 70 food searches | first | top 3 |
+| --- | --- | --- |
+| Exercises, build 14 with its model | 49 | 64 |
+| Exercises, this | 85 | 90 |
+| Foods, build 14 | 9 | 29 |
+| Foods, this | 34 | 44 |
+
+Leaving something out, on those: 23 of 25 exercise searches right first, 11 of 18 food searches. Plain names and typos: 112 of 120 exercises (build 14 with its model 73) and 115 of 120 foods.
+
+Weak spots that were seen: food asked for by what it does or when it is eaten ("before bed") is right first in fewer than half; a gear and a muscle in two short words ("db chest", "bb back") is read as the start of a name and lists few.
 
 ## What stays set by hand, and why
 - **Just its name comes first**, then what you do, log or made. A promise of the app, not a guess at what is likely.
 - **What you made or do counts as common.** Nobody else can judge it.
 - **A list of foods ends at 40**, and 100 foods by letters and 60 by meaning are compared: so that a letter typed stays fast.
 - **A trait read below 0.05 counts as not read, and one of your own foods has a trait from 0.5 up**: the network's own "no" and "more likely than not".
+- **How far a muscle counts by its place among an exercise's muscles (.65) and how commonly a thing is done counts squared**: each the best of a few that were tried on the fitting searches.
+- **A day of several muscles** ("chest and triceps") takes each muscle read as more likely wanted than not by itself, and puts what is best for each side by side.
 - **How fast what you logged long ago fades, and which region's foods come first among equals**: choices about the app, with too little data to fit them.
 - **The muscle filter takes an exercise from a fifth of its work up**, and the suggestions for a running workout: neither is search.
 - **The size of the network and how long it is trained**: picked by how fast a cheap phone runs it.

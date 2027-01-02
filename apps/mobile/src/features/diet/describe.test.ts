@@ -90,8 +90,8 @@ test('digits are counted, not read', () => {
   assert.deepEqual(describeReader()(''), []);
 });
 
-test('sentences nobody trained on: the right foods in the right amounts', () => {
-  const meals = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../data/search/describe/test.json'), 'utf8')) as Meal[];
+for (const [file, least] of [['test', 0.8], ['test-2', 0.68]] as const) test(`sentences nobody trained on: the right foods in the right amounts (${file})`, () => {
+  const meals = JSON.parse(readFileSync(join(import.meta.dirname, `../../../../../data/search/describe/${file}.json`), 'utf8')) as Meal[];
   const families = new Map(engine.sql.getAllSync<{ id: string; family: string }>('SELECT id, coalesce(family_id, id) AS family FROM cat.foods').map((f) => [f.id, f.family]));
   const same = (a: string, b: string) => a === b || (families.has(a) && families.get(a) === families.get(b));
   const kinds: Record<string, [foods: number, amounts: number, of: number]> = {};
@@ -111,5 +111,5 @@ test('sentences nobody trained on: the right foods in the right amounts', () => 
   const whole = Object.values(kinds).reduce((a, k) => [a[0] + k[0], a[1] + k[1]] as const, [0, 0] as readonly [number, number]);
   const line = `foods right in ${whole[0]} of ${meals.length} sentences, amounts too in ${whole[1]}; of ${items} foods ${found} found, ${grams} in the right amount ${JSON.stringify(kinds)}`;
   console.log(line);
-  assert.ok(whole[1] / meals.length >= 0.7, line);
+  assert.ok(whole[1] / meals.length >= least, line);
 });

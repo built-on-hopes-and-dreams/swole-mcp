@@ -1,6 +1,6 @@
 /**
  * How well Describe reads (ADR 0121): sentences a large language model wrote and answered with the foods that are right and the grams a
- * dietitian would accept, kept out of training. `npm run describe:check` prints the result; a test holds it.
+ * dietitian would accept, kept out of training. describe.test.ts prints the result and holds it.
  */
 import type { Engine } from '../../data/engine';
 import { draftAmount, draftsFor, type DescribeDraft } from './describe';
