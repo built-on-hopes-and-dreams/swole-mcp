@@ -35,15 +35,17 @@ async function main() {
   const render = renderApi(process.env.RENDER_API_KEY);
   const service = await findService(render, settings.service);
   const current = await readEnv(render, service.id);
-  const wanted = await importSettings(inputs, current, async (names) => {
-    const { hostname, port, username } = new URL(await link(settings.ref));
-    const sql = postgres({ host: hostname, port: Number(port), username, password: process.env.SUPABASE_DB_PASSWORD, database: 'postgres', ssl: 'require', max: 1, prepare: false, connect_timeout: 15 });
-    try {
-      return await readIds(sql, names);
-    } finally {
-      await sql.end({ timeout: 5 });
-    }
-  });
+  const { hostname, port, username } = new URL(await link(settings.ref));
+  const sql = postgres({ host: hostname, port: Number(port), username, password: process.env.SUPABASE_DB_PASSWORD, database: 'postgres', ssl: 'require', max: 1, prepare: false, connect_timeout: 15 });
+  let wanted;
+  let megabytes;
+  try {
+    wanted = await importSettings(inputs, current, (names) => readIds(sql, names));
+    // Each import needs room in it (apps/api/src/swolegpt/import.ts).
+    [{ megabytes }] = await sql`select (pg_database_size(current_database()) / 1048576)::int as megabytes`;
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
   // The code that is live is started again, never another: with newer code on its way, that one comes first.
   const commit = await liveCommit(render, service.id);
   if (!commit || apiChangedSince(commit)) throw new Error('A deploy is on its way, or the last one failed. Nothing was changed: run this again once the deploy is green.');
@@ -67,7 +69,7 @@ async function main() {
   const health = await fetch(`${service.url}${settings.healthCheckPath}`, { signal: AbortSignal.timeout(90_000) });
   if (!health.ok) throw new Error(`The API answers HTTP ${health.status} at ${settings.healthCheckPath}.`);
   const n = wanted.SWOLEGPT_ALLOWED;
-  console.log(`The import is open to ${n === '' ? 'nobody' : n === '*' ? 'everyone' : `${n.split(',').length} account(s)`}, and the API answers.`);
+  console.log(`The import is open to ${n === '' ? 'nobody' : n === '*' ? 'everyone' : `${n.split(',').length} account(s)`}, and the API answers. The database holds ${megabytes} MB.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

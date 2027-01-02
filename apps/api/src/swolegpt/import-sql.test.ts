@@ -118,8 +118,11 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     assert.equal((await call(OTHER, 'POST', '/finish', mine)).status, 409);
     assert.equal((await call(ME, 'POST', '/finish', { ...mine, state: 'made-up' })).status, 409);
     assert.equal((await call(ME, 'POST', '/finish', { ...mine, code: 'made-up' })).status, 424);
-    assert.equal((await call(ME, 'POST', '/finish', mine)).status, 200);
+    // Tried is used: the next one is a sign-in of its own.
     assert.equal((await call(ME, 'POST', '/finish', mine)).status, 409);
+    const next = await begin(ME);
+    assert.equal((await call(ME, 'POST', '/finish', next)).status, 200);
+    assert.equal((await call(ME, 'POST', '/finish', next)).status, 409);
     assert.deepEqual([...new Set(asked)], ['/api/auth/oauth2/token', '/v1/export']);
     assert.equal(kit.pg.sql(`select count(*) from app.swolegpt_imports where oauth_state is not null or code_verifier is not null;`), '0');
     // Given up, it is gone.
@@ -289,6 +292,47 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     assert.equal((await call(NEW, 'POST', '/undo')).status, 202);
     assert.equal((await over(NEW)).state, 'start');
     assert.deepEqual([rows('workouts', NEW), rows('food_entries', NEW), rows('body_measurements', NEW)], [1, 1, 0]);
+  });
+
+  test('what an import no longer needs doesn’t stay', async () => {
+    assert.equal(kit.pg.sql(`select coalesce(max(length(export)), 0) from app.swolegpt_imports where state in ('saved','undone');`), '0');
+    // Undone: both change sets go in a week, and every other stays as long as it did.
+    const weeks = (which: string) => kit.pg.sql(`select string_agg(distinct round(extract(epoch from keep_until - now()) / 86400)::int::text, ',') from sync.change_sets where owner_id = '${NEW}' and actor_id = 'swolegpt' and ${which};`);
+    assert.equal(weeks(`(undone_by_id is not null or undoes_id is not null)`), '7');
+    assert.match(kit.pg.sql(`select min((extract(day from keep_until - committed_at))::int) from sync.change_sets where owner_id = '${ME}' and actor_id = 'swolegpt' and undone_by_id is null and undoes_id is null;`), /^7\d\d$/);
+    // A look left open for a week goes, a newer one stays.
+    await lookAt(NEW);
+    assert.equal(kit.pg.sql('set role swole_api; select app.forget_left_swolegpt();'), '0');
+    kit.pg.sql(`update app.swolegpt_imports set began_at = now() - interval '8 days' where state = 'review';`);
+    assert.equal(kit.pg.sql('set role swole_api; select app.forget_left_swolegpt();'), '1');
+    assert.equal((await view(NEW)).state, 'start');
+  });
+
+  test('a sign-in reads one export, however often it comes back, and one person waits in line once', async () => {
+    const back = await begin(NEW);
+    asked.length = 0;
+    const all = await Promise.all(Array.from({ length: 12 }, () => call(NEW, 'POST', '/finish', back)));
+    assert.deepEqual(all.map((a) => a.status).sort(), [200, ...Array<number>(11).fill(409)]);
+    assert.equal(asked.filter((p) => p === '/v1/export').length, 1);
+    assert.equal((await call(NEW, 'DELETE', '')).status, 200);
+  });
+
+  test('a database with no room takes no import, and says so', async () => {
+    const at = async (most: number) => {
+      const small = buildApp({ verifyToken: kit.verify, db: () => kit.db, profiles: pgProfileStore(() => kit.db, SUPABASE_URL), swoleGpt: swoleGptSource({ address: `http://127.0.0.1:${(old.address() as AddressInfo).port}`, publicUrl: 'https://swole.test', fetch }), swoleGptAllowed: 'everyone', swoleGptMost: most });
+      const post = async (path: string, payload: object) => small.inject({ method: 'POST', url: `/v1/swolegpt${path}`, headers: { authorization: `Bearer ${await kit.token(NEW)}`, [PROTOCOL_HEADER]: String(SYNC_PROTOCOL) }, payload });
+      return { post, close: () => small.close() };
+    };
+    const size = Number(kit.pg.sql('select pg_database_size(current_database());'));
+    const review = await lookAt(NEW);
+    for (const [most, path, body] of [[size - 1, '/start', { timeZone: 'Asia/Kolkata' }], [size + 100_000, '/save', settled(review)]] as const) {
+      const full = await at(most);
+      const r = await full.post(path, body);
+      assert.deepEqual([r.statusCode, /can’t take this import right now/.test((r.json() as { message: string }).message)], [409, true]);
+      await full.close();
+    }
+    assert.equal((await view(NEW)).state, 'review');
+    await call(NEW, 'DELETE', '');
   });
 
   test('a record no SwoleGPT saved stops it, by name, and nothing is written', async () => {

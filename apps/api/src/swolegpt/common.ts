@@ -114,6 +114,36 @@ export interface Problem {
   message: string;
 }
 
+/** Work that stops after each record, so a server can answer others in between (`gently`). */
+export type Steps<T> = Generator<void, T, void>;
+/** `flatMap` in steps. */
+export function* stepwise<T, R>(all: readonly T[], fn: (x: T) => R[]): Steps<R[]> {
+  const out: R[] = [];
+  for (const x of all) {
+    out.push(...fn(x));
+    yield;
+  }
+  return out;
+}
+/** All of it in one go. */
+export function atOnce<T>(steps: Steps<T>): T {
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+}
+/** All of it, giving way to whatever else the server has to do every 10 ms. */
+export async function gently<T>(steps: Steps<T>): Promise<T> {
+  let since = performance.now();
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+    if (performance.now() - since < 10) continue;
+    await new Promise((done) => setImmediate(done));
+    since = performance.now();
+  }
+}
+
 const DAY_MS = 86_400_000;
 export const REST_MOST = 3600;
 

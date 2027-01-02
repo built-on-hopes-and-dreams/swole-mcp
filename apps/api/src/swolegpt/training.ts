@@ -16,7 +16,7 @@ import {
   type WorkoutExercise,
   type WorkoutSet,
 } from '@swole/shared';
-import { nameOf, readable, restOf, textOf, type Note, type Run, type Target } from './common.js';
+import { nameOf, readable, restOf, stepwise, textOf, type Note, type Run, type Steps, type Target } from './common.js';
 import { columnOf, columnsLeft, columnsOf, mentionInTemplate, mentionInWorkout, musclesOf, numbersOf, offered, sameMuscles, saved, type Exercises } from './exercises.js';
 import { OUTCOMES, type OldAccount, type OldRoutine, type OldRule, type OldTemplate, type OldTemplateExercise, type OldWorkout, type OldWorkoutExercise } from './input.js';
 import { LISTED_COLUMNS, MEASURED_KINDS, type MeasuredKind } from './vocabulary.js';
@@ -83,10 +83,10 @@ function endOf(w: OldWorkout, run: Run, note: Note): number {
   return end;
 }
 
-export function workoutsOf(run: Run, account: OldAccount, exercises: Exercises, links: { templates: ReadonlyMap<string, string>; routines: ReadonlyMap<string, string> }, weights: readonly BodyMeasurement[]): Workout[] {
+export function* workoutsOf(run: Run, account: OldAccount, exercises: Exercises, links: { templates: ReadonlyMap<string, string>; routines: ReadonlyMap<string, string> }, weights: readonly BodyMeasurement[]): Steps<Workout[]> {
   const here = new Set(weights);
   const all = [...weights, ...run.to.weighIns];
-  return saved(account.workouts).flatMap((w): Workout[] => {
+  return yield* stepwise(saved(account.workouts), (w): Workout[] => {
     const id = run.id('workout', w.id);
     if (run.to.already.has(id)) return [];
     const note = run.on('workout', w.id);

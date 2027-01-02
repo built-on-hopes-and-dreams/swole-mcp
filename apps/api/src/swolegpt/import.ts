@@ -38,8 +38,8 @@ import type { Db } from '../db/client.js';
 import { PgTx } from '../db/pg-tx.js';
 import { appActor, begin, readUnit, writeUnit, type Sql, type UnitActor } from '../db/unit.js';
 import { flush } from '../db/writer.js';
-import { RULES, plainName, type Change, type Problem, type Rule, type Setting, type Target } from './common.js';
-import { convert, type Converted } from './convert.js';
+import { RULES, gently, plainName, type Change, type Problem, type Rule, type Setting, type Target } from './common.js';
+import { converting, type Converted } from './convert.js';
 import type { OldAccount } from './input.js';
 import { SourceError, type Source } from './source.js';
 import { Words, ruleWords } from './words.js';
@@ -60,6 +60,16 @@ const underWayFor = async (sql: Sql, owner: string) =>
       and l.database = (select oid from pg_database where datname = current_database())
       and l.classid::bigint = ((k.k >> 32) & 4294967295) and l.objid::bigint = (k.k & 4294967295)) as busy`)[0]!.busy;
 const CUT_SHORT = 'It stopped before it was done, and nothing was changed. Try again.';
+/**
+ * The database is a free project of 500 MB, and a full one takes no writes from anybody. A save and its undo write up
+ * to 13 times what the export weighs (measured, ADR 0122), so an import starts only where all of that fits.
+ */
+const DATABASE_MOST = 450 * 1024 * 1024;
+const GROWTH = 13;
+async function needsRoom(sql: Sql, exported: number, most: number) {
+  const [db] = await sql<{ size: string }[]>`select pg_database_size(current_database()) as size`;
+  if (Number(db!.size) + GROWTH * exported > most) throw new CommandError('conflict', 'Swole can’t take this import right now, and nothing was changed. Your records are still in SwoleGPT.');
+}
 const BUSY = () => new CommandError('in_progress', 'Your SwoleGPT records are being saved. Wait until that is done.');
 
 interface Row {
@@ -77,9 +87,10 @@ interface Row {
 /** What the person sees: the import they are looking at, else the last one saved. Without its export, which only a look at it needs. */
 const current = async (sql: Sql, owner: string, open: boolean) =>
   (await sql<Row[]>`select id, state, time_zone, null as export, exported_at, meals, failure, adds, change_set_id, saved_at from app.swolegpt_imports where owner_id = ${owner} and state = any(${open ? ['review', 'saved'] : ['saved']}) order by state = 'review' desc, saved_at desc limit 1`)[0];
+const NOTHING = () => new CommandError('not_found', 'There is nothing from SwoleGPT to look at. Sign in to it first.');
 async function underReview(sql: Sql, owner: string, held = false): Promise<Row & { export: string; exported_at: Date }> {
   const [row] = await sql<Row[]>`select id, state, time_zone, export, exported_at, meals, failure, adds, change_set_id, saved_at from app.swolegpt_imports where owner_id = ${owner} and state = 'review' ${held ? sql`for update` : sql``}`;
-  if (!row) throw new CommandError('not_found', 'There is nothing from SwoleGPT to look at. Sign in to it first.');
+  if (!row) throw NOTHING();
   return row as Row & { export: string; exported_at: Date };
 }
 
@@ -225,7 +236,7 @@ async function look(tx: PgTx, row: Row & { export: string; exported_at: Date }):
   const meals = await mealsOf(tx, row.meals, new Set(foodLog(account).map((e) => e.meal)));
   if (meals.missing.length) return { kind: 'meals', view: { state: 'meals', missing: meals.missing, slots: meals.slots.map((s) => ({ id: s.id, name: s.name })) } };
   const setting = await settingOf(tx, row, account, Object.fromEntries(SWOLEGPT_MEALS.map((m) => [m, { id: meals.found[m]?.id ?? '', usualTime: meals.found[m]?.usualTime ?? null }])) as Setting['meals']);
-  const result = convert(account, setting);
+  const result = await gently(converting(account, setting));
   if (!result.ok) return { kind: 'refused', problems: result.problems };
   const { made } = result;
   const days = [...made.workouts.map((w) => dayOf(w.startedAt)), ...made.entries.map((e) => dayOf(e.at)), ...made.weights.map((w) => dayOf(w.at))].sort();
@@ -246,7 +257,9 @@ async function look(tx: PgTx, row: Row & { export: string; exported_at: Date }):
 }
 
 async function ready(tx: PgTx, row: Parameters<typeof look>[1]): Promise<Looked> {
-  const l = await look(tx, row);
+  return settled(await look(tx, row));
+}
+function settled(l: Look): Looked {
   if (l.kind !== 'ready') throw new CommandError('conflict', 'This import has something to settle first. Look at it again.');
   return l;
 }
@@ -312,8 +325,13 @@ async function requireReady(tx: PgTx) {
   await requireHealthDataConsent(tx);
 }
 
-export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: unknown) => void; now?: () => Date }): SwoleGptImport {
+export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: unknown) => void; now?: () => Date; /** What the database may grow to. */ most?: number }): SwoleGptImport {
   const now = o.now ?? (() => new Date());
+  const room = (sql: Sql, exported: number) => needsRoom(sql, exported, o.most ?? DATABASE_MOST);
+  /** Whose export is being read: one each, so nobody's line is another's. */
+  const beingRead = new Set<string>();
+  /** A look that is asked for and hasn't begun: whoever asks meanwhile gets the same one. So one person waits in line once. */
+  const asked = new Map<string, Promise<{ row: Row; looked: Look } | null>>();
   const iso = () => now().toISOString();
   const reading = <T>(owner: string, fn: (tx: PgTx, sql: Sql) => Promise<T>) => readUnit(db(), appActor(owner), (sql) => fn(txOf(sql, appActor(owner), randomUUID(), iso()), sql));
   /** Writes of the import's own tables: they are the server's, so no change set. */
@@ -322,6 +340,20 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
       await begin(sql, importer(owner), null);
       return fn(sql);
     }) as Promise<T>;
+  const lookOnce = (owner: string) => {
+    const waiting = asked.get(owner);
+    if (waiting) return waiting;
+    const mine = inTurn(() => {
+      asked.delete(owner);
+      return reading(owner, async (tx, sql) => {
+        if ((await current(sql, owner, true))?.state !== 'review') return null;
+        const row = await underReview(sql, owner);
+        return { row, looked: await look(tx, row) };
+      });
+    });
+    asked.set(owner, mine);
+    return mine;
+  };
   const free = (owner: string) =>
     reading(owner, async (_tx, sql) => {
       if (await underWayFor(sql, owner)) throw BUSY();
@@ -359,6 +391,8 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
       if (tx.undone.length) {
         await sql`update sync.change_sets set undone_by_id = ${change} where owner_id = ${owner} and id = any(${tx.undone}::uuid[])`;
         await sql`update sync.change_sets set undoes_id = ${tx.undone[0]!} where owner_id = ${owner} and id = ${change}`;
+        // Nothing is left to undo in either, so they don't stay for years.
+        await sql`select app.swolegpt_undone(${importId})`;
       }
     });
     const work = inTurn(async () => {
@@ -397,23 +431,21 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
         return { state: 'start', needs: await needs(tx), timeZone: link?.time_zone ?? null, zones: timeZones() };
       });
       if (at !== 'look') return at;
-      const looked = await inTurn(() =>
-        reading(owner, async (tx, sql): Promise<SwoleGptView | null> => {
-          // Saved or given up while this waited its turn: where it is now is read again.
-          if ((await current(sql, owner, open))?.state !== 'review') return null;
-          const row = await underReview(sql, owner);
-          const l = await look(tx, row);
-          if (l.kind === 'meals') return l.view;
-          if (l.kind === 'refused') return { state: 'refused', problems: l.problems.slice(0, PAGE), more: Math.max(0, l.problems.length - PAGE) };
-          return { state: 'review', review: l.review, failure: row.failure };
-        }),
-      );
-      return looked ?? this.view(owner, open);
+      const now = await lookOnce(owner);
+      // Saved or given up while this waited its turn: where it is now is read again.
+      if (!now) return this.view(owner, open);
+      const { row, looked: l } = now;
+      if (l.kind === 'meals') return l.view;
+      if (l.kind === 'refused') return { state: 'refused', problems: l.problems.slice(0, PAGE), more: Math.max(0, l.problems.length - PAGE) };
+      return { state: 'review', review: l.review, failure: row.failure };
     },
 
     async start(owner, timeZone) {
       const { url, state, verifier } = source.begin();
-      await reading(owner, requireReady);
+      await reading(owner, async (tx, sql) => {
+        await requireReady(tx);
+        await room(sql, 0);
+      });
       await free(owner);
       await noting(owner, async (sql) => {
         // One at a time: what was open is given up. A finished one stays.
@@ -429,10 +461,15 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
     async finish(owner, state, code) {
       await reading(owner, requireReady);
       const since = new Date(now().getTime() - SIGN_IN_MS).toISOString();
-      const [mine] = await reading(owner, (_tx, sql) => sql<{ id: string; code_verifier: string }[]>`
-        select id, code_verifier from app.swolegpt_imports where owner_id = ${owner} and state = 'signing_in' and oauth_state = ${state} and began_at > ${since}`);
+      if (beingRead.has(owner)) throw new CommandError('in_progress', 'Your records are being read already. Give it a minute.');
+      // Taken as it is found, so a sign-in reads one export at most, however often it comes back.
+      const [mine] = await noting(owner, (sql) => sql<{ id: string; code_verifier: string }[]>`
+        update app.swolegpt_imports set oauth_state = ${`used ${randomUUID()}`}
+        where owner_id = ${owner} and state = 'signing_in' and oauth_state = ${state} and began_at > ${since} returning id, code_verifier`);
       if (!mine) throw new CommandError('conflict', 'That sign-in is over. Start again.');
-      const text = await readInTurn(() => source.read(code, mine.code_verifier));
+      beingRead.add(owner);
+      const text = await readInTurn(() => source.read(code, mine.code_verifier)).finally(() => beingRead.delete(owner));
+      await reading(owner, (_tx, sql) => room(sql, Buffer.byteLength(text)));
       const account = accountIn(text);
       const read = iso();
       await noting(owner, async (sql) => {
@@ -457,12 +494,12 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
     },
 
     async changes(owner, rule, from) {
-      return inTurn(() => reading(owner, async (tx, sql) => {
-        const { made, account, setting } = await ready(tx, await underReview(sql, owner));
-        const words = new Words(account, setting.timeZone);
-        const all = made.changes.filter((c) => c.rule === rule);
-        return { changes: all.slice(from, from + PAGE).map((c) => words.say(c)), next: from + PAGE < all.length ? from + PAGE : null };
-      }));
+      const now = await lookOnce(owner);
+      if (!now) throw NOTHING();
+      const { made, account, setting } = settled(now.looked);
+      const words = new Words(account, setting.timeZone);
+      const all = made.changes.filter((c) => c.rule === rule);
+      return { changes: all.slice(from, from + PAGE).map((c) => words.say(c)), next: from + PAGE < all.length ? from + PAGE : null };
     },
 
     save: (owner, choices) =>
@@ -473,6 +510,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
         async (tx, sql) => {
           await requireReady(tx);
           const row = await underReview(sql, owner);
+          await room(sql, Buffer.byteLength(row.export));
           const l = await ready(tx, row);
           if (l.review.id !== choices.review) throw new CommandError('conflict', 'Something in Swole changed since you looked. Look once more, then save.');
           const picked = chosen(l, choices);
@@ -504,7 +542,7 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
           const ids = kept.map(({ id, made }) => [id, made]);
           await sql`insert into app.swolegpt_records (owner_id, import_id, id, made)
             select ${owner}, ${row.id}, x ->> 0, (x ->> 1)::boolean from jsonb_array_elements(${sql.json(ids as never)}::jsonb) x`;
-          await sql`update app.swolegpt_imports set state = 'saved', saved_at = ${tx.now}, change_set_id = ${tx.changeId}, adds = ${sql.json(amountsOf(made) as never)}, failure = null where owner_id = ${owner} and id = ${row.id}`;
+          await sql`update app.swolegpt_imports set state = 'saved', export = '', saved_at = ${tx.now}, change_set_id = ${tx.changeId}, adds = ${sql.json(amountsOf(made) as never)}, failure = null where owner_id = ${owner} and id = ${row.id}`;
         },
       ),
 

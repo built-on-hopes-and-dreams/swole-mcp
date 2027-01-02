@@ -2,7 +2,8 @@
 // as private.jobs rows in the same transaction as their writes (a transactional outbox); the worker
 // claims due jobs (private.claim_jobs: skip-locked, with backoff), runs each to completion (a job that
 // throws is retried later, and dead after its last allowed attempt: private.finish_job), and records
-// the outcome. It also drops change sets past their keep date (sync.purge_expired).
+// the outcome. It also drops change sets past their keep date (sync.purge_expired), and SwoleGPT
+// imports left open for a week.
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../db/client.js';
 import { deliverPushes, readReceipts, type PushSender, type ReceiptReader } from '../social/push.js';
@@ -104,6 +105,7 @@ export function startWorker(d: WorkerDeps): () => void {
       if (Date.now() - lastPurge > JOBS.purgeEveryMs) {
         lastPurge = Date.now();
         await purge(d, JOBS.purgeBatch, () => stopped);
+        await d.db()`select app.forget_left_swolegpt()`;
       }
     } catch (e) {
       d.log.error({ err: e }, 'jobs worker');

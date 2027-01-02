@@ -49,6 +49,8 @@ export interface AppDeps {
   swoleGpt: Source | null;
   /** Who may (ADR 0117). */
   swoleGptAllowed: Allowed;
+  /** What the database may grow to with imports, in bytes; left out, what its plan holds (swolegpt/import.ts). */
+  swoleGptMost?: number;
   /** Where the newest Android build can be downloaded. */
   newestApp: () => Promise<string>;
   inviteSite: string | null;
@@ -112,7 +114,7 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
     await scope.register(syncRoutes(d.db, { report }));
     await scope.register(agentRoutes(d.db, d.access, d.oauth));
     await scope.register(socialRoutes({ store: d.social, admins: d.admins }));
-    await scope.register(swoleGptRoutes(d.swoleGpt && swoleGptImport(d.db, d.swoleGpt, { report: (err) => app.log.error({ err }, 'a SwoleGPT import failed') }), d.swoleGptAllowed));
+    await scope.register(swoleGptRoutes(d.swoleGpt && swoleGptImport(d.db, d.swoleGpt, { report: (err) => app.log.error({ err }, 'a SwoleGPT import failed'), most: d.swoleGptMost }), d.swoleGptAllowed));
   };
   app.register(protectedScope(d.verifyToken, userRoutes));
 

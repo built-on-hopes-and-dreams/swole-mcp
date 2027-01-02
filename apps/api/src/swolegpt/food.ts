@@ -1,6 +1,6 @@
 /** Old food logs, own meals and weigh-ins as Swole's (docs/features/swolegpt-import.md). */
 import { KCAL, dateKeyAt, epochAt, measured, type BodyMeasurement, type Food, type FoodEntry, type NutrientId, type Nutrients } from '@swole/shared';
-import { nameOf, readable, type Note, type Run } from './common.js';
+import { nameOf, readable, stepwise, type Note, type Run, type Steps } from './common.js';
 import { saved } from './exercises.js';
 import { NUTRIENT_NAMES, OUTCOMES, type OldAccount, type OldFoodEntry, type OldNutrient, type OldNutrients } from './input.js';
 
@@ -50,7 +50,7 @@ function ownFood(run: Run, o: { id: string; name: string; values: Nutrients; cre
   };
 }
 
-export function foodsOf(run: Run, account: OldAccount): { foods: Food[]; entries: FoodEntry[] } {
+export function* foodsOf(run: Run, account: OldAccount): Steps<{ foods: Food[]; entries: FoodEntry[] }> {
   const foods = new Map<string, Food>();
   const meals = new Map<string, Food>();
   for (const m of saved(account.meals)) {
@@ -72,7 +72,7 @@ export function foodsOf(run: Run, account: OldAccount): { foods: Food[]; entries
   }
 
   const inOrder = saved(account.foodLog).sort((a, b) => a.updatedAt - b.updatedAt || (a.id < b.id ? -1 : 1));
-  const entries = inOrder.flatMap((e): FoodEntry[] => {
+  const entries = yield* stepwise(inOrder, (e): FoodEntry[] => {
     const entry = run.id('food entry', e.id);
     if (run.to.already.has(entry)) return [];
     const note = run.on('food entry', e.id);
