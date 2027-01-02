@@ -72,7 +72,7 @@
 {"q": "traps no shrugs", "want": ["muscle:traps"], "not": ["pattern:shrug"]}
 {"q": "shrugs with dumbbells", "want": ["pattern:shrug", "muscle:traps", "equipment:dumbbell"], "not": []}
 {"q": "barbell shrug behind the back", "want": ["pattern:shrug", "muscle:traps", "equipment:barbell", "standing"], "not": []}
-{"q": "neck ke side wala muscle bada karna hai", "want": ["muscle:traps", "pattern:shrug"], "not": []}
+{"q": "neck ke side wala muscle bada karna hai", "want": ["muscle:neck"], "not": []}
 {"q": "trap bar shrug", "want": ["pattern:shrug", "equipment:trap-bar", "muscle:traps"], "not": []}
 {"q": "yoke traps and upper back thick", "want": ["muscle:traps", "muscle:upper-back", "back-thickness"], "not": []}
 {"q": "farmer walk for traps n grip", "want": ["pattern:carry", "muscle:traps", "grip", "standing"], "not": []}
@@ -168,7 +168,7 @@
 {"q": "v cut abs exercises", "want": ["lower-abs", "obliques", "muscle:abs"], "not": []}
 {"q": "core standing up not on the floor", "want": ["core-stability", "standing", "obliques"], "not": ["lying"]}
 {"q": "abs ke liye zameen pe letna nahi hai", "want": ["muscle:abs", "standing", "core-stability"], "not": ["lying"]}
-{"q": "hip flexor strength", "want": ["lower-abs", "muscle:abs", "hanging"], "not": []}
+{"q": "hip flexor strength", "want": ["muscle:hip-flexors", "lower-abs"], "not": []}
 {"q": "dead bug", "want": ["core-stability", "lying", "lower-back-friendly", "beginner-friendly"], "not": []}
 {"q": "quads teardrop", "want": ["muscle:quads", "squat", "pattern:knee-extension"], "not": []}
 {"q": "thigh front muscle", "want": ["muscle:quads", "squat", "pattern:knee-extension"], "not": []}
@@ -219,7 +219,6 @@
 {"q": "glute med", "want": ["muscle:abductors", "pattern:hip-abduction", "muscle:glutes"], "not": []}
 {"q": "clamshells for hips", "want": ["pattern:hip-abduction", "equipment:bands", "lying", "muscle:abductors"], "not": []}
 {"q": "taange bahar kholne wali machine", "want": ["pattern:hip-abduction", "equipment:machine", "muscle:abductors", "seated"], "not": []}
-{"q": "inner thigh", "want": ["muscle:adductors", "pattern:hip-adduction"], "not": []}
 {"q": "inner thighs at home no machine", "want": ["muscle:adductors", "pattern:hip-adduction", "home-friendly"], "not": ["equipment:machine", "needs-gym"]}
 {"q": "jaangh ke andar wala hissa", "want": ["muscle:adductors", "pattern:hip-adduction"], "not": []}
 {"q": "taange andar dabane wali machine", "want": ["pattern:hip-adduction", "equipment:machine", "muscle:adductors"], "not": []}
@@ -317,7 +316,7 @@
 {"q": "no foam roller, loosen my calves", "want": ["stretch", "muscle:calves", "no-equipment"], "not": ["equipment:foam-roller"]}
 {"q": "chair exercises for mummy", "want": ["seated", "beginner-friendly", "low-impact", "home-friendly"], "not": ["needs-gym"]}
 {"q": "kursi pe baith ke exercise", "want": ["seated", "home-friendly", "low-impact"], "not": ["needs-gym"]}
-{"q": "sitting at desk neck shoulder stiff", "want": ["stretch", "seated", "muscle:traps", "no-equipment"], "not": []}
+{"q": "sitting at desk neck shoulder stiff", "want": ["stretch", "seated", "muscle:traps", "no-equipment", "muscle:neck"], "not": []}
 {"q": "office mein baithe baithe stretch", "want": ["stretch", "seated", "no-equipment"], "not": []}
 {"q": "towel exercises", "want": ["no-equipment", "home-friendly"], "not": []}
 {"q": "deewar se tik ke baithna bina kursi", "want": ["squat", "category:isometric", "muscle:quads", "no-equipment"], "not": []}
@@ -343,7 +342,7 @@
 {"q": "shoulder warmup", "want": ["warm-up", "shoulder-health", "muscle:shoulders"], "not": []}
 {"q": "warmup nahi karta kabhi, kuch jaldi wala", "want": ["warm-up", "no-equipment"], "not": []}
 {"q": "hamstring stretch standing", "want": ["stretch", "muscle:hamstrings", "standing"], "not": []}
-{"q": "hip flexor stretch kneeling", "want": ["stretch", "kneeling", "pattern:mobility"], "not": []}
+{"q": "hip flexor stretch kneeling", "want": ["stretch", "kneeling", "pattern:mobility", "muscle:hip-flexors"], "not": []}
 {"q": "pec stretch in a doorway", "want": ["stretch", "muscle:chest", "posture", "no-equipment"], "not": []}
 {"q": "lat stretch", "want": ["stretch", "muscle:lats", "arms-overhead"], "not": []}
 {"q": "glute stretch after sitting", "want": ["stretch", "muscle:glutes"], "not": []}
@@ -553,7 +552,7 @@
 {"q": "backless dress back toned", "want": ["muscle:upper-back", "rear-delts", "muscle:lats"], "not": []}
 {"q": "bra bulge back fat", "want": ["muscle:upper-back", "muscle:lats", "row"], "not": []}
 {"q": "armpit fat near chest", "want": ["muscle:chest", "fly", "push-up"], "not": []}
-{"q": "double chin neck side", "want": ["muscle:traps", "stretch"], "not": []}
+{"q": "double chin neck side", "want": ["stretch", "muscle:neck"], "not": []}
 {"q": "muscle near armpit ribs like boxers", "want": ["obliques", "pullover", "plank"], "not": []}
 {"q": "serratus muscle", "want": ["shoulder-health", "push-up", "pullover"], "not": []}
 {"q": "boxers fingers ribs muscle without pullover", "want": ["shoulder-health", "push-up", "plank"], "not": ["pullover"]}
@@ -698,7 +697,7 @@
 {"q": "hernia ke baad light exercise", "want": ["beginner-friendly", "low-impact"], "not": ["heavy-strength"]}
 {"q": "sciatica friendly glutes", "want": ["muscle:glutes", "lower-back-friendly"], "not": ["deadlift", "bent-over"]}
 {"q": "piriformis tight", "want": ["stretch", "muscle:glutes"], "not": []}
-{"q": "hip flexors tight", "want": ["stretch", "pattern:mobility", "muscle:quads"], "not": []}
+{"q": "hip flexors tight", "want": ["stretch", "pattern:mobility", "muscle:quads", "muscle:hip-flexors"], "not": []}
 {"q": "hip mobility for deeper squat", "want": ["pattern:mobility", "stretch", "muscle:adductors"], "not": []}
 {"q": "deewar pakad ke jaangh ka stretch", "want": ["stretch", "muscle:quads", "standing", "category:stretching"], "not": []}
 {"q": "quad stretch without kneeling", "want": ["stretch", "muscle:quads", "standing"], "not": ["kneeling"]}
@@ -711,8 +710,8 @@
 {"q": "bicep stretch wall", "want": ["stretch", "muscle:biceps"], "not": []}
 {"q": "forearm stretch typing all day", "want": ["stretch", "muscle:forearms", "no-equipment"], "not": []}
 {"q": "wrist stretch before pushups", "want": ["stretch", "muscle:forearms", "warm-up"], "not": []}
-{"q": "gardan aur kandhe ke beech ka stretch", "want": ["stretch", "muscle:traps"], "not": []}
-{"q": "gardan akad gayi hai", "want": ["stretch", "muscle:traps", "no-equipment"], "not": []}
+{"q": "gardan aur kandhe ke beech ka stretch", "want": ["stretch", "muscle:traps", "muscle:neck"], "not": []}
+{"q": "gardan akad gayi hai", "want": ["stretch", "no-equipment", "muscle:neck"], "not": []}
 {"q": "side body stretch", "want": ["stretch", "muscle:obliques", "arms-overhead"], "not": []}
 {"q": "spine twist stretch", "want": ["stretch", "twisting", "muscle:lower-back"], "not": []}
 {"q": "cat cow", "want": ["pattern:mobility", "kneeling", "muscle:lower-back", "warm-up"], "not": []}
@@ -909,7 +908,7 @@
 {"q": "partner assisted nordic", "want": ["leg-curl", "needs-partner", "muscle:hamstrings"], "not": []}
 {"q": "dost pair pakde aur main situps karu", "want": ["crunch", "needs-partner", "muscle:abs"], "not": []}
 {"q": "couple workout home", "want": ["needs-partner", "home-friendly"], "not": []}
-{"q": "manual resistance neck", "want": ["needs-partner", "muscle:traps"], "not": []}
+{"q": "manual resistance neck", "want": ["needs-partner", "muscle:neck"], "not": []}
 {"q": "solo workout abs", "want": ["muscle:abs", "crunch", "plank"], "not": ["needs-partner"]}
 {"q": "abs nobody to hold my feet", "want": ["muscle:abs", "crunch"], "not": ["needs-partner"]}
 {"q": "vacuum pose", "want": ["category:isometric", "muscle:abs", "core-stability"], "not": []}
@@ -1022,8 +1021,8 @@
 {"q": "golfers elbow exercise", "want": ["muscle:forearms", "pattern:wrist"], "not": []}
 {"q": "elbow hurts on skull crushers, something else for triceps", "want": ["muscle:triceps"], "not": ["triceps-long-head"]}
 {"q": "carpal tunnel stretch", "want": ["stretch", "muscle:forearms", "wrist-friendly"], "not": []}
-{"q": "neck pain from laptop", "want": ["posture", "stretch", "muscle:upper-back", "muscle:traps"], "not": []}
-{"q": "text neck fix", "want": ["posture", "muscle:upper-back"], "not": []}
+{"q": "neck pain from laptop", "want": ["posture", "stretch", "muscle:upper-back", "muscle:traps", "muscle:neck"], "not": []}
+{"q": "text neck fix", "want": ["posture", "muscle:upper-back", "muscle:neck"], "not": []}
 {"q": "rounded shoulders fix", "want": ["posture", "rear-delts", "muscle:upper-back"], "not": []}
 {"q": "kubad theek karne ki exercise", "want": ["posture", "muscle:upper-back"], "not": []}
 {"q": "posture sudharne ke liye kuch", "want": ["posture", "muscle:upper-back", "rear-delts"], "not": []}
@@ -1033,7 +1032,7 @@
 {"q": "mom keeps telling me to stop slouching", "want": ["posture", "rear-delts", "muscle:upper-back"], "not": []}
 {"q": "anterior pelvic tilt", "want": ["muscle:glutes", "muscle:abs", "stretch", "core-stability"], "not": []}
 {"q": "hips feel locked from driving", "want": ["stretch", "pattern:mobility"], "not": []}
-{"q": "tight hip flexors", "want": ["stretch", "lunge"], "not": []}
+{"q": "tight hip flexors", "want": ["stretch", "muscle:hip-flexors"], "not": []}
 {"q": "hip opener for desk people", "want": ["stretch", "pattern:mobility"], "not": []}
 {"q": "ankle sprain recovery", "want": ["balance", "muscle:calves", "low-impact"], "not": ["jump"]}
 {"q": "weak ankles keep rolling them", "want": ["balance", "muscle:calves", "muscle:shin"], "not": []}
@@ -1285,7 +1284,6 @@
 {"q": "crunches se gardan dukhti hai", "want": ["muscle:abs", "core-stability", "plank"], "not": ["crunch"]}
 {"q": "sit ups hurt my back", "want": ["muscle:abs", "lower-back-friendly", "core-stability"], "not": ["crunch"]}
 {"q": "abs while hanging", "want": ["hanging", "muscle:abs", "lower-abs"], "not": []}
-{"q": "lower abs", "want": ["lower-abs", "muscle:abs"], "not": []}
 {"q": "neeche wale abs", "want": ["lower-abs", "muscle:abs"], "not": []}
 {"q": "v cut lines", "want": ["lower-abs", "obliques", "muscle:obliques"], "not": []}
 {"q": "six pack", "want": ["muscle:abs", "crunch", "lower-abs"], "not": []}
@@ -1334,8 +1332,8 @@
 {"q": "ek haath se back", "want": ["one-side-at-a-time", "muscle:lats", "row"], "not": []}
 {"q": "traps mote karne hai", "want": ["muscle:traps", "pattern:shrug"], "not": []}
 {"q": "traps without shrugs", "want": ["muscle:traps"], "not": ["pattern:shrug"]}
-{"q": "gardan ke side wale muscle bade karne", "want": ["muscle:traps", "pattern:shrug"], "not": []}
-{"q": "yoke and neck look", "want": ["muscle:traps", "pattern:shrug", "pattern:carry"], "not": []}
+{"q": "gardan ke side wale muscle bade karne", "want": ["muscle:neck"], "not": []}
+{"q": "yoke and neck look", "want": ["muscle:traps", "pattern:shrug", "pattern:carry", "muscle:neck"], "not": []}
 {"q": "sholders bigger", "want": ["muscle:shoulders", "overhead-press", "shoulder-raise"], "not": []}
 {"q": "shoulder without pressing overhead", "want": ["muscle:shoulders", "shoulder-raise"], "not": ["overhead-press"]}
 {"q": "upar press karne se dard, shoulder ke liye kya", "want": ["muscle:shoulders", "shoulder-friendly"], "not": ["overhead-press", "arms-overhead"]}
@@ -1506,8 +1504,8 @@
 {"q": "herniated disc core", "want": ["core-stability", "lower-back-friendly", "low-impact"], "not": ["crunch", "twisting"]}
 {"q": "scoliosis friendly", "want": ["posture", "core-stability", "lower-back-friendly"], "not": ["heavy-strength"]}
 {"q": "spondylitis ke liye exercise", "want": ["posture", "stretch", "low-impact"], "not": ["behind-the-neck", "heavy-strength"]}
-{"q": "cervical problem hai", "want": ["posture", "stretch", "muscle:upper-back"], "not": ["behind-the-neck", "overhead-press"]}
-{"q": "neck strain so no shrugs", "want": ["stretch", "posture", "muscle:upper-back"], "not": ["pattern:shrug"]}
+{"q": "cervical problem hai", "want": ["posture", "stretch", "muscle:upper-back", "muscle:neck"], "not": ["behind-the-neck", "overhead-press"]}
+{"q": "neck strain so no shrugs", "want": ["stretch", "posture", "muscle:upper-back", "muscle:neck"], "not": ["pattern:shrug"]}
 {"q": "shoulder dislocated last year careful", "want": ["shoulder-health", "shoulder-friendly"], "not": ["arms-overhead", "dip", "wide-grip"]}
 {"q": "labrum tear pulling options", "want": ["row", "shoulder-friendly", "muscle:upper-back"], "not": ["hanging", "arms-overhead"]}
 {"q": "ac joint pain chest workout", "want": ["muscle:chest", "shoulder-friendly"], "not": ["dip", "decline"]}
@@ -1550,7 +1548,7 @@
 {"q": "kohni me dard triceps kaise", "want": ["muscle:triceps"], "not": ["triceps-long-head"]}
 {"q": "fingers are weak after injury", "want": ["grip", "muscle:forearms", "pattern:wrist"], "not": ["heavy-strength"]}
 {"q": "thumb injury cant grip anything", "want": ["muscle:quads", "muscle:glutes", "muscle:abs", "equipment:machine"], "not": ["grip", "pattern:carry"]}
-{"q": "sir neeche rakhke sone se gardan dard", "want": ["stretch", "posture", "muscle:traps"], "not": []}
+{"q": "sir neeche rakhke sone se gardan dard", "want": ["stretch", "posture", "muscle:neck"], "not": []}
 {"q": "computer job back exercises", "want": ["posture", "muscle:upper-back", "rear-delts"], "not": []}
 {"q": "IT job hai 10 ghante baithna padta hai", "want": ["posture", "stretch", "pattern:mobility"], "not": []}
 {"q": "gamers posture", "want": ["posture", "stretch", "muscle:upper-back"], "not": []}
@@ -1582,7 +1580,7 @@
 {"q": "change direction quicker", "want": ["explosive", "one-side-at-a-time", "pattern:plyometric"], "not": []}
 {"q": "dunk before 30", "want": ["explosive", "jump", "pattern:plyometric"], "not": []}
 {"q": "long jump", "want": ["explosive", "jump", "muscle:hamstrings", "muscle:glutes"], "not": []}
-{"q": "rugby neck traps and power", "want": ["muscle:traps", "explosive", "heavy-strength"], "not": []}
+{"q": "rugby neck traps and power", "want": ["muscle:traps", "explosive", "heavy-strength", "muscle:neck"], "not": []}
 {"q": "arm wrestling", "want": ["grip", "muscle:forearms", "pattern:wrist", "brachialis-forearm"], "not": []}
 {"q": "panja ladana hai", "want": ["grip", "muscle:forearms", "pattern:wrist"], "not": []}
 {"q": "mma cage cardio", "want": ["conditioning", "explosive", "full-body"], "not": []}
@@ -1675,7 +1673,7 @@
 {"q": "seated stretches for office", "want": ["stretch", "seated", "no-equipment"], "not": ["standing"]}
 {"q": "static stretch not dynamic", "want": ["category:stretching", "stretch"], "not": ["explosive"]}
 {"q": "moving stretches not holds", "want": ["pattern:mobility", "warm-up"], "not": ["category:isometric"]}
-{"q": "neck stretch", "want": ["stretch", "muscle:traps"], "not": []}
+{"q": "neck stretch", "want": ["stretch", "muscle:neck"], "not": []}
 {"q": "arms and chest stretch against wall", "want": ["stretch", "muscle:chest", "muscle:biceps", "no-equipment"], "not": []}
 {"q": "bicep stretch", "want": ["stretch", "muscle:biceps"], "not": []}
 {"q": "tricep stretch overhead", "want": ["stretch", "muscle:triceps", "arms-overhead"], "not": []}
@@ -1950,7 +1948,7 @@
 {"q": "khana pachane ke liye halka phulka", "want": ["low-impact", "category:cardio"], "not": ["heavy-strength", "explosive"]}
 {"q": "raat ko neend achi aaye aisa stretch", "want": ["stretch", "low-impact", "lying"], "not": ["explosive"]}
 {"q": "peeth seedhi nahi rehti", "want": ["posture", "muscle:upper-back", "muscle:lower-back"], "not": []}
-{"q": "exam ki padhai se gardan aur peeth jam gayi", "want": ["stretch", "posture", "muscle:upper-back", "muscle:traps"], "not": []}
+{"q": "exam ki padhai se gardan aur peeth jam gayi", "want": ["stretch", "posture", "muscle:upper-back", "muscle:traps", "muscle:neck"], "not": []}
 {"q": "pehli baar dumbbell uthaya hai kaunsi aasan", "want": ["equipment:dumbbell", "beginner-friendly"], "not": ["advanced"]}
 {"q": "squat chhodke legs batao ghutna theek nahi", "want": ["knee-friendly", "muscle:hamstrings", "muscle:glutes"], "not": ["squat"]}
 {"q": "pet ke side me latakti charbi", "want": ["obliques", "muscle:obliques", "conditioning"], "not": []}
@@ -2011,7 +2009,7 @@
 {"q": "quad sweep", "want": ["muscle:quads", "squat", "pattern:squat"], "not": []}
 {"q": "butt kicks", "want": ["warm-up", "conditioning", "no-equipment", "category:cardio", "muscle:hamstrings"], "not": []}
 {"q": "pindli badhti hi nahi bhai", "want": ["muscle:calves", "pattern:calf-raise"], "not": []}
-{"q": "neck stretsh sitting at work", "want": ["stretch", "muscle:traps", "seated", "no-equipment", "category:stretching"], "not": []}
+{"q": "neck stretsh sitting at work", "want": ["stretch", "seated", "no-equipment", "category:stretching", "muscle:neck"], "not": []}
 {"q": "no legs no champion", "want": ["muscle:quads", "muscle:hamstrings", "squat", "pattern:squat"], "not": []}
 {"q": "thyroid weight gain, low energy", "want": ["low-impact", "beginner-friendly", "conditioning"], "not": []}
 {"q": "climb a fence or wall", "want": ["pull-up", "muscle:lats", "dip", "pattern:vertical-pull"], "not": []}
@@ -2046,7 +2044,7 @@
 {"q": "the cat and cow thing", "want": ["pattern:mobility", "stretch", "kneeling", "lower-back-friendly", "warm-up"], "not": []}
 {"q": "trap bar jump", "want": ["equipment:trap-bar", "jump", "explosive"], "not": []}
 {"q": "fat guy strong but wants stamina", "want": ["conditioning"], "not": []}
-{"q": "gardan moti karni hai", "want": ["muscle:traps"], "not": []}
+{"q": "gardan moti karni hai", "want": ["muscle:neck"], "not": []}
 {"q": "scapular pull ups", "want": ["shoulder-health", "hanging", "equipment:pull-up-bar", "muscle:upper-back"], "not": []}
 {"q": "i drive a cab 12 hours a day and my back is gone", "want": ["muscle:lower-back", "stretch", "lower-back-friendly", "posture", "category:stretching"], "not": ["heavy-strength"]}
 {"q": "pistol squats", "want": ["squat", "one-side-at-a-time", "advanced", "balance", "muscle:quads"], "not": []}
@@ -2236,7 +2234,7 @@
 {"q": "leg press ke bina mote pair", "want": ["muscle:quads", "squat", "lunge", "pattern:squat", "pattern:lunge"], "not": ["leg-press"]}
 {"q": "smith squat feet forward", "want": ["squat", "equipment:machine", "muscle:quads", "needs-gym", "pattern:squat"], "not": []}
 {"q": "cervical ki problem hai, kandhe ki exercise", "want": ["muscle:shoulders", "shoulder-friendly"], "not": ["overhead-press", "behind-the-neck"]}
-{"q": "coolie type load on head, strong neck and traps", "want": ["muscle:traps", "pattern:carry"], "not": []}
+{"q": "coolie type load on head, strong neck and traps", "want": ["muscle:traps", "pattern:carry", "muscle:neck"], "not": []}
 {"q": "surgeon back from standing bent", "want": ["stretch", "muscle:lower-back", "posture", "category:stretching"], "not": ["bent-over"]}
 {"q": "rowing machine damper low technique", "want": ["equipment:rower", "category:cardio", "conditioning", "pattern:cardio"], "not": []}
 {"q": "push up chhodo, chest batao", "want": ["muscle:chest", "chest-press", "fly"], "not": ["push-up"]}
@@ -2477,7 +2475,7 @@
 {"q": "just had biryani, gentle movement", "want": ["low-impact", "stretch", "category:stretching"], "not": ["jump", "explosive", "crunch"]}
 {"q": "i hate planks and i hate crunches", "want": ["muscle:abs", "lower-abs"], "not": ["plank", "crunch"]}
 {"q": "ramzan me iftar se pehle halka", "want": ["low-impact", "beginner-friendly", "stretch", "category:stretching"], "not": ["conditioning", "heavy-strength"]}
-{"q": "spondylitis neck, what can i do for upper back", "want": ["muscle:upper-back", "posture", "stretch", "category:stretching"], "not": ["behind-the-neck"]}
+{"q": "spondylitis neck, what can i do for upper back", "want": ["muscle:upper-back", "posture", "stretch", "category:stretching", "muscle:neck"], "not": ["behind-the-neck"]}
 {"q": "coming back after covid, get breathless", "want": ["low-impact", "beginner-friendly"], "not": ["heavy-strength", "conditioning"]}
 {"q": "knee replacement at 60, getting strength back", "want": ["knee-friendly", "low-impact", "beginner-friendly", "muscle:quads"], "not": ["jump"]}
 {"q": "carpet burn on my knees", "want": ["no-equipment"], "not": ["kneeling"]}
@@ -2527,7 +2525,7 @@
 {"q": "paused bench competition style", "want": ["chest-press", "category:powerlifting", "equipment:barbell", "heavy-strength"], "not": []}
 {"q": "minimalist strength two lifts", "want": ["category:compound", "heavy-strength", "deadlift", "overhead-press", "pattern:vertical-press"], "not": ["category:isolation"]}
 {"q": "heart patient cleared for light exercise", "want": ["low-impact", "beginner-friendly"], "not": ["heavy-strength", "explosive"]}
-{"q": "auto chalata hu, kamar aur gardan", "want": ["stretch", "muscle:lower-back", "muscle:traps", "category:stretching"], "not": []}
+{"q": "auto chalata hu, kamar aur gardan", "want": ["stretch", "muscle:lower-back", "category:stretching", "muscle:neck"], "not": []}
 {"q": "rope hammer curl", "want": ["biceps-curl", "neutral-grip", "equipment:cable", "brachialis-forearm", "pattern:elbow-flexion"], "not": []}
 {"q": "forarm burn", "want": ["muscle:forearms", "pattern:wrist", "grip"], "not": []}
 {"q": "lower back no machines no barbell", "want": ["muscle:lower-back", "lying", "no-equipment"], "not": ["equipment:machine", "equipment:barbell"]}
@@ -2664,7 +2662,7 @@
 {"q": "triceps, all three heads", "want": ["muscle:triceps", "triceps-extension", "pattern:elbow-extension"], "not": []}
 {"q": "open stuck jars", "want": ["grip", "muscle:forearms", "pattern:wrist"], "not": []}
 {"q": "lift plate in front till eyes", "want": ["shoulder-raise", "pattern:front-raise", "equipment:plate", "muscle:shoulders"], "not": []}
-{"q": "front of hip pinches", "want": ["stretch", "pattern:mobility", "category:stretching"], "not": []}
+{"q": "front of hip pinches", "want": ["stretch", "pattern:mobility", "category:stretching", "muscle:hip-flexors"], "not": []}
 {"q": "pull up with towel in each hand", "want": ["pull-up", "grip", "muscle:forearms", "hanging", "pattern:vertical-pull"], "not": []}
 {"q": "row with kettlebells both", "want": ["row", "equipment:kettlebell", "bent-over", "muscle:upper-back", "pattern:horizontal-row"], "not": []}
 {"q": "no spotter so nothing that can crush me", "want": ["beginner-friendly", "equipment:dumbbell", "equipment:machine"], "not": ["equipment:barbell", "needs-partner"]}
@@ -2688,7 +2686,7 @@
 {"q": "legs kal kiye the aaj kuch aur, upper", "want": ["muscle:chest", "muscle:lats", "muscle:shoulders"], "not": ["muscle:quads"]}
 {"q": "cable crunch kneeling", "want": ["crunch", "kneeling", "equipment:cable", "muscle:abs", "pattern:core-flexion"], "not": []}
 {"q": "police physical test, running aur long jump", "want": ["conditioning", "jump", "explosive", "pattern:plyometric"], "not": []}
-{"q": "gardan se kandhe tak akdan", "want": ["stretch", "muscle:traps", "category:stretching"], "not": ["heavy-strength"]}
+{"q": "gardan se kandhe tak akdan", "want": ["stretch", "muscle:traps", "category:stretching", "muscle:neck"], "not": ["heavy-strength"]}
 {"q": "open book lying on side", "want": ["stretch", "twisting", "lying", "pattern:mobility", "muscle:upper-back"], "not": []}
 {"q": "bench press feet up on bench", "want": ["chest-press", "equipment:barbell", "lying", "on-bench", "muscle:chest"], "not": []}
 {"q": "monkey style floor flow", "want": ["full-body", "no-equipment", "category:bodyweight", "pattern:mobility"], "not": []}
@@ -2872,7 +2870,7 @@
 {"q": "peeth pe wings nikalne hai ghar pe", "want": ["lat-width", "muscle:lats", "pull-up", "home-friendly", "pattern:vertical-pull"], "not": ["needs-gym"]}
 {"q": "dudh ka can uthata hu roz", "want": ["pattern:carry", "grip", "muscle:forearms"], "not": []}
 {"q": "resisting the band pulling me sideways", "want": ["core-stability", "obliques", "equipment:bands", "pattern:core-stability"], "not": []}
-{"q": "doing wfh since years, neck became like turtle", "want": ["posture", "muscle:upper-back", "stretch", "category:stretching"], "not": []}
+{"q": "doing wfh since years, neck became like turtle", "want": ["posture", "muscle:upper-back", "stretch", "category:stretching", "muscle:neck"], "not": []}
 {"q": "heavy chain hanging, pull ups", "want": ["equipment:chains", "pull-up", "heavy-strength", "muscle:lats", "pattern:vertical-pull"], "not": []}
 {"q": "situp karte hi kamar me dard", "want": ["muscle:abs", "lower-back-friendly", "core-stability"], "not": ["crunch"]}
 {"q": "heels hurt barefoot, cardio sitting", "want": ["seated", "conditioning", "category:cardio", "equipment:bike", "equipment:rower"], "not": ["standing"]}
@@ -2963,7 +2961,7 @@
 {"q": "student hostel stairs only", "want": ["conditioning", "home-friendly", "lunge", "muscle:calves", "pattern:lunge"], "not": ["needs-gym"]}
 {"q": "hockey bent posture all game, lower back", "want": ["muscle:lower-back", "core-stability", "pattern:hip-hinge"], "not": []}
 {"q": "muscle up transition", "want": ["pull-up", "dip", "advanced", "explosive", "pattern:vertical-pull"], "not": []}
-{"q": "yoke, neck and traps", "want": ["muscle:traps", "pattern:shrug"], "not": []}
+{"q": "yoke, neck and traps", "want": ["muscle:traps", "pattern:shrug", "muscle:neck"], "not": []}
 {"q": "static holds only", "want": ["category:isometric", "plank", "pattern:core-stability"], "not": []}
 {"q": "elastic loops for hips", "want": ["equipment:bands", "pattern:hip-abduction", "muscle:abductors"], "not": []}
 {"q": "soleus focus", "want": ["pattern:calf-raise", "muscle:calves", "seated"], "not": []}
@@ -3118,7 +3116,7 @@
 {"q": "full stomach abs without folding", "want": ["muscle:abs", "standing", "core-stability"], "not": ["crunch", "lying"]}
 {"q": "lohe ki plate se ghar pe kya kya", "want": ["equipment:plate", "home-friendly"], "not": []}
 {"q": "squat variations where bar isn't on my back", "want": ["squat", "equipment:dumbbell", "equipment:kettlebell", "equipment:trap-bar", "pattern:squat"], "not": []}
-{"q": "couch stretch", "want": ["stretch", "kneeling", "muscle:quads", "home-friendly", "category:stretching"], "not": []}
+{"q": "couch stretch", "want": ["stretch", "kneeling", "muscle:quads", "home-friendly", "category:stretching", "muscle:hip-flexors"], "not": []}
 {"q": "pull ups bina band ke support ke", "want": ["pull-up", "muscle:lats", "pattern:vertical-pull"], "not": ["equipment:bands"]}
 {"q": "told not to lie flat because of acid reflux, abs", "want": ["muscle:abs", "standing", "core-stability"], "not": ["lying"]}
 {"q": "v sqaut machine", "want": ["squat", "equipment:machine", "muscle:quads", "needs-gym", "pattern:squat"], "not": []}
@@ -3273,7 +3271,7 @@
 {"q": "I'm a nurse who lifts patients, so I need to protect my back", "want": ["lower-back-friendly", "core-stability", "muscle:lower-back"], "not": []}
 {"q": "Is there a shoulder press that I can do on my knees?", "want": ["overhead-press", "kneeling", "muscle:shoulders", "core-stability"], "not": []}
 {"q": "jisme let ke aedi kulhe tak laate", "want": ["leg-curl", "lying", "muscle:hamstrings", "equipment:machine"], "not": []}
-{"q": "I wrestle and need a neck and back that can't be bent", "want": ["muscle:traps", "muscle:upper-back", "muscle:lower-back", "category:isometric"], "not": []}
+{"q": "I wrestle and need a neck and back that can't be bent", "want": ["muscle:upper-back", "muscle:lower-back", "category:isometric", "muscle:neck"], "not": []}
 {"q": "haath me plaster h, legs kaise kru", "want": ["muscle:quads", "muscle:hamstrings", "equipment:machine"], "not": ["grip", "equipment:barbell"]}
 {"q": "deadlift jaisa jisme kamar safe rahe", "want": ["muscle:hamstrings", "muscle:glutes", "lower-back-friendly", "pattern:hip-thrust"], "not": ["deadlift", "bent-over"]}
 {"q": "majdoor aadmi hu, kamar thak jati", "want": ["lower-back-friendly", "stretch", "muscle:lower-back"], "not": ["heavy-strength"]}
@@ -3386,7 +3384,7 @@
 {"q": "sallu bhai jaisi body", "want": ["muscle:chest", "muscle:biceps", "category:strength", "chest-press"], "not": []}
 {"q": "bawasir h, zor lagane wala mana", "want": ["low-impact", "beginner-friendly"], "not": ["heavy-strength"]}
 {"q": "too much chocolate at christmas, now my jeans won't close", "want": ["conditioning", "category:cardio", "muscle:abs", "pattern:cardio"], "not": []}
-{"q": "gardan dheere ghumana, jhatka nahi", "want": ["stretch", "pattern:mobility", "muscle:traps"], "not": ["explosive", "heavy-strength"]}
+{"q": "gardan dheere ghumana, jhatka nahi", "want": ["stretch", "pattern:mobility", "muscle:neck"], "not": ["explosive", "heavy-strength"]}
 {"q": "pahiye wale ke alawa pet ke liye kuch mushkil", "want": ["muscle:abs", "advanced"], "not": ["equipment:ab-wheel"]}
 {"q": "i want to be out of breath in under sixty seconds", "want": ["conditioning", "explosive", "full-body"], "not": []}
 {"q": "bench na ho to chest kaise", "want": ["muscle:chest", "push-up", "chest-press", "pattern:horizontal-press"], "not": ["on-bench"]}
@@ -3481,7 +3479,7 @@
 {"q": "My back looks flat from the side, I want it thick", "want": ["back-thickness", "row", "muscle:upper-back", "pattern:horizontal-row"], "not": []}
 {"q": "Help me get my arms bigger, I only have an EZ bar", "want": ["equipment:ez-bar", "muscle:biceps", "muscle:triceps", "biceps-curl", "triceps-extension"], "not": []}
 {"q": "pulley ko ek haath se sir ke upar tricep", "want": ["triceps-extension", "triceps-long-head", "equipment:cable", "one-side-at-a-time"], "not": []}
-{"q": "A swap for sit-ups that does not pull on my hip flexors", "want": ["muscle:abs", "plank", "core-stability"], "not": ["crunch"]}
+{"q": "A swap for sit-ups that does not pull on my hip flexors", "want": ["muscle:abs", "plank", "core-stability"], "not": ["crunch", "muscle:hip-flexors"]}
 {"q": "Skip the isolation stuff, I only have time for compound movements", "want": ["category:compound"], "not": ["category:isolation"]}
 {"q": "jaar ka dhakkan nhi khulta mujhse", "want": ["grip", "muscle:forearms"], "not": []}
 {"q": "samne ka kandha", "want": ["muscle:shoulders", "pattern:front-raise", "shoulder-raise"], "not": []}
@@ -3555,7 +3553,7 @@
 {"q": "I'm in a wheelchair and want to train my upper body", "want": ["seated", "muscle:shoulders", "muscle:chest", "muscle:upper-back"], "not": ["standing"]}
 {"q": "stretch nahi karna, seedha warmup", "want": ["warm-up"], "not": ["category:stretching"]}
 {"q": "kandha andar bahar ghumana cable", "want": ["shoulder-health", "equipment:cable", "muscle:shoulders"], "not": []}
-{"q": "gardan ke bagal ki maspeshi moti krni h", "want": ["muscle:traps", "pattern:shrug"], "not": []}
+{"q": "gardan ke bagal ki maspeshi moti krni h", "want": ["muscle:neck"], "not": []}
 {"q": "jisme pet ke bal let ke superman bante", "want": ["lying", "muscle:lower-back", "no-equipment"], "not": []}
 {"q": "What works the back of my arms without hurting my elbows?", "want": ["muscle:triceps", "triceps-extension", "equipment:cable", "pattern:elbow-extension"], "not": ["dip"]}
 {"q": "give me cardio for a tiny room where nobody hears me", "want": ["category:cardio", "conditioning", "no-equipment", "low-impact"], "not": ["jump", "needs-gym"]}
@@ -3718,7 +3716,7 @@
 {"q": "squat se pehle kulhe kholo", "want": ["warm-up", "pattern:mobility", "stretch", "muscle:glutes"], "not": []}
 {"q": "My wrists ache from typing and push-ups only make them worse", "want": ["muscle:chest", "wrist-friendly"], "not": ["push-up"]}
 {"q": "The one where you slide your feet out on a towel for hamstrings", "want": ["leg-curl", "muscle:hamstrings", "home-friendly", "no-equipment"], "not": []}
-{"q": "gaadi me traffic me fasa, gardan", "want": ["stretch", "muscle:traps", "seated", "no-equipment"], "not": []}
+{"q": "gaadi me traffic me fasa, gardan", "want": ["stretch", "seated", "no-equipment", "muscle:neck"], "not": []}
 {"q": "badminton me agla pair aage jhatke se", "want": ["lunge", "explosive", "balance", "pattern:lunge"], "not": []}
 {"q": "saari body bina utha patak ke", "want": ["full-body", "low-impact", "no-equipment"], "not": ["heavy-strength"]}
 {"q": "I can't afford a gym, but I want to be strong anyway", "want": ["no-equipment", "home-friendly", "category:bodyweight", "category:strength"], "not": ["needs-gym"]}
@@ -3730,7 +3728,7 @@
 {"q": "Can you find a push-up that is easier than on my knees?", "want": ["push-up", "beginner-friendly", "standing"], "not": ["advanced"]}
 {"q": "Please give me five minutes of movement for an aching lower back", "want": ["stretch", "lower-back-friendly", "muscle:lower-back", "pattern:mobility"], "not": ["heavy-strength"]}
 {"q": "subah gym me bheed, ek dumbbell se sab", "want": ["equipment:dumbbell", "full-body"], "not": ["equipment:machine", "equipment:cable"]}
-{"q": "gardan me akdan subah uthte hi", "want": ["stretch", "muscle:traps", "pattern:mobility"], "not": ["heavy-strength"]}
+{"q": "gardan me akdan subah uthte hi", "want": ["stretch", "pattern:mobility", "muscle:neck"], "not": ["heavy-strength"]}
 {"q": "squat kiye bina chain nhi", "want": ["squat", "muscle:quads", "pattern:squat"], "not": []}
 {"q": "ek taang pe khade hoke jhukna", "want": ["one-side-at-a-time", "balance", "pattern:hip-hinge", "muscle:hamstrings"], "not": []}
 {"q": "Which cardio machine is kindest to somebody with swollen knees?", "want": ["category:cardio", "low-impact", "knee-friendly", "equipment:bike", "equipment:elliptical"], "not": ["equipment:treadmill"]}
@@ -3777,14 +3775,14 @@
 {"q": "I hate the elliptical and the bike, is there any other machine?", "want": ["category:cardio", "equipment:rower", "equipment:stair-climber", "equipment:treadmill"], "not": ["equipment:elliptical", "equipment:bike"]}
 {"q": "na letna na baithna, khade khade sab", "want": ["standing", "full-body"], "not": ["lying", "seated"]}
 {"q": "my ceiling is too low to press anything over my head standing", "want": ["muscle:shoulders", "shoulder-raise", "home-friendly"], "not": []}
-{"q": "kushti wali gardan", "want": ["muscle:traps", "pattern:shrug"], "not": []}
+{"q": "kushti wali gardan", "want": ["muscle:neck"], "not": []}
 {"q": "The one where you lie on your back and pedal the air", "want": ["crunch", "lying", "muscle:abs", "twisting"], "not": []}
 {"q": "The one where you lean on the preacher's desk and curl", "want": ["biceps-curl", "on-bench", "brachialis-forearm", "muscle:biceps"], "not": []}
 {"q": "powerlifting ke teeno", "want": ["category:powerlifting", "squat", "chest-press", "deadlift"], "not": []}
 {"q": "sar ke upar se cylinder rakhna hota hai", "want": ["overhead-press", "full-body", "muscle:shoulders"], "not": []}
 {"q": "train me lamba safar, pair sunn", "want": ["stretch", "seated", "no-equipment", "pattern:mobility"], "not": []}
 {"q": "5 minute hai bas", "want": ["conditioning", "full-body", "no-equipment"], "not": []}
-{"q": "What can I do for my neck that doesn't involve weights?", "want": ["muscle:traps", "stretch", "no-equipment"], "not": ["heavy-strength"]}
+{"q": "What can I do for my neck that doesn't involve weights?", "want": ["stretch", "no-equipment", "muscle:neck"], "not": ["heavy-strength"]}
 {"q": "belt me plate latka ke dips", "want": ["equipment:belt", "dip", "heavy-strength", "equipment:dip-bars"], "not": []}
 {"q": "ulti hatheli se khichna neeche", "want": ["pulldown", "underhand-grip", "muscle:lats", "pattern:vertical-pull"], "not": []}
 {"q": "i only have a yoga ball, can i do hamstring curls with it", "want": ["leg-curl", "equipment:exercise-ball", "muscle:hamstrings", "home-friendly"], "not": []}
@@ -3797,19 +3795,19 @@
 {"q": "I want a handshake that people remember for the rest of the day", "want": ["grip", "muscle:forearms"], "not": []}
 {"q": "biceps kabhi nahi bhoolna", "want": ["muscle:biceps", "biceps-curl", "pattern:elbow-flexion"], "not": []}
 {"q": "i hurt my tricep, so pulling only today and no pressing", "want": ["row", "pulldown", "muscle:lats", "muscle:upper-back"], "not": ["chest-press", "overhead-press", "triceps-extension"]}
-{"q": "delivery boy hu bike pe, kamar aur gardan", "want": ["stretch", "muscle:lower-back", "muscle:traps", "lower-back-friendly"], "not": ["heavy-strength"]}
+{"q": "delivery boy hu bike pe, kamar aur gardan", "want": ["stretch", "muscle:lower-back", "lower-back-friendly", "muscle:neck"], "not": ["heavy-strength"]}
 {"q": "My golf swing needs more power coming from the hips and trunk", "want": ["twisting", "pattern:core-rotation", "explosive", "muscle:obliques"], "not": []}
 {"q": "chest krna h par danda nahi dumble se", "want": ["muscle:chest", "chest-press", "equipment:dumbbell", "pattern:horizontal-press"], "not": ["equipment:barbell"]}
 {"q": "gym ka AC kharab, halka", "want": ["low-impact"], "not": ["conditioning"]}
 {"q": "Give me three big lifts that powerlifters actually compete in", "want": ["category:powerlifting", "squat", "chest-press", "deadlift"], "not": []}
 {"q": "chhati khichi khichi rehti h", "want": ["stretch", "muscle:chest", "posture"], "not": []}
 {"q": "My grandmother wants to be steadier on her feet when she walks", "want": ["balance", "beginner-friendly", "low-impact"], "not": ["jump", "advanced"]}
-{"q": "computer pe 10 ghante, gardan aage nikal gyi", "want": ["posture", "muscle:upper-back", "stretch", "rear-delts"], "not": []}
+{"q": "computer pe 10 ghante, gardan aage nikal gyi", "want": ["posture", "muscle:upper-back", "stretch", "rear-delts", "muscle:neck"], "not": []}
 {"q": "kuen se pani kheechna", "want": ["row", "pulldown", "grip", "muscle:lats"], "not": []}
 {"q": "kandhe ki rassi wali machine se side me uthana", "want": ["shoulder-raise", "equipment:cable", "pattern:lateral-raise", "muscle:shoulders"], "not": []}
 {"q": "Can I do anything about my saggy chest without surgery?", "want": ["muscle:chest", "chest-press", "fly", "pattern:horizontal-press"], "not": []}
 {"q": "pair chhune h haath se, nahi pahunchta", "want": ["stretch", "muscle:hamstrings", "bent-over"], "not": []}
-{"q": "I'm a dentist who leans over patients and my neck suffers", "want": ["posture", "muscle:upper-back", "stretch", "muscle:traps"], "not": []}
+{"q": "I'm a dentist who leans over patients and my neck suffers", "want": ["posture", "muscle:upper-back", "stretch", "muscle:neck"], "not": []}
 {"q": "pull up nahi lat machine nahi fir bhi wings", "want": ["muscle:lats", "row", "pullover", "pattern:horizontal-row"], "not": ["pull-up", "pulldown"]}
 {"q": "jisme bottom se top tak rod leke bina ruke squat or press", "want": ["squat", "overhead-press", "full-body", "conditioning"], "not": []}
 {"q": "One leg is visibly thinner than the other after my surgery", "want": ["one-side-at-a-time", "muscle:quads", "lunge", "pattern:lunge"], "not": []}
@@ -3871,7 +3869,7 @@
 {"q": "10 kilo ka ek hi dumbbell hai", "want": ["equipment:dumbbell", "home-friendly", "one-side-at-a-time"], "not": ["needs-gym"]}
 {"q": "hemstring ke liye gend", "want": ["leg-curl", "equipment:exercise-ball", "muscle:hamstrings", "pattern:knee-flexion"], "not": []}
 {"q": "pindli pe roller", "want": ["equipment:foam-roller", "muscle:calves", "stretch"], "not": []}
-{"q": "I slept badly on my neck and can't turn my head", "want": ["stretch", "muscle:traps"], "not": ["heavy-strength"]}
+{"q": "I slept badly on my neck and can't turn my head", "want": ["stretch", "muscle:neck"], "not": ["heavy-strength"]}
 {"q": "hrithik jaisa pet", "want": ["muscle:abs", "crunch", "lower-abs", "pattern:core-flexion"], "not": []}
 {"q": "balasan", "want": ["stretch", "kneeling", "muscle:lower-back", "low-impact"], "not": []}
 {"q": "I lose my balance in split squats, so what trains quads steadily?", "want": ["muscle:quads", "leg-press", "pattern:knee-extension", "squat"], "not": ["lunge", "balance"]}
@@ -4016,7 +4014,7 @@
 {"q": "The one where you squeeze a pad between your knees", "want": ["pattern:hip-adduction", "muscle:adductors", "seated", "equipment:machine"], "not": []}
 {"q": "buddhe papa ke liye, girne ka darr rehta", "want": ["balance", "beginner-friendly", "low-impact", "category:strength"], "not": ["jump", "advanced"]}
 {"q": "My lower back rounds when I pick things off the floor", "want": ["core-stability", "pattern:hip-hinge", "beginner-friendly", "muscle:lower-back"], "not": ["heavy-strength"]}
-{"q": "gardan", "want": ["muscle:traps"], "not": []}
+{"q": "gardan", "want": ["muscle:neck"], "not": []}
 {"q": "kudna mana hai doctor ne, pasina fir bhi chahiye", "want": ["conditioning", "low-impact"], "not": ["jump"]}
 {"q": "I don't have time for stretching, so combine it with a warm up", "want": ["warm-up", "pattern:mobility", "stretch"], "not": []}
 {"q": "I have scoliosis and want gentle work for the muscles along my spine", "want": ["lower-back-friendly", "muscle:lower-back", "low-impact", "core-stability"], "not": ["heavy-strength"]}
@@ -4134,7 +4132,7 @@
 {"q": "chair pe chadhna utarna", "want": ["lunge", "home-friendly", "one-side-at-a-time", "no-equipment"], "not": ["needs-gym"]}
 {"q": "baazu ka pichla hissa latakta hai", "want": ["muscle:triceps", "triceps-extension", "pattern:elbow-extension"], "not": []}
 {"q": "I don't mind if it hurts, just make my legs grow", "want": ["muscle:quads", "muscle:hamstrings", "squat", "heavy-strength"], "not": []}
-{"q": "My traps are tiny, so what makes a neck look bigger?", "want": ["muscle:traps", "pattern:shrug"], "not": []}
+{"q": "My traps are tiny, so what makes a neck look bigger?", "want": ["muscle:traps", "pattern:shrug", "muscle:neck"], "not": []}
 {"q": "biwi ke saath ghar me 2 log", "want": ["needs-partner", "home-friendly"], "not": ["needs-gym"]}
 {"q": "Like a squat, but with my back against something for support", "want": ["squat", "lower-back-friendly", "muscle:quads", "equipment:machine"], "not": []}
 {"q": "exam ke beech 2 minute ka break", "want": ["no-equipment", "stretch", "pattern:mobility"], "not": ["needs-gym"]}
@@ -4356,3 +4354,121 @@
 {"q": "Rather than heavy deadlifts, what keeps my lower back strong?", "want": ["muscle:lower-back", "category:strength"], "not": ["deadlift", "heavy-strength"]}
 {"q": "i'm allergic to rubber, so no bands for my glutes please", "want": ["muscle:glutes", "pattern:hip-thrust"], "not": ["equipment:bands"]}
 {"q": "I want a press for chest where my palms face each other", "want": ["chest-press", "neutral-grip", "muscle:chest", "equipment:dumbbell"], "not": []}
+{"q": "hip flexor strengthening without hanging", "want": ["muscle:hip-flexors"], "not": ["hanging"]}
+{"q": "hip flexer stretch", "want": ["muscle:hip-flexors", "stretch", "category:stretching"], "not": []}
+{"q": "sprint knee drive", "want": ["muscle:hip-flexors", "explosive"], "not": []}
+{"q": "higher knees when i sprint", "want": ["muscle:hip-flexors", "explosive"], "not": []}
+{"q": "front of hip feels tight", "want": ["muscle:hip-flexors", "stretch"], "not": []}
+{"q": "streching the front of my hip", "want": ["muscle:hip-flexors", "stretch", "category:stretching"], "not": []}
+{"q": "kneeling hip flexor stretch", "want": ["muscle:hip-flexors", "stretch", "category:stretching", "kneeling"], "not": []}
+{"q": "couch stretch for hip flexors", "want": ["muscle:hip-flexors", "muscle:quads", "stretch", "category:stretching", "kneeling", "one-side-at-a-time"], "not": []}
+{"q": "banded knee raise standing", "want": ["muscle:hip-flexors", "equipment:bands", "standing", "one-side-at-a-time"], "not": []}
+{"q": "psoas march with band", "want": ["muscle:hip-flexors", "equipment:bands", "one-side-at-a-time"], "not": []}
+{"q": "kulhe ke aage wala hissa tight hai", "want": ["muscle:hip-flexors", "stretch"], "not": []}
+{"q": "baithe baithe kulhe jam gaye, khol do", "want": ["muscle:hip-flexors", "stretch", "pattern:mobility"], "not": []}
+{"q": "hip flexor ka stretch batao", "want": ["muscle:hip-flexors", "stretch", "category:stretching"], "not": []}
+{"q": "ghutna upar uthane ki taakat", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "kulhe ke agge ka strech", "want": ["muscle:hip-flexors", "stretch", "category:stretching"], "not": []}
+{"q": "daudte waqt ghutna upar nahi aata", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "hanging leg raise for hip flexors", "want": ["muscle:hip-flexors", "hanging", "lower-abs", "equipment:pull-up-bar"], "not": []}
+{"q": "lying leg raises hip flexors", "want": ["muscle:hip-flexors", "lying", "lower-abs", "muscle:abs"], "not": []}
+{"q": "seated leg lifts for compression", "want": ["muscle:hip-flexors", "seated", "no-equipment"], "not": []}
+{"q": "L sit strength", "want": ["muscle:hip-flexors", "muscle:abs", "category:isometric"], "not": []}
+{"q": "straight leg raise on the floor", "want": ["muscle:hip-flexors", "lying", "no-equipment", "lower-abs"], "not": []}
+{"q": "leg rasies for hip flexor", "want": ["muscle:hip-flexors", "lower-abs"], "not": []}
+{"q": "captains chair knee raise", "want": ["muscle:hip-flexors", "lower-abs", "muscle:abs", "needs-gym"], "not": []}
+{"q": "I want to kick higher", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "martial arts kicks, lift leg higher", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "hip felxor strenght", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "psoas kamzor hai", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "ilioposas strengthening", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "iliacus release", "want": ["muscle:hip-flexors", "stretch"], "not": []}
+{"q": "illiopsoas exercise", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "foam roll hip flexors", "want": ["muscle:hip-flexors", "equipment:foam-roller", "stretch"], "not": []}
+{"q": "psoas release with a ball", "want": ["muscle:hip-flexors", "stretch"], "not": []}
+{"q": "hip flexors before squats", "want": ["muscle:hip-flexors", "warm-up"], "not": []}
+{"q": "runner with tight hip flexors", "want": ["muscle:hip-flexors", "stretch"], "not": []}
+{"q": "I drive a truck ten hours and my hips won't open up", "want": ["muscle:hip-flexors", "stretch", "pattern:mobility"], "not": []}
+{"q": "desk job tight hipflexers", "want": ["muscle:hip-flexors", "stretch"], "not": []}
+{"q": "stronger hip flexors at home", "want": ["muscle:hip-flexors", "home-friendly"], "not": ["needs-gym"]}
+{"q": "hip flexors no equipment", "want": ["muscle:hip-flexors", "no-equipment"], "not": []}
+{"q": "cable hip flexion", "want": ["muscle:hip-flexors", "equipment:cable", "one-side-at-a-time", "standing"], "not": []}
+{"q": "ankle weights knee lifts", "want": ["muscle:hip-flexors", "one-side-at-a-time"], "not": []}
+{"q": "one leg at a time hip flexor work", "want": ["muscle:hip-flexors", "one-side-at-a-time"], "not": []}
+{"q": "hip flexor isometric hold", "want": ["muscle:hip-flexors", "category:isometric"], "not": []}
+{"q": "standing hip flexor strech", "want": ["muscle:hip-flexors", "stretch", "category:stretching", "standing"], "not": []}
+{"q": "lying down hip flexor stretch", "want": ["muscle:hip-flexors", "stretch", "category:stretching", "lying"], "not": []}
+{"q": "can't kneel, need a hip flexor stretch", "want": ["muscle:hip-flexors", "stretch", "category:stretching"], "not": ["kneeling"]}
+{"q": "anterior pelvic tilt tight hip flexors", "want": ["muscle:hip-flexors", "stretch"], "not": []}
+{"q": "hip flexor and quad stretch", "want": ["muscle:hip-flexors", "muscle:quads", "stretch", "category:stretching"], "not": []}
+{"q": "football players faster knee lift", "want": ["muscle:hip-flexors", "explosive"], "not": []}
+{"q": "seedhi chadhte waqt pair uthana mushkil", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "snapping hip, gentel stretch", "want": ["muscle:hip-flexors", "stretch", "low-impact"], "not": []}
+{"q": "v ups hip flexors and abs", "want": ["muscle:hip-flexors", "muscle:abs", "crunch", "lying"], "not": []}
+{"q": "dancer leg hold in front développé", "want": ["muscle:hip-flexors", "one-side-at-a-time", "balance"], "not": []}
+{"q": "beginner hip flexor exercises", "want": ["muscle:hip-flexors", "beginner-friendly"], "not": []}
+{"q": "thicker neck", "want": ["muscle:neck"], "not": []}
+{"q": "neck but no weights", "want": ["muscle:neck", "no-equipment"], "not": []}
+{"q": "neck harness", "want": ["muscle:neck", "equipment:other"], "not": []}
+{"q": "nek harness", "want": ["muscle:neck", "equipment:other"], "not": []}
+{"q": "wrestler neck strength", "want": ["muscle:neck"], "not": []}
+{"q": "neck for bjj", "want": ["muscle:neck"], "not": []}
+{"q": "I got choked out at jiu jitsu, build my neck", "want": ["muscle:neck"], "not": []}
+{"q": "boxing neck, take a punch better", "want": ["muscle:neck"], "not": []}
+{"q": "rugby scrum neck strength", "want": ["muscle:neck"], "not": []}
+{"q": "stiff neck stretch", "want": ["muscle:neck", "stretch", "category:stretching"], "not": []}
+{"q": "stif neck", "want": ["muscle:neck", "stretch"], "not": []}
+{"q": "desk neck", "want": ["muscle:neck", "stretch"], "not": []}
+{"q": "tech neck", "want": ["muscle:neck", "posture"], "not": []}
+{"q": "foward head posture", "want": ["muscle:neck", "posture"], "not": []}
+{"q": "side of neck", "want": ["muscle:neck"], "not": []}
+{"q": "side neck stretch", "want": ["muscle:neck", "stretch", "category:stretching", "one-side-at-a-time"], "not": []}
+{"q": "side nek strech", "want": ["muscle:neck", "stretch", "category:stretching", "one-side-at-a-time"], "not": []}
+{"q": "back of neck extension", "want": ["muscle:neck"], "not": []}
+{"q": "front of neck curls", "want": ["muscle:neck"], "not": []}
+{"q": "neck curls with a plate", "want": ["muscle:neck", "equipment:plate", "lying"], "not": []}
+{"q": "neck extensions with plate", "want": ["muscle:neck", "equipment:plate"], "not": []}
+{"q": "neck extention lying on bench", "want": ["muscle:neck", "lying", "on-bench"], "not": []}
+{"q": "isometric neck holds", "want": ["muscle:neck", "category:isometric"], "not": []}
+{"q": "isometirc neck", "want": ["muscle:neck", "category:isometric"], "not": []}
+{"q": "push head against my hand", "want": ["muscle:neck", "category:isometric", "no-equipment"], "not": []}
+{"q": "scm exercise", "want": ["muscle:neck"], "not": []}
+{"q": "sternocleidomastoid strengthening", "want": ["muscle:neck"], "not": []}
+{"q": "sternoclidomastoid stretch", "want": ["muscle:neck", "stretch", "category:stretching"], "not": []}
+{"q": "gardan moti kaise kare", "want": ["muscle:neck"], "not": []}
+{"q": "subah se gardan akdi hui hai", "want": ["muscle:neck", "stretch"], "not": []}
+{"q": "gardan ki exercise bina weight", "want": ["muscle:neck", "no-equipment"], "not": []}
+{"q": "patli gardan hai, kya karu", "want": ["muscle:neck"], "not": []}
+{"q": "phone dekh dekh ke gardan dukhti hai", "want": ["muscle:neck", "stretch"], "not": []}
+{"q": "garden ka strech", "want": ["muscle:neck", "stretch", "category:stretching"], "not": []}
+{"q": "gardan ke side ka stretch", "want": ["muscle:neck", "stretch", "category:stretching", "one-side-at-a-time"], "not": []}
+{"q": "gardan mazboot karna ghar pe", "want": ["muscle:neck", "home-friendly"], "not": ["needs-gym"]}
+{"q": "pehelwan jaisi gardan", "want": ["muscle:neck"], "not": []}
+{"q": "gardan ki excercise batao", "want": ["muscle:neck"], "not": []}
+{"q": "foam roll my neck", "want": ["muscle:neck", "equipment:foam-roller", "stretch"], "not": []}
+{"q": "neck massage roller", "want": ["muscle:neck", "equipment:foam-roller", "stretch"], "not": []}
+{"q": "neck with resistance band", "want": ["muscle:neck", "equipment:bands"], "not": []}
+{"q": "4 way neck machine", "want": ["muscle:neck", "equipment:machine", "needs-gym"], "not": []}
+{"q": "wrestlers bridge", "want": ["muscle:neck", "advanced", "no-equipment"], "not": []}
+{"q": "neck bridges scare me, something else for neck", "want": ["muscle:neck", "beginner-friendly"], "not": ["advanced"]}
+{"q": "neck exersise at home", "want": ["muscle:neck", "home-friendly"], "not": []}
+{"q": "neck and traps day", "want": ["muscle:neck", "muscle:traps"], "not": []}
+{"q": "my collar size is 14 and I want 16", "want": ["muscle:neck"], "not": []}
+{"q": "slept wrong, can't turn my head", "want": ["muscle:neck", "stretch"], "not": []}
+{"q": "neck warm up before sparring", "want": ["muscle:neck", "warm-up"], "not": []}
+{"q": "seated neck stretch at my desk", "want": ["muscle:neck", "stretch", "category:stretching", "seated", "no-equipment"], "not": []}
+{"q": "neck mobilty", "want": ["muscle:neck", "pattern:mobility", "stretch"], "not": []}
+{"q": "strenghten neck after whiplash, go easy", "want": ["muscle:neck", "beginner-friendly", "low-impact"], "not": []}
+{"q": "chin tucks", "want": ["muscle:neck", "posture", "no-equipment"], "not": []}
+{"q": "neck strength, no harness", "want": ["muscle:neck"], "not": ["equipment:other"]}
+{"q": "football neck to prevent concussion", "want": ["muscle:neck"], "not": []}
+{"q": "abs without hip flexors", "want": ["muscle:abs", "crunch"], "not": ["muscle:hip-flexors"]}
+{"q": "core but hip flexors take over", "want": ["muscle:abs", "core-stability"], "not": ["muscle:hip-flexors"]}
+{"q": "lower abs not hip flexers", "want": ["lower-abs", "muscle:abs"], "not": ["muscle:hip-flexors"]}
+{"q": "abs karna hai par kulhe ke aage nahi lagna chahiye", "want": ["muscle:abs"], "not": ["muscle:hip-flexors"]}
+{"q": "hip flexors hurt, still want abs", "want": ["muscle:abs"], "not": ["muscle:hip-flexors"]}
+{"q": "quads without the hip flexors", "want": ["muscle:quads"], "not": ["muscle:hip-flexors"]}
+{"q": "traps not neck", "want": ["muscle:traps"], "not": ["muscle:neck"]}
+{"q": "shrugs but i don't want a thick neck", "want": ["pattern:shrug", "muscle:traps"], "not": ["muscle:neck"]}
+{"q": "traps witout straining neck", "want": ["muscle:traps"], "not": ["muscle:neck"]}
+{"q": "kandhe karne hai, gardan nahi", "want": ["muscle:shoulders"], "not": ["muscle:neck"]}

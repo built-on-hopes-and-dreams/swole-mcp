@@ -270,7 +270,6 @@
 {"q": "incline presses", "want": ["pattern:incline-press"], "not": []}
 {"q": "incline pressing", "want": ["pattern:incline-press"], "not": []}
 {"q": "inner chest", "want": ["muscle:chest"], "not": []}
-{"q": "inner thigh", "want": ["muscle:adductors"], "not": []}
 {"q": "inner thighs", "want": ["muscle:adductors"], "not": []}
 {"q": "interval", "want": ["category:cardio", "pattern:cardio"], "not": []}
 {"q": "intervals", "want": ["category:cardio", "pattern:cardio"], "not": []}
@@ -322,12 +321,10 @@
 {"q": "love handles", "want": ["muscle:obliques"], "not": []}
 {"q": "low back", "want": ["muscle:lower-back"], "not": []}
 {"q": "lower", "want": ["muscle:quads", "muscle:hamstrings", "muscle:glutes", "muscle:abductors", "muscle:adductors", "muscle:calves"], "not": []}
-{"q": "lower abs", "want": ["muscle:abs"], "not": []}
 {"q": "lower arm", "want": ["muscle:forearms"], "not": []}
 {"q": "lower arms", "want": ["muscle:forearms"], "not": []}
 {"q": "lower back", "want": ["muscle:lower-back"], "not": []}
 {"q": "lower body", "want": ["muscle:quads", "muscle:hamstrings", "muscle:glutes", "muscle:abductors", "muscle:adductors", "muscle:calves", "pattern:squat", "pattern:lunge", "pattern:hip-hinge", "pattern:hip-thrust", "pattern:knee-extension", "pattern:knee-flexion", "pattern:hip-abduction", "pattern:hip-adduction", "pattern:calf-raise"], "not": []}
-{"q": "lower chest", "want": ["muscle:chest"], "not": []}
 {"q": "lower day", "want": ["muscle:quads", "muscle:hamstrings", "muscle:glutes", "muscle:abductors", "muscle:adductors", "muscle:calves", "pattern:squat", "pattern:lunge", "pattern:hip-hinge", "pattern:hip-thrust", "pattern:knee-extension", "pattern:knee-flexion", "pattern:hip-abduction", "pattern:hip-adduction", "pattern:calf-raise"], "not": []}
 {"q": "lower leg", "want": ["muscle:calves", "muscle:shin"], "not": []}
 {"q": "lower legs", "want": ["muscle:calves", "muscle:shin"], "not": []}
@@ -598,7 +595,6 @@
 {"q": "upper body", "want": ["muscle:chest", "muscle:shoulders", "muscle:lats", "muscle:upper-back", "muscle:traps", "muscle:biceps", "muscle:triceps", "muscle:forearms"], "not": []}
 {"q": "upper chest", "want": ["muscle:chest", "pattern:incline-press"], "not": []}
 {"q": "upper day", "want": ["muscle:chest", "muscle:shoulders", "muscle:lats", "muscle:upper-back", "muscle:traps", "muscle:biceps", "muscle:triceps"], "not": []}
-{"q": "upper traps", "want": ["muscle:traps"], "not": []}
 {"q": "upright rowing", "want": ["pattern:upright-row"], "not": []}
 {"q": "v taper", "want": ["muscle:lats"], "not": []}
 {"q": "vertical press", "want": ["pattern:vertical-press"], "not": []}
@@ -641,3 +637,87 @@
 {"q": "yoga", "want": ["category:stretching", "pattern:mobility"], "not": []}
 {"q": "yoga ball", "want": ["equipment:exercise-ball"], "not": []}
 {"q": "yoke", "want": ["muscle:traps"], "not": []}
+{"q": "neck", "want": ["muscle:neck"], "not": []}
+{"q": "neck day", "want": ["muscle:neck"], "not": []}
+{"q": "neck workout", "want": ["muscle:neck"], "not": []}
+{"q": "neck exercises", "want": ["muscle:neck"], "not": []}
+{"q": "neck training", "want": ["muscle:neck"], "not": []}
+{"q": "neck muscles", "want": ["muscle:neck"], "not": []}
+{"q": "neck strength", "want": ["muscle:neck"], "not": []}
+{"q": "big neck", "want": ["muscle:neck"], "not": []}
+{"q": "scm", "want": ["muscle:neck"], "not": []}
+{"q": "sternocleidomastoid", "want": ["muscle:neck"], "not": []}
+{"q": "gardan", "want": ["muscle:neck"], "not": []}
+{"q": "gardan workout", "want": ["muscle:neck"], "not": []}
+{"q": "neck stretch", "want": ["muscle:neck", "category:stretching", "pattern:mobility"], "not": []}
+{"q": "hip flexor", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "hip flexors", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "psoas", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "iliopsoas", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "iliacus", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "psoas major", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "hip flexor workout", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "hip flexor exercises", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "front hip", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "hip flexor strength", "want": ["muscle:hip-flexors"], "not": []}
+{"q": "hip flexor stretch", "want": ["muscle:hip-flexors", "category:stretching", "pattern:mobility"], "not": []}
+{"q": "my workout", "want": [], "not": []}
+{"q": "exercises", "want": [], "not": []}
+{"q": "exercise", "want": [], "not": []}
+{"q": "show me something", "want": [], "not": []}
+{"q": "anything", "want": [], "not": []}
+{"q": "new exercise", "want": [], "not": []}
+{"q": "new exercises", "want": [], "not": []}
+{"q": "kuch bhi", "want": [], "not": []}
+{"q": "workout list", "want": [], "not": []}
+{"q": "workout", "want": [], "not": []}
+{"q": "workouts", "want": [], "not": []}
+{"q": "exercise list", "want": [], "not": []}
+{"q": "all exercises", "want": [], "not": []}
+{"q": "list of exercises", "want": [], "not": []}
+{"q": "show all", "want": [], "not": []}
+{"q": "show me exercises", "want": [], "not": []}
+{"q": "something new", "want": [], "not": []}
+{"q": "something different", "want": [], "not": []}
+{"q": "surprise me", "want": [], "not": []}
+{"q": "random", "want": [], "not": []}
+{"q": "random exercise", "want": [], "not": []}
+{"q": "pick one for me", "want": [], "not": []}
+{"q": "you choose", "want": [], "not": []}
+{"q": "what should i do", "want": [], "not": []}
+{"q": "what should i do today", "want": [], "not": []}
+{"q": "what to do today", "want": [], "not": []}
+{"q": "today's workout", "want": [], "not": []}
+{"q": "todays exercise", "want": [], "not": []}
+{"q": "next exercise", "want": [], "not": []}
+{"q": "give me an exercise", "want": [], "not": []}
+{"q": "give me a workout", "want": [], "not": []}
+{"q": "suggest something", "want": [], "not": []}
+{"q": "suggestions", "want": [], "not": []}
+{"q": "recommend something", "want": [], "not": []}
+{"q": "any exercise", "want": [], "not": []}
+{"q": "any ideas", "want": [], "not": []}
+{"q": "ideas", "want": [], "not": []}
+{"q": "i don't know", "want": [], "not": []}
+{"q": "idk", "want": [], "not": []}
+{"q": "not sure what to do", "want": [], "not": []}
+{"q": "help me choose", "want": [], "not": []}
+{"q": "bored, something else", "want": [], "not": []}
+{"q": "browse", "want": [], "not": []}
+{"q": "where do i start", "want": [], "not": []}
+{"q": "start", "want": [], "not": []}
+{"q": "training", "want": [], "not": []}
+{"q": "what's good", "want": [], "not": []}
+{"q": "kya karu", "want": [], "not": []}
+{"q": "kya karu aaj", "want": [], "not": []}
+{"q": "aaj kya karna hai", "want": [], "not": []}
+{"q": "kuch batao", "want": [], "not": []}
+{"q": "kuch naya", "want": [], "not": []}
+{"q": "koi bhi exercise", "want": [], "not": []}
+{"q": "exercise batao", "want": [], "not": []}
+{"q": "exercise dikhao", "want": [], "not": []}
+{"q": "koi exercise do", "want": [], "not": []}
+{"q": "sab exercise", "want": [], "not": []}
+{"q": "excercise", "want": [], "not": []}
+{"q": "exersises list", "want": [], "not": []}
+{"q": "add exercise", "want": [], "not": []}

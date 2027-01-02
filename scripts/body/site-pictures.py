@@ -40,7 +40,7 @@ SITES = {
     'waist_navel': dict(at=(0, .24), across=.46, tape=((0, .235, 0), (0, 1, 0)), of='oblique abdominis latissimus iliocostalis'),
     'hips': dict(at=(0, .06), across=.5, tape=((0, .045, 0), (0, 1, 0)), of=HIPS + ' ' + LEG, without=FOREARM),
     'upper_arm': dict(at=(.2, .46), across=.36, tape=((.2, .43, -.03), (-.13, 1, -.05)), of=ARM, one=True),
-    'forearm': dict(at=(.25, .23), across=.34, tape=((.25, .265, -.01), (-.13, 1, -.1)), of=FOREARM, one=True, without=LEG + ' ' + HIPS + ' oblique abdominis latissimus lumborum serratus thoracis quadratus'),
+    'forearm': dict(at=(.25, .23), across=.34, tape=((.25, .265, -.01), (-.13, 1, -.1)), of=FOREARM, one=True, without=LEG + ' ' + HIPS + ' psoas iliacus oblique abdominis latissimus lumborum serratus thoracis quadratus'),
     'thigh': dict(at=(.09, -.14), across=.44, tape=((.09, -.12, 0), (.06, 1, 0)), of=LEG, one=True, without=FOREARM),
     'calf': dict(at=(.1, -.5), across=.42, tape=((.1, -.455, -.04), (0, 1, .05)), of=CALF, one=True),
 }

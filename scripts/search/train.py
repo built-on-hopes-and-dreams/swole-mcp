@@ -3,7 +3,7 @@ Trains the small networks that read what a typed search means (ADR 0118, package
 wanted, which are to be left out, which words say so, and whether it is a name. All it learns from was written by a large
 language model and is in data/search/<library>/: traits.json (what can be asked for, and what each item was judged to be),
 examples.jsonl (searches with what they want and leave out), phrases.json (ways to say each trait, and sentences around them), asks.jsonl
-(broad asks in a word or two), and the names and searches of every item in the app's own file. It never reads practice.json, which the ranking is fitted on,
+(broad asks in a word or two, and ones for nothing in particular), and the names and searches of every item in the app's own file. It never reads practice.json, which the ranking is fitted on,
 nor intent-test.json, which nothing reads but the report.
 
   python3 -m pip install jax optax numpy regex
@@ -69,7 +69,7 @@ examples = [json.loads(x) for x in (DATA / 'examples.jsonl').read_text().splitli
 examples = [e for e in examples if e['want'] or e['not']]
 random.Random(7).shuffle(examples)
 kept, examples = examples[:200], examples[200:]
-# Broad asks in a word or two ("chest", "leg day"), and no more than they say.
+# Broad asks in a word or two ("chest", "leg day"), and no more than they say; "my workout" says nothing.
 asks = [json.loads(x) for x in (DATA / 'asks.jsonl').read_text().splitlines()] if (DATA / 'asks.jsonl').exists() else []
 frames = [[(s[1:-1], True) if s.startswith('{') else (s, False) for s in re.split(r'({\w+})', f) if s] for f in phrases['frames']]
 say = {t: phrases['say'][t] for t in traits}
@@ -127,11 +127,12 @@ def sample(r):
         e = r.choice(examples)
         words, want, leave, name = text_words(e['q']), e['want'], e['not'], 0
         says = [-1] * len(words)
-    elif kind < 0.52 and asks:
+    elif kind < 0.54 and asks:
         e = r.choice(asks)
         words, want, name = text_words(e['q']), e['want'], 0
-        says = [1] * len(words)
-    elif kind < 0.56:
+        # One that asks for nothing in particular has no word that does.
+        says = [1 if want else 0] * len(words)
+    elif kind < 0.58:
         want = [r.choice(traits)]
         words = text_words(r.choice(say[want[0]]))
         says = [1] * len(words)
