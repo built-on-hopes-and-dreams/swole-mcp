@@ -125,6 +125,7 @@ def slip(words, r):
     return words
 
 
+titles = {plain(n) for i in ids for n in names[i]}
 picked = random.Random(3).choices(ids, [use[i] for i in ids], k=200_000)
 
 
@@ -177,6 +178,9 @@ def sample(r):
                     more = text_words(r.choice(say[t]))
             words += more
             says += [tag] * len(more)
+        # Traits said one after another ("db chest") name nothing, unless something goes by just those words.
+        if item is None and other is None and ' '.join(words) not in titles:
+            name = 0
     if not words:
         return sample(r)
     if r.random() < 0.3:

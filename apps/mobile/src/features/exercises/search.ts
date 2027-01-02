@@ -164,6 +164,13 @@ const written = (e: LibraryExercise, s: LibrarySearches) => {
   const row = s.rows[e.id];
   return row?.of === titlesHash(e) ? row : undefined;
 };
+/**
+ * How far a muscle counts by its share alone (0) or by its place among the exercise's own muscles (1): a bench press
+ * is a chest exercise though it is also triceps and shoulders, and a fly is no more of one for training little else.
+ * Picked from 0, .5, .65, .8 and 1 by how the searches with known answers came out (`search:fit`).
+ */
+const MAIN = 0.65;
+
 /** Everything an exercise goes by: its name, its other names, and the searches written for it. */
 export const titlesOf = (e: LibraryExercise, s: LibrarySearches = librarySearches()): string[] => [e.name, ...e.aliases, ...(written(e, s)?.names ?? [])];
 
@@ -177,7 +184,7 @@ function* traitsOf(e: LibraryExercise, s: LibrarySearches, r: SearchReader): Gen
   };
   const shares = [...groupsOf(e)];
   const most = Math.max(...shares.map(([, x]) => x));
-  for (const [g, share] of shares) is(`muscle:${g}`, share / most);
+  for (const [g, share] of shares) is(`muscle:${g}`, share / most ** MAIN);
   for (const q of e.equipment) is(`equipment:${q}`);
   for (const c of e.categories) is(`category:${c}`);
   is(`pattern:${e.movementPattern}`);

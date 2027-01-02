@@ -124,7 +124,8 @@ export function nameness(asked: Pick<Asked, 'name'>, best: number, w: RankWeight
 /** An item's score, for how much of a name the search is. */
 export function scoreOf(e: Evidence, name: number, w: RankWeights): number {
   const text = e.typed + (e.own && e.typed > 0 ? w.own : 0) + w.use * e.use + w.source * e.source + w.also * e.fit - w.alsoNot * e.against;
-  const meant = e.fit + w.words * e.wanted + w.common * e.use - w.not * e.against - w.left * Math.max(0, e.left - w.leftFrom);
+  // Squared: what everybody does stands out from what many do.
+  const meant = e.fit + w.words * e.wanted + w.common * e.use ** 2 - w.not * e.against - w.left * Math.max(0, e.left - w.leftFrom);
   return name * text + (1 - name) * meant;
 }
 /** The share of the best score that is still listed. */

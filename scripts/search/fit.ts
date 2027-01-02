@@ -5,9 +5,11 @@
 // Fitted on: names and short forms (data/exercises/searches/fit.json, data/foods/golden.json), names with slips of a thumb in them,
 // what people mean (data/search/*/practice.json), and what a broad ask opens with (data/search/exercises/staples.json). Reported on sets that nothing is fitted or trained on: names (data/exercises/
 // searches/test.json, data/foods/searches-test.json) and meaning (data/search/*/intent-test.json).
+import { execFile } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { CATALOGUE_ACCOUNT, answers, rankFoods, rankWeightsSchema, type RankWeights } from '@swole/shared';
 import { foodSearches, weighFoodSearch } from '../../apps/mobile/src/data/foodSearch.ts';
 import type { LibraryExercise } from '../../apps/mobile/src/features/exercises/library.ts';
@@ -109,6 +111,8 @@ interface Score {
   /** Of the first five: how many are right, and how many break what was asked. */
   right5: number;
   broke5: number;
+  /** Of the first five, how many are right or as good as right, where that was said. */
+  fine5: number;
   /** How well the whole list matches the right answers, 0 to 1. */
   listed: number;
   length: number;
@@ -116,7 +120,7 @@ interface Score {
 type Ranked = readonly { x: Labelled; got: string[] }[];
 function scored(k: Kit, all: Ranked): Score {
   const n = all.length;
-  const s: Score = { first: 0, top3: 0, right5: 0, broke5: 0, listed: 0, length: 0 };
+  const s: Score = { first: 0, top3: 0, right5: 0, broke5: 0, fine5: 0, listed: 0, length: 0 };
   const lengths: number[] = [];
   for (const { x, got } of all) {
     const ids = got.map(k.same);
@@ -127,6 +131,7 @@ function scored(k: Kit, all: Ranked): Score {
     if (ids.slice(0, 3).some((id) => ok.has(id))) s.top3++;
     s.right5 += ids.slice(0, 5).filter((id) => ok.has(id)).length / 5 / n;
     s.broke5 += ids.slice(0, 5).filter((id) => wrong.has(id)).length / 5 / n;
+    s.fine5 += ids.slice(0, 5).filter((id) => good.has(id)).length / Math.min(5, good.size) / n;
     s.listed += (2 * ids.filter((id) => good.has(id)).length) / Math.max(1, ids.length + good.size) / n;
     lengths.push(ids.length);
   }
@@ -154,7 +159,10 @@ export function fittedOn(library: Library, k: Kit = kits[library]()) {
   return { names: kept(k.names), slips: k.titles.filter(([t]) => t.length > 5).filter((_, i) => i % 3 === 0).slice(0, 140).map(([t, id], i): Labelled => ({ q: slip(t, i + 11), ok: [id] })), meant: kept(meant(library, 'practice')), staples: kept(k.staples) };
 }
 
-function fit(library: Library, rounds: number): RankWeights {
+/** What a person ruled out is worse than what is only not meant, this many times over. */
+const RULED_OUT = 4;
+/** One climb from where the numbers stand, by the dice of `seed`; the best of several is kept. */
+function fit(library: Library, rounds: number, seed = 1): { w: RankWeights; best: number } {
   const k = kits[library]();
   const sets = fittedOn(library, k);
   const ready = (w: RankWeights) => Object.values(sets).map((set) => set.map((x) => ({ x, r: k.ready(x.q, w) })));
@@ -162,9 +170,9 @@ function fit(library: Library, rounds: number): RankWeights {
     at.reduce((sum, set) => {
       if (!set.length) return sum;
       const s = scored(k, set.map(({ x, r }) => ({ x, got: r.rank(w) })));
-      return sum + (s.first + s.top3 / 2) / set.length + (set[0]?.x.wrong ? s.right5 - s.broke5 : 0) + (set[0]?.x.kind === 'broad' ? s.right5 : 0);
+      return sum + (s.first + s.top3 / 2) / set.length + (set[0]?.x.wrong ? s.right5 - RULED_OUT * s.broke5 : 0) + (set[0]?.x.fine && set[0].x.kind !== 'broad' ? s.fine5 : 0) + (set[0]?.x.kind === 'broad' ? s.right5 : 0);
     }, 0);
-  const roll = dice(1);
+  const roll = dice(seed);
   let w: RankWeights = { ...k.weights };
   let at = ready(w);
   let best = worth(w, at);
@@ -189,9 +197,9 @@ function fit(library: Library, rounds: number): RankWeights {
   };
   w.near = list('near', 0);
   w.nearMeant = list('nearMeant', 2);
-  // Below what nothing answers: what tells this library's searches from the other's.
+  // Below what nothing answers: what tells this library's searches from the other's, and from words that ask for nothing.
   const mine = [...at[1]!, ...at[2]!].map(({ r }) => r);
-  const others = meant(library === 'foods' ? 'exercises' : 'foods', 'practice').map((x) => k.ready(x.q, w));
+  const others = [...meant(library === 'foods' ? 'exercises' : 'foods', 'practice').map((x) => x.q), ...json<string[]>('data/search/off-topic.json')].map((q) => k.ready(q, w));
   let clear = -1;
   for (let least = 0.2; least <= 0.95; least += 0.025)
     for (let leastMeant = 0.2; leastMeant <= 0.95; leastMeant += 0.05) {
@@ -200,7 +208,7 @@ function fit(library: Library, rounds: number): RankWeights {
       // An answer missed is a dead end; one too many is only a list nobody asked for.
       if (right >= 0.99 && right + silent > clear) [clear, w.least, w.leastMeant] = [right + silent, least, leastMeant];
     }
-  return rankWeightsSchema.parse(Object.fromEntries(Object.entries(w).map(([key, v]) => [key, Number(v.toPrecision(3))])));
+  return { w: rankWeightsSchema.parse(Object.fromEntries(Object.entries(w).map(([key, v]) => [key, Number(v.toPrecision(3))]))), best };
 }
 
 export function report(library: Library, last = false): Record<string, Score & { of: number; kinds: Record<string, string> }> {
@@ -210,19 +218,24 @@ export function report(library: Library, last = false): Record<string, Score & {
       const ranked = all.map((x) => ({ x, got: k.ready(x.q, k.weights).rank(k.weights) }));
       const kinds = Object.fromEntries([...new Set(all.map((x) => x.kind!))].map((kind) => [kind, ranked.filter((r) => r.x.kind === kind)]).map(([kind, of]) => [kind, `${scored(k, of as Ranked).first}/${scored(k, of as Ranked).top3} of ${of!.length}`]));
       const s = scored(k, ranked);
-      return [set, { ...s, right5: Math.round(s.right5 * 100) / 100, broke5: Math.round(s.broke5 * 100) / 100, listed: Math.round(s.listed * 100) / 100, of: all.length, kinds }];
+      return [set, { ...s, right5: Math.round(s.right5 * 100) / 100, fine5: Math.round(s.fine5 * 100) / 100, broke5: Math.round(s.broke5 * 100) / 100, listed: Math.round(s.listed * 100) / 100, of: all.length, kinds }];
     }),
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const [what, rounds] = process.argv.slice(2);
+async function main(): Promise<void> {
+  const [what, rounds, seed] = process.argv.slice(2);
   if (what === 'exercises' || what === 'foods') {
-    const w = fit(what, Number(rounds ?? 400));
-    const { file } = kits[what]();
-    const text = readFileSync(join(root, file), 'utf8');
-    writeFileSync(join(root, file), text.replace(/"weights": \{[^}]*\}/, `"weights": ${JSON.stringify(w)}`));
-    console.log(what, JSON.stringify(w), '\nnow: npm run search:fit -- report');
+    if (seed) console.log(JSON.stringify(fit(what, Number(rounds), Number(seed))));
+    else {
+      const climb = (n: number) => promisify(execFile)(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), what, rounds ?? '400', String(n)]).then(({ stdout }) => JSON.parse(stdout) as ReturnType<typeof fit>);
+      const [top] = (await Promise.all([1, 2, 3].map(climb))).sort((a, b) => b.best - a.best);
+      const { file } = kits[what]();
+      const text = readFileSync(join(root, file), 'utf8');
+      writeFileSync(join(root, file), text.replace(/"weights": \{[^}]*\}/, `"weights": ${JSON.stringify(top!.w)}`));
+      console.log(what, top!.best.toFixed(3), JSON.stringify(top!.w), '\nnow: npm run search:fit -- report');
+    }
   } else if (what === 'report') for (const l of ['exercises', 'foods'] as const) console.log(l, JSON.stringify(report(l, rounds === 'last'), null, 1));
   else throw new Error('search:fit -- exercises | foods | report [last]');
 }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) void main();
