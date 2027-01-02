@@ -16,7 +16,7 @@ import { TextButton } from '../../ui/TextButton';
 import { Body, Label } from '../../ui/Text';
 import { WeeksCard } from '../trends/WeeksCard';
 import { formatStat } from '../workout/format';
-import { LINES_UP_TO, lineOf, liftText, liftTrend, movedLift, relativeText, type LiftView } from './lifts';
+import { LINES_UP_TO, linesOf, liftText, liftTrend, movedLift, relativeText, type LiftView } from './lifts';
 
 const count = (n: number) => String(Math.round(n));
 
@@ -60,7 +60,7 @@ export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOp
         <NavList>
           {lifts.map((l) => {
             const { points: pts, relative: shares } = liftTrend(l, weeks);
-            const moved = movedLift(l, pts, units, lineOf(l, weeks));
+            const moved = movedLift(l, pts, units, linesOf(l, weeks));
             const last = pts[pts.length - 1];
             const relative = shares[shares.length - 1];
             return (

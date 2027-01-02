@@ -23,7 +23,7 @@ import { loadBody } from './load';
 import { bodyLooks, inkOf, paletteOf, type BodyScale } from './looks';
 import { createBodyRenderer } from './renderer';
 import { createScene, type Scene } from './scene';
-import { groupOf, tapped, type Selection } from './selection';
+import { tapped, type Selection } from './selection';
 import { stage } from './stage';
 
 const firstStart = createFirstStart(Storage);
@@ -157,10 +157,10 @@ function Live({ work, scale = 'work', selection, onSelect, height, label, failed
   const aim = useMemo(() => (at === null ? { zoom: 1, target: FRONT.target } : closeUp(at, width / height)), [at, width, height]);
   useEffect(() => scene.current?.look(aim), [aim]);
   // Chosen by name, it may be on the far side.
-  const byName = selection && !selection.spot ? groupOf(selection.chosen) : null;
+  const side = selection && !selection.spot ? sideOf(selection.chosen) : null;
   useEffect(() => {
-    if (byName) scene.current?.face(sideOf(byName));
-  }, [byName]);
+    if (side !== null) scene.current?.face(side);
+  }, [side, chosen]);
 
   const live = onStage && mesh !== null && width > 0;
   const close = () => {
@@ -222,6 +222,7 @@ function Live({ work, scale = 'work', selection, onSelect, height, label, failed
         { ...start, looks: painted.current },
       );
       scene.current.look(aim);
+      if (side !== null && kept.current === null) scene.current.face(side);
     } catch {
       fail();
     }

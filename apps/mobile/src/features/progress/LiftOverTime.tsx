@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { View } from 'react-native';
-import { dayNumber, isLine, keyOfDay, type CommandOutput, type ResolvedUnits, type Week } from '@swole/shared';
+import { dayNumber, keyOfDay, type CommandOutput, type ResolvedUnits, type Week } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { useCardWidth } from '../../ui/page';
@@ -10,7 +10,7 @@ import { Amount } from '../../ui/Amount';
 import { Body, Label } from '../../ui/Text';
 import { weightText } from '../body/format';
 import { dayTitle } from '../diet/days';
-import { inRange, liftText, lineOf, liftTrend, movedLift, onDays, relativeText, type LiftView } from './lifts';
+import { inRange, liftText, linesOf, liftTrend, movedLift, onDays, relativeText, type LiftView } from './lifts';
 
 /**
  * A lift over the range (B-5): its estimated 1-rep max, a dot for each day it was trained and the line through them, or through each week's best when there are many (tap for one day's), then, unless numbers are
@@ -29,9 +29,7 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, 
   const lastRel = shares[shares.length - 1];
   const hit = onDays(pts).find((p) => p.x === picked);
   if (!last) return <Body tone="muted">Not trained in these weeks</Body>;
-  const line = lineOf(l, weeks);
-  const moved = movedLift(l, bests, units, line);
-  const dated = line !== null && isLine(line) && line.held;
+  const moved = movedLift(l, bests, units, linesOf(l, weeks));
   return (
     <View style={{ gap: t.space.lg }}>
       <Card gap="md">
@@ -40,7 +38,7 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, 
             <Label>{hit ? dayTitle(keyOfDay(hit.x)) : 'Estimated 1-rep max'}</Label>
             <Amount value={liftText(l, hit ? hit.y : last.value, units)} />
           </View>
-          {moved ? <Label>{moved === 'No change' || dated ? moved : `${moved} in these weeks`}</Label> : null}
+          {moved ? <Label>{moved}</Label> : null}
         </View>
         <TimeChart
           width={width}

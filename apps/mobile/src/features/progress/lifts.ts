@@ -4,7 +4,7 @@
  * Each has its estimated 1-rep max per session from the same performance series the exercise page draws, in the unit
  * that exercise shows, and the body weight each workout used.
  */
-import { ONE_BY_ONE, addDays, compareInstants, dayNumber, exerciseSeries, isLine, liftLine, progressKind, relativeSeries, strengthPoints, type GlyphSlot, type LiftLine, type LiftPoint, type NoLine, type ResolvedUnits, type StrengthPoint, type Week, type Workout, type WorkoutExercise } from '@swole/shared';
+import { ONE_BY_ONE, addDays, compareInstants, dayNumber, exerciseSeries, isLine, liftLine, progressKind, relativeSeries, strengthSides, type GlyphSlot, type LiftLine, type LiftPoint, type NoLine, type ResolvedUnits, type BodySide, type StrengthPoint, type Week, type Workout, type WorkoutExercise } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { shortDate } from '../../lib/dates';
 import { dayOfAt } from '../body/format';
@@ -72,8 +72,8 @@ export interface LiftView {
   points: LiftPoint[];
   /** The same divided by the body weight that workout used (sessions without one left out). */
   relative: LiftPoint[];
-  /** Each day's best set that a trend may count, oldest first (`strengthPoints`). */
-  best: StrengthPoint[];
+  /** Each day's best set that a trend may count, oldest first, or each side's where it was logged by side (`strengthSides`). */
+  best: { side: BodySide | null; points: StrengthPoint[] }[];
 }
 
 /** One lift's series from the whole log (at least one workout), named as the library names it now, or as it was last logged if the library no longer has it. `massKg`: the body weight for a workout that has none of its own, as on the exercise page. */
@@ -83,7 +83,7 @@ export function liftView(id: string, workouts: readonly Workout[], library: Fact
   const mass = new Map(workouts.map((w) => [w.id, w.bodyMassKg ?? null]));
   const logged = [...workouts].sort((a, b) => compareInstants(b.startedAt, a.startedAt))[0]!.exercises.find((e) => e.exerciseId === id)!;
   const facts = lookupFacts(library);
-  const best = strengthPoints(
+  const best = strengthSides(
     workouts.map((w) => ({ day: dayOfAt(w.startedAt), workout: w })),
     id,
     (w) => ({ facts: (x) => ({ muscles: [], bodyFraction: facts(x)?.bodyFraction ?? 0 }), bodyMassKg: w.bodyMassKg ?? massKg, counted: library.counted() }),
@@ -134,24 +134,35 @@ export const onDays = (points: readonly LiftPoint[]) => points.map((p) => ({ x: 
 /** A lift's estimated 1-rep max in the unit its exercise shows. */
 export const liftText = (l: Pick<LiftView, 'display'>, kg: number, units: ResolvedUnits) => perfValueText('e1rm', kg, units, l);
 
-/** The lift's own line over the range (ADR 0122), which the muscles on the body are coloured by too, or why it has none. */
-export function lineOf(l: Pick<LiftView, 'best'>, weeks: readonly Week[]): LiftLine | NoLine | null {
+export type SideLine = { side: BodySide | null; line: LiftLine | NoLine };
+
+/** The lift's own lines over the range (ADR 0122), which the muscles on the body are coloured by too, or why it has none: one, or one a side. */
+export function linesOf(l: Pick<LiftView, 'best'>, weeks: readonly Week[]): SideLine[] {
   const [from, to] = [weeks[0]!.from, weeks[weeks.length - 1]!.to];
-  return liftLine(l.best.filter((p) => p.day >= from && p.day <= to), to);
+  return l.best.flatMap(({ side, points }) => {
+    const line = liftLine(points.filter((p) => p.day >= from && p.day <= to), to);
+    return line ? [{ side, line }] : [];
+  });
 }
 
+const by = (l: Pick<LiftView, 'display'>, kg: number, units: ResolvedUnits) => {
+  const text = liftText(l, Math.abs(kg), units);
+  return text === liftText(l, 0, units) ? 'No change' : `${kg > 0 ? '+' : '−'}${text}`;
+};
+
+/** How far a lift went along its line ("+6 kg"). */
+export const lineText = (l: Pick<LiftView, 'display'>, line: LiftLine, units: ResolvedUnits) => by(l, line.endKg - line.startKg, units);
+
 /**
- * How far it went along its line ("+6 kg"), so that it never says other than the body does; "+6 kg to 19 Dec" when the last workouts
- * were lower for less than a week, which the line leaves out. Until it has a line, from the first to the last of these; null with
- * fewer than two, and where only the last workouts were lower, which is no trend yet.
+ * How far it went along its lines, so that it never says other than the body does: "+6 kg"; "+6 kg to 19 Dec" when the last workouts
+ * were lower for less than a week, which the line leaves out; "Left +6 kg, right −2 kg". Until it has a line, from the first to the last
+ * of these; null with fewer than two, and where only the last workouts were lower, which is no trend yet.
  */
-export function movedLift(l: Pick<LiftView, 'display'>, points: readonly LiftPoint[], units: ResolvedUnits, line: LiftLine | NoLine | null = null): string | null {
-  const own = isLine(line) ? line : null;
-  if (!own && (points.length < 2 || (line && !isLine(line) && line.why === 'light'))) return null;
-  const by = own ? own.endKg - own.startKg : points[points.length - 1]!.value - points[0]!.value;
-  const text = liftText(l, Math.abs(by), units);
-  const moved = text === liftText(l, 0, units) ? 'No change' : `${by > 0 ? '+' : '−'}${text}`;
-  return own?.held ? `${moved} to ${shortDate(own.to)}` : moved;
+export function movedLift(l: Pick<LiftView, 'display'>, points: readonly LiftPoint[], units: ResolvedUnits, lines: readonly SideLine[] = []): string | null {
+  const said = lines.flatMap(({ side, line }) => (isLine(line) ? [{ side, text: line.held ? `${lineText(l, line, units)} to ${shortDate(line.to)}` : lineText(l, line, units) }] : []));
+  if (said.length) return said.map(({ side, text }, i) => (!side ? text : `${i ? side : side === 'left' ? 'Left' : 'Right'} ${text === 'No change' ? 'no change' : text}`)).join(', ');
+  if (points.length < 2 || lines.some(({ line }) => !isLine(line) && line.why === 'light')) return null;
+  return by(l, points[points.length - 1]!.value - points[0]!.value, units);
 }
 
 /** The largest text size at which a lift's row has room for its line. */

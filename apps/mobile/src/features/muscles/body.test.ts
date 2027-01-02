@@ -13,7 +13,7 @@ import { createFirstStart } from './firstStart';
 import { bodyLooks, heatOf, trendHeat } from './looks';
 import { musclesAt, musclesUnderFinger } from './pick';
 import { createScene } from './scene';
-import { tapped, type Selection } from './selection';
+import { tapped, type Chosen, type Selection } from './selection';
 import { createStage } from './stage';
 
 const bytes = new Uint8Array(readFileSync(join(import.meta.dirname, '../../../assets/body/body.bin')));
@@ -103,20 +103,26 @@ test('the hip flexors are met at the top of the thigh and the neck above the col
   for (const [x, y] of [[184, 28], [196, 38]] as const) assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, x, y, W, H, FRONT)[0]!)), 'neck');
 });
 
-test('a group chosen by its name is shown from the side it is seen best from', () => {
-  const seen = [0, Math.PI].map((turn) => {
+test('what is chosen by its name is shown from the side it is seen best from', () => {
+  const count = (yaw: number) => {
     const first = new Map<string, number>();
-    for (let x = 90; x < 290; x += 5) for (let y = 10; y < 390; y += 5) {
-      const hit = musclesAt(mesh, x, y, W, H, { ...FRONT, yaw: sideOf('chest') + turn })[0];
-      if (hit) first.set(topLevelGroupIdOf(slug(hit)), (first.get(topLevelGroupIdOf(slug(hit))) ?? 0) + 1);
+    for (let x = 90; x < 290; x += 4) for (let y = 10; y < 390; y += 4) {
+      const hit = musclesAt(mesh, x, y, W, H, { ...FRONT, yaw })[0];
+      if (hit) for (const k of new Set([slug(hit), topLevelGroupIdOf(slug(hit))])) first.set(k, (first.get(k) ?? 0) + 1);
     }
     return first;
-  });
-  for (const g of MUSCLE_TOP_LEVEL_GROUP_IDS) {
-    const [front, back] = seen.map((s) => s.get(g) ?? 0) as [number, number];
-    const behind = sideOf(g) > Math.PI;
-    if (0)     assert.ok(behind ? back >= front * 0.9 : front >= back * 0.9, `${g}: ${front} in front, ${back} behind`);
-  }
+  };
+  const [front, back] = [count(0.35), count(Math.PI + 0.35)];
+  // Seen through others from the wrong side (lower back, back of the neck), or with a part on each (shoulders: presses and raises train the front and side).
+  const judged = new Set(['lower-back', 'neck', 'shoulders']);
+  const check = (k: string, c: Chosen) => {
+    const [f, b] = [front.get(k) ?? 0, back.get(k) ?? 0];
+    const [here, there] = sideOf(c) > Math.PI ? [b, f] : [f, b];
+    // A sliver either way says nothing.
+    assert.ok(Math.max(f, b) < 12 || here >= there * 0.5, `${k}: ${f} in front, ${b} behind`);
+  };
+  for (const g of MUSCLE_TOP_LEVEL_GROUP_IDS) if (!judged.has(g)) check(g, { kind: 'group', id: g });
+  for (const m of MUSCLE_SLUGS) if (!judged.has(topLevelGroupIdOf(m)) || topLevelGroupIdOf(m) === 'shoulders') check(m, { kind: 'muscle', slug: m });
 });
 
 test('a fingertip that lands just beside an arm still takes it; one well beside the body takes nothing', () => {

@@ -18,7 +18,7 @@ import { paletteOf, trendHeat } from '../muscles/looks';
 import { MuscleBody } from '../muscles/MuscleBody';
 import { LayerChips, ScaleBar } from '../muscles/MuscleReadout';
 import { groupOf, named, wholeOf, type Selection } from '../muscles/selection';
-import { LINES_UP_TO, liftText, movedLift, type LiftView } from './lifts';
+import { LINES_UP_TO, liftText, lineText, type LiftView } from './lifts';
 import { TrendMark } from './TrendMark';
 
 /** Height of the body, px: as on Home. */
@@ -154,8 +154,7 @@ function Words({ side, reading }: { side: BodySide | null; reading: StrengthRead
 function LiftRow({ lift: l, side, line, units, onOpen }: { lift: LiftView; side: BodySide | null; line: LiftLine; units: ResolvedUnits; onOpen: (id: string) => void }) {
   const t = useTheme();
   const roomy = useWindowDimensions().fontScale <= LINES_UP_TO;
-  // Its dates stand above.
-  const moved = movedLift(l, [], units, { ...line, held: false })!;
+  const moved = lineText(l, line, units);
   const ends = `${liftText(l, line.startKg, units)} to ${liftText(l, line.endKg, units)}`;
   return (
     <NavRow

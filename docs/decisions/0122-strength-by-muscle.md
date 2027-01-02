@@ -12,7 +12,7 @@ A training log holds no measurement of one muscle. Muscle activity (EMG) gives n
 1. **A point** is a day's best estimated 1-rep max of one lift (Epley, as everywhere in the app). Different exercises are never compared.
 2. **A lift's line** is the median of the slopes between every two of its workouts (Theil and Sen), so that a light day or a wrong entry can't bend it. Past 12 workouts it goes by each week's best, as the Strength card already did.
 3. **How sure** the direction is follows from the scatter: the published one, and the user's own more and more as workouts come in. It gives the chance that the lift went up. **That chance is the colour**: 0 red, one half amber, 1 green, the same three in every light and every dark theme (`TREND_COLORS`), since a theme's warning colour may be orange.
-4. **A muscle** takes its lifts together, each by the part the muscle does in it and by how well its line is known. Where lifts go apart by more than their scatter, that counts as not knowing (DerSimonian and Laird 1986), so one up and one down is "No clear change". The two sides are apart where sets were logged by side.
+4. **A muscle** takes its lifts together, each by the part the muscle does in it and by how well its line is known. Where lifts go apart by more than their scatter, that counts as not knowing (DerSimonian and Laird 1986), so one up and one down is "No clear change". Where sets were logged by side, each side has its own line, on the body, in the rows and on the card ("Left +6 kg, right no change"); to the whole group both are one lift, no surer than the less sure of them.
 5. **Words** go with the colours, and a mark that differs by shape: "Stronger" and "Weaker" from 90%, "Probably" from 75%, else "No clear change".
 6. **The Strength card's "+5 kg" is the same line**, so the card and the body can't contradict each other. Until a lift has a line, the card still shows first to last.
 
@@ -28,7 +28,7 @@ A training log holds no measurement of one muscle. Muscle activity (EMG) gives n
 | Median of slopes | 95.5% as sharp as least squares | Sen 1968 |
 
 **Judgement, not measurement:**
-- 3 workouts at least: two points always make a line; the third is the first that can disagree.
+- 3 workouts at least: two points always make a line; the third is the first that can disagree. Where the last ones are left out (next point) two may remain; how little that tells is in the chance itself.
 - A drop counts only as far as it was there before the last 7 days: strength doesn't go in a week, and a light week is normal. The line then ends before them, and the card says to which day. This makes the reading slower to turn red, and lean a little towards "probably stronger" when nothing changed.
 - A muscle group counts for a lift when it does at least an even part of it, by the exercise's muscle shares, which a large language model wrote (ADR 0083, 0120). So a bench press speaks for the chest and not for the triceps. One trained only besides stays grey, and a tap says in which lifts it helps. Inside a group that counts, every part the lift works has its colour, by how much: a log can't tell one head from the next.
 
@@ -37,12 +37,12 @@ A training log holds no measurement of one muscle. Muscle activity (EMG) gives n
 
 | | 4 weeks | 12 weeks |
 | --- | --- | --- |
-| Nothing changed | Stronger 5%, probably 18%; Weaker 1%, probably 6% | 4%, 15%; 2%, 8% |
-| Nothing changed, a light last week | Weaker 3%, probably 12% | 4%, 14% |
-| +1% a week | Stronger 19%, probably 33% | Stronger 97% |
-| −1% a week | Weaker 8%, probably 16% | Weaker 89% |
-| +2% a week | Stronger 45%, probably 35% | Stronger 100% |
-| −2% a week | Weaker 19%, probably 30% | Weaker 100% |
+| Nothing changed | Stronger 7%, probably 20%; Weaker 1%, probably 6% | 5%, 15%; 2%, 10% |
+| Nothing changed, a light last week | Weaker 5%, probably 14% | 3%, 15% |
+| +1% a week | Stronger 21%, probably 35% | Stronger 97% |
+| −1% a week | Weaker 4%, probably 19% | Weaker 91% |
+| +2% a week | Stronger 49%, probably 34% | Stronger 100% |
+| −2% a week | Weaker 21%, probably 30% | Weaker 100% |
 
 Four weeks are too few to see a small change, and about 3 in 10 muscles that stand still get a "probably" or more: the price of saying anything at 75%.
 

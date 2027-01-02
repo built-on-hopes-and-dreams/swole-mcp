@@ -151,6 +151,26 @@ test('three workouts can show a fall as well as a rise', () => {
   assert.ok(down.groups.get('chest')!.up < 0.25);
 });
 
+test('a fall seen at every workout is no light week, however close together', () => {
+  const go = (by: number) => liftLine([15, 11, 8, 4, 0].map((ago, i) => pt(ago, 100 + by * i)), T);
+  const [down, up] = [go(-3), go(3)];
+  assert.ok(isLine(down) && isLine(up) && down.change < 0 && up.change > 0);
+});
+
+test('both sides of a lift are one lift to its group: no surer than either, and a side each goes its way', () => {
+  const sets = (l: number, r: number): SetOf[] => [[{ load: l, reps: 5 }, 'left'], [{ load: r, reps: 5 }, 'right']];
+  const same = muscleStrength([27, 20, 13, 6, 0].map((ago, i) => session(ago, { pullup: sets(20 + i, 20 + i) })), ctx, LAST(T));
+  const lat = same.muscles.get('latissimus-dorsi')!;
+  assert.ok(Math.abs(same.groups.get('lats')!.up - lat.left!.up) < 1e-9, `${same.groups.get('lats')!.up} and ${lat.left!.up}`);
+  assert.deepEqual(same.groups.get('lats')!.lifts.map((l) => l.side), ['left', 'right']);
+  const apart = muscleStrength([27, 20, 13, 6, 0].map((ago, i) => session(ago, { curl: sets(20 + 2 * i, 28 - 2 * i) })), ctx, LAST(T));
+  assert.equal(verdictOf(apart.groups.get('biceps')!.up), 'unclear');
+});
+
+test('a lift that is only lower lately promises no day', () => {
+  assert.equal(muscleStrength([20, 13, 0].map((ago, i) => session(ago, { bench: [[{ load: [100, 100, 80][i]!, reps: 5 }]] })), ctx, LAST(T)).first, null);
+});
+
 test('a first day is never promised from a workout that will have left the range', () => {
   assert.equal(muscleStrength([session(27, { bench: [[{ load: 100, reps: 5 }]] })], ctx, LAST(T)).first, null);
   assert.equal(muscleStrength([session(27, { bench: [[{ load: 100, reps: 5 }]] })], ctx, LAST(T, 84)).first, addDays(T, 1));

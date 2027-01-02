@@ -69,6 +69,12 @@ export function strengthPoints(sessions: readonly { day: DateKey; workout: Worko
   return [...best.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
 
+/** A lift's points for its lines: one line, or one a side where it was logged by side. */
+export function strengthSides(sessions: readonly { day: DateKey; workout: Workout }[], exerciseId: string, ctx: (w: Workout) => StatContext): { side: BodySide | null; points: StrengthPoint[] }[] {
+  const sided = sessions.some((s) => s.workout.exercises.some((e) => e.exerciseId === exerciseId && e.sets.some((x) => x.doneAt && (x.type === 'left' || x.type === 'right'))));
+  return (sided ? (['left', 'right'] as const) : [null]).map((side) => ({ side, points: strengthPoints(sessions, exerciseId, ctx, side) }));
+}
+
 /** More workouts than this and the line goes by each week's best, so light days between heavy ones don't hide where it goes. */
 export const ONE_BY_ONE = 12;
 export function thinned<P extends { day: DateKey; kg: number }>(points: readonly P[], to: DateKey): P[] {
@@ -116,10 +122,11 @@ export function liftLine(points: readonly StrengthPoint[], today: DateKey): Lift
   const whole = lineThrough(points, today);
   if (!whole) return none('few');
   if (whole.change >= 0) return whole;
-  // The whole line is long enough, so without its last week it may be that much shorter and one workout less. Two that rose before
-  // a whole that fell say nothing yet.
-  const before = lineThrough(points.filter((p) => dayNumber(last.day) - dayNumber(p.day) >= STRENGTH.lightDays), today, { days: STRENGTH.minDays - STRENGTH.lightDays, workouts: STRENGTH.minWorkouts - 1 });
-  if (!before || (before.workouts < STRENGTH.minWorkouts && before.change >= 0)) return none('light');
+  // The whole line is long enough, so without its last days it may be shorter, down to two workouts: how sure that leaves it is in its
+  // spread. Where it is too short for a line of its own and doesn't fall, only the last workouts are lower.
+  const before = lineThrough(points.filter((p) => dayNumber(last.day) - dayNumber(p.day) >= STRENGTH.lightDays), today, { days: 1, workouts: 2 });
+  const own = before !== null && before.workouts >= STRENGTH.minWorkouts && dayNumber(before.to) - dayNumber(before.from) >= STRENGTH.minDays - STRENGTH.lightDays;
+  if (!before || (!own && before.change >= 0)) return none('light');
   // The same fall all along is the whole line's; one that the last days made steeper is what it was before them.
   return before.perDay > whole.perDay + 1e-9 ? { ...before, held: true } : whole;
 }
@@ -199,20 +206,29 @@ export function verdictOf(up: number): Verdict {
  * than their scatter explains, the difference between them counts as not knowing (DerSimonian and Laird 1986): one up and one down is
  * no clear change, however sure each is.
  */
-export function readingOf(parts: readonly LiftPart[], noise: { variance: number; df: number }): StrengthReading | null {
-  if (!parts.length) return null;
-  const sum = (f: (p: LiftPart) => number) => parts.reduce((a, p) => a + f(p), 0);
-  const own = (p: LiftPart) => noise.variance * p.line.spread;
-  const exact = sum((p) => 1 / own(p));
-  const even = sum((p) => p.line.change / own(p)) / exact;
-  const strayed = sum((p) => (p.line.change - even) ** 2 / own(p));
-  const room = exact - sum((p) => 1 / own(p) ** 2) / exact;
-  const apart = room > 0 ? Math.max(0, (strayed - (parts.length - 1)) / room) : 0;
-  const weight = (p: LiftPart) => p.share / (own(p) + apart);
+export function readingOf(lifts: readonly LiftPart[], noise: { variance: number; df: number }): StrengthReading | null {
+  if (!lifts.length) return null;
+  // Both sides of a lift are one lift, done in the same workouts: their mean, and no surer than the less sure of them.
+  const parts = [...new Set(lifts.map((l) => l.exerciseId))].map((id) => {
+    const sides = lifts.filter((l) => l.exerciseId === id).map((l) => ({ share: l.share, change: l.line.change, own: noise.variance * l.line.spread }));
+    return { share: sides[0]!.share, change: sides.reduce((a, x) => a + x.change, 0) / sides.length, own: Math.max(...sides.map((x) => x.own)) + between(sides) };
+  });
+  const apart = between(parts);
+  const sum = (f: (p: (typeof parts)[number]) => number) => parts.reduce((a, p) => a + f(p), 0);
+  const weight = (p: (typeof parts)[number]) => p.share / (p.own + apart);
   const all = sum(weight);
-  const change = sum((p) => weight(p) * p.line.change) / all;
-  const variance = sum((p) => weight(p) ** 2 * (own(p) + apart)) / all ** 2;
-  return { up: studentTCdf(change / Math.sqrt(variance), noise.df), change: Math.expm1(change), lifts: [...parts].sort((a, b) => b.share - a.share || a.exerciseId.localeCompare(b.exerciseId)) };
+  const change = sum((p) => weight(p) * p.change) / all;
+  const variance = sum((p) => weight(p) ** 2 * (p.own + apart)) / all ** 2;
+  return { up: studentTCdf(change / Math.sqrt(variance), noise.df), change: Math.expm1(change), lifts: [...lifts].sort((a, b) => b.share - a.share || a.exerciseId.localeCompare(b.exerciseId)) };
+}
+
+/** How far changes lie from each other beyond what their own variance explains, as a variance (DerSimonian and Laird). */
+function between(parts: readonly { change: number; own: number }[]): number {
+  const sum = (f: (p: { change: number; own: number }) => number) => parts.reduce((a, p) => a + f(p), 0);
+  const exact = sum((p) => 1 / p.own);
+  const even = sum((p) => p.change / p.own) / exact;
+  const room = exact - sum((p) => 1 / p.own ** 2) / exact;
+  return room > 0 ? Math.max(0, (sum((p) => (p.change - even) ** 2 / p.own) - (parts.length - 1)) / room) : 0;
 }
 
 /** Those that do at least an even part among `shares`: what is trained in passing says nothing of itself. */
@@ -271,13 +287,11 @@ export function muscleStrength(sessions: readonly { day: DateKey; workout: Worko
     const main = mainMuscles(facts(exerciseId)?.muscles ?? []);
     const points = strengthPoints(sessions, exerciseId, ctx);
     if (!points.length || !main.groups.size) return [];
-    const sided = sessions.some((s) => s.workout.exercises.some((e) => e.exerciseId === exerciseId && e.sets.some((x) => x.doneAt && (x.type === 'left' || x.type === 'right'))));
-    const of = (side: BodySide | null) => {
-      const own = side ? strengthPoints(sessions, exerciseId, ctx, side) : points;
-      const line = liftLine(own, today);
-      return line ? [{ side, line }] : [];
-    };
-    return [{ exerciseId, main, points, sides: sided ? [...of('left'), ...of('right')] : of(null) }];
+    const sides = strengthSides(sessions, exerciseId, ctx).flatMap((x) => {
+      const line = liftLine(x.points, today);
+      return line ? [{ side: x.side, line }] : [];
+    });
+    return [{ exerciseId, main, points, sides }];
   });
   type Lift = (typeof lifts)[number];
   const noise = noiseOf(lifts.flatMap((l) => l.sides.flatMap(({ line }) => (isLine(line) ? [line] : []))));
@@ -307,7 +321,8 @@ export function muscleStrength(sessions: readonly { day: DateKey; workout: Worko
     const sides = { left: side('left'), right: side('right') };
     if (sides.left || sides.right) out.muscles.set(m, sides);
   }
-  if (!out.groups.size) out.first = firstDay(lifts.map((l) => l.points.map((p) => p.day)), range);
+  // One that has the workouts already, and is only lower lately or long ago, waits for more than a day.
+  if (!out.groups.size && lifts.every((l) => l.sides.every(({ line }) => !isLine(line) && line.why === 'few'))) out.first = firstDay(lifts.map((l) => l.points.map((p) => p.day)), range);
   return out;
 }
 
