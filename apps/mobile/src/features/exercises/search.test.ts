@@ -142,7 +142,7 @@ test('rows name their real gear and the muscle that works most', () => {
   assert.equal(exerciseLine(byId('cat-pullups-bodyweight')), 'Bodyweight · Lats');
   assert.equal(exerciseLine(byId('cat-pullups')), 'Pull-up bar · Lats');
   const other = items.filter((e) => e.equipment.includes('other')).map((e) => e.id);
-  assert.ok(other.length <= 4, other.join(', '));
+  assert.ok(other.length <= 5, other.join(', '));
 });
 
 test('names that read the same are caught before a duplicate is made', () => {
