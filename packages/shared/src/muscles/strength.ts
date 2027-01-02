@@ -222,7 +222,7 @@ function mainOf<K>(shares: ReadonlyMap<K, number>): Map<K, number> {
   return new Map(worked.filter(([, v]) => v >= even - 1e-6));
 }
 
-/** The groups a lift says something about, and in each the muscles, with their part of the lift; `passing`, those it trains besides. */
+/** The groups a lift says something about, and the muscles it works in each, with their part of the lift; `passing`, those it trains besides. */
 export function mainMuscles(muscles: readonly { slug: string; share: number }[]): { groups: Map<string, number>; leaves: Map<MuscleSlug, number>; passing: string[] } {
   const leaves = new Map<MuscleSlug, number>();
   const groups = new Map<string, number>();
@@ -235,8 +235,8 @@ export function mainMuscles(muscles: readonly { slug: string; share: number }[])
     }
   }
   const mainGroups = mainOf(groups);
-  const mainLeaves = new Map<MuscleSlug, number>();
-  for (const g of mainGroups.keys()) for (const [id, v] of mainOf(new Map([...leaves].filter(([slug]) => topLevelGroupIdOf(slug) === g)))) mainLeaves.set(id, v);
+  // A log can't tell one head of a muscle from the next, so within its group each counts as far as the lift works it.
+  const mainLeaves = new Map([...leaves].filter(([slug, v]) => v > 0 && mainGroups.has(topLevelGroupIdOf(slug))));
   return { groups: mainGroups, leaves: mainLeaves, passing: [...new Set<string>([...groups.keys(), ...leaves.keys()])].filter((k) => !mainGroups.has(k) && !mainLeaves.has(k as MuscleSlug)) };
 }
 

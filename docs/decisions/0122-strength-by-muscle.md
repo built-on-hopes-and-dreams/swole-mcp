@@ -30,7 +30,7 @@ A training log holds no measurement of one muscle. Muscle activity (EMG) gives n
 **Judgement, not measurement:**
 - 3 workouts at least: two points always make a line; the third is the first that can disagree.
 - A drop counts only as far as it was there before the last 7 days: strength doesn't go in a week, and a light week is normal. The line then ends before them, and the card says to which day. This makes the reading slower to turn red, and lean a little towards "probably stronger" when nothing changed.
-- A muscle counts for a lift when it does at least an even part of it, by the exercise's muscle shares, which a large language model wrote (ADR 0083, 0120). So a bench press speaks for the chest and not for the triceps. One trained only besides stays grey, and a tap says in which lifts it helps.
+- A muscle group counts for a lift when it does at least an even part of it, by the exercise's muscle shares, which a large language model wrote (ADR 0083, 0120). So a bench press speaks for the chest and not for the triceps. One trained only besides stays grey, and a tap says in which lifts it helps. Inside a group that counts, every part the lift works has its colour, by how much: a log can't tell one head from the next.
 
 ## Checked on made-up training
 600 people each, five lifts of which two train the muscle, twice a week, estimates 5% apart from day to day.

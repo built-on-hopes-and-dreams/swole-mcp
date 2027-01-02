@@ -104,6 +104,8 @@ test('a lift speaks for the muscles that do an even part of it or more', () => {
   const m = mainMuscles(facts.bench!.muscles);
   assert.deepEqual([...m.groups.keys()], ['chest']);
   assert.ok(m.leaves.has('mid-chest') && m.leaves.size === 1);
+  const incline = mainMuscles([{ slug: 'upper-chest', share: 0.5 }, { slug: 'mid-chest', share: 0.1 }, { slug: 'front-delt', share: 0.4 }]);
+  assert.deepEqual([...incline.leaves.keys()].sort(), ['mid-chest', 'upper-chest'], 'every part of a main group that it works, by how much');
   assert.deepEqual([...mainMuscles([{ slug: 'quads', share: 0.5 }, { slug: 'glutes', share: 0.5 }]).groups.keys()].sort(), ['glutes', 'quads']);
 });
 

@@ -6,7 +6,7 @@ import { useIsFocused } from 'expo-router';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { leavesOfGroup, NO_WORK, muscleSlugLabel, totalWork, type MuscleSlug, type SideWork } from '@swole/shared';
+import { muscleSlugLabel, type MuscleSlug, type SideWork } from '@swole/shared';
 import { haptic } from '../../lib/haptics';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
@@ -17,6 +17,7 @@ import { TextButton } from '../../ui/TextButton';
 import { PageMovesContext, useInView } from '../../ui/inView';
 import type { BodyMesh } from './bodyFile';
 import { FRONT, closeUp, type BodyView } from './camera';
+import { facing, sideOf } from './facing';
 import { createFirstStart } from './firstStart';
 import { loadBody } from './load';
 import { bodyLooks, inkOf, paletteOf, type BodyScale } from './looks';
@@ -158,8 +159,8 @@ function Live({ work, scale = 'work', selection, onSelect, height, label, failed
   // Chosen by name, it may be on the far side.
   const byName = selection && !selection.spot ? groupOf(selection.chosen) : null;
   useEffect(() => {
-    if (byName && mesh) scene.current?.face(facing(mesh, new Map(leavesOfGroup(byName).map((slug) => [slug, { left: 1, right: 1 }]))));
-  }, [byName, mesh]);
+    if (byName) scene.current?.face(sideOf(byName));
+  }, [byName]);
 
   const live = onStage && mesh !== null && width > 0;
   const close = () => {
@@ -307,12 +308,4 @@ function Live({ work, scale = 'work', selection, onSelect, height, label, failed
       </View>
     </View>
   );
-}
-
-/** It opens on the side that did more of the work, a little turned so it reads as a solid body. */
-export function facing(mesh: BodyMesh, work: ReadonlyMap<MuscleSlug, SideWork>): number {
-  const TILT = 0.35;
-  let front = 0;
-  for (const m of mesh.muscles) front += totalWork(work.get(m.slug) ?? NO_WORK) * Math.sign(m.box[2]! + m.box[5]!);
-  return front < 0 ? Math.PI + TILT : TILT;
 }

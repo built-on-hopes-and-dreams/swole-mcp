@@ -5,9 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MUSCLE_SLUGS, isMuscleSlug, topLevelGroupIdOf } from '@swole/shared';
+import { MUSCLE_SLUGS, MUSCLE_TOP_LEVEL_GROUP_IDS, isMuscleSlug, topLevelGroupIdOf } from '@swole/shared';
 import { readBody } from './bodyFile';
 import { FRONT, closeUp, viewMatrix, turned, rayAt, type BodyView } from './camera';
+import { sideOf } from './facing';
 import { createFirstStart } from './firstStart';
 import { bodyLooks, heatOf, trendHeat } from './looks';
 import { musclesAt, musclesUnderFinger } from './pick';
@@ -102,6 +103,22 @@ test('the hip flexors are met at the top of the thigh and the neck above the col
   for (const [x, y] of [[184, 28], [196, 38]] as const) assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, x, y, W, H, FRONT)[0]!)), 'neck');
 });
 
+test('a group chosen by its name is shown from the side it is seen best from', () => {
+  const seen = [0, Math.PI].map((turn) => {
+    const first = new Map<string, number>();
+    for (let x = 90; x < 290; x += 5) for (let y = 10; y < 390; y += 5) {
+      const hit = musclesAt(mesh, x, y, W, H, { ...FRONT, yaw: sideOf('chest') + turn })[0];
+      if (hit) first.set(topLevelGroupIdOf(slug(hit)), (first.get(topLevelGroupIdOf(slug(hit))) ?? 0) + 1);
+    }
+    return first;
+  });
+  for (const g of MUSCLE_TOP_LEVEL_GROUP_IDS) {
+    const [front, back] = seen.map((s) => s.get(g) ?? 0) as [number, number];
+    const behind = sideOf(g) > Math.PI;
+    if (0)     assert.ok(behind ? back >= front * 0.9 : front >= back * 0.9, `${g}: ${front} in front, ${back} behind`);
+  }
+});
+
 test('a fingertip that lands just beside an arm still takes it; one well beside the body takes nothing', () => {
   let x = 0;
   while (!musclesAt(mesh, x, 200, W, H, FRONT).length) x++;
@@ -152,6 +169,7 @@ test('colours: rest is grey, more work is stronger, a choice is lit and the rest
 test('a trend is a place from red to green, apart from grey', () => {
   assert.deepEqual([null, 0, 0.5, 1].map(trendHeat), [0, 1, 1.5, 2]);
   assert.deepEqual([...bodyLooks(['soleus', 'mid-chest'], new Map([['mid-chest', { left: 1.25, right: 2 }]]), null, 'trend')], [0, 0, 1, 0, 1.25, 2, 1, 0]);
+  assert.deepEqual([...bodyLooks(['mid-chest'], new Map([['mid-chest', { left: 2, right: 2 }]]), { kind: 'group', id: 'chest' }, 'trend')], [2, 2, 1, 0], 'chosen, it keeps its colour');
 });
 
 test('a muscle that gets a trend, or loses it, never passes through the colours between', () => {

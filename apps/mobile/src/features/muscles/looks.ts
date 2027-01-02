@@ -52,7 +52,7 @@ export function heatOf(value: number, most: number): number {
 
 export const slugsOf = (c: Chosen): ReadonlySet<MuscleSlug> => new Set(c.kind === 'muscle' ? [c.slug] : leavesOfGroup(c.id));
 
-/** The renderer's table for `slugs` (the mesh's order): each half's strength, how solid, and whether it is chosen. A trend's values are `trendHeat`'s own. */
+/** The renderer's table for `slugs` (the mesh's order): each half's strength, how solid, and whether it is chosen. A trend's values are `trendHeat`'s own, and keep their colour when chosen: it is what the choice is about. */
 export function bodyLooks(slugs: readonly MuscleSlug[], work: ReadonlyMap<MuscleSlug, SideWork>, chosen: Chosen | null, scale: BodyScale = 'work'): Float32Array {
   const most = Math.max(0, ...[...work.values()].flatMap((w) => [w.left, w.right]));
   const on = chosen ? slugsOf(chosen) : null;
@@ -61,7 +61,7 @@ export function bodyLooks(slugs: readonly MuscleSlug[], work: ReadonlyMap<Muscle
     const w = work.get(slug) ?? NO_WORK;
     const isOn = on?.has(slug) ?? false;
     const heat = (v: number) => (scale === 'trend' ? v : heatOf(v, most));
-    looks.set([heat(w.left), heat(w.right), !on || isOn ? 1 : SEEN_THROUGH, isOn ? 1 : 0], i * 4);
+    looks.set([heat(w.left), heat(w.right), !on || isOn ? 1 : SEEN_THROUGH, isOn && scale === 'work' ? 1 : 0], i * 4);
   });
   return looks;
 }
