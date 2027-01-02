@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, NEWCOMER } from './lifter.mjs';
-import { H, W, drag, find, go, like, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
+import { H, W, drag, find, go, like, picture, scrollTo, seen, sh, tap, type, use, wait } from './phone.mjs';
 import { timerSheet } from './timer-sheet.mjs';
 
 const HOUR = 3_600_000;
@@ -71,12 +71,44 @@ async function planner() {
   await m.push(['create_routine', { name: 'Push pull legs', timeZone: 'UTC', startDate: day(21), endDate: day(-56), reminder: { time: '07:00' }, schedule: { kind: 'weekly', days: { [on(0)]: ids.Push, [on(1)]: ids.Pull, [on(3)]: ids.Legs, [on(5)]: ids.Push } } }]);
 }
 
+/** A day of raises for the hip flexors and a day for the neck. */
+async function deep() {
+  const { member } = await import('./member.mjs');
+  const m = await member(LIFTER, 'token?grant_type=password');
+  await m.push(lift(0.4, 'Hips and neck', [['cat-hanging-leg-raise', sets(5, { reps: 15 })], ['cat-knee-hip-raise-on-parallel-bars', sets(5, { reps: 15 })], ['cat-lying-face-up-plate-neck-resistance', sets(6, { load: 10, reps: 20 })], ['cat-lying-face-down-plate-neck-resistance', sets(6, { load: 10, reps: 20 })]]));
+}
+
+const YEAR = { email: 'twelve-weeks@swole.test', password: 'Weeks-check-1', username: 'twelveweeks', name: 'Twelve Weeks' };
+const WEEK = { email: 'one-week@swole.test', password: 'Week-check-1', username: 'oneweek', name: 'One Week' };
+const jitter = (i) => [0, 1, -1, 0.5, -0.5, 1, 0][i % 7];
+/** Twelve weeks: pressing and squats climb, curls and pulldowns fall, shoulders stay where they are, calves began last week, leg curls by side. */
+async function twelve() {
+  const { newMember } = await import('./member.mjs');
+  const m = await newMember(YEAR);
+  for (let w = 11; w >= 0; w--) {
+    const i = 11 - w;
+    const j = jitter(i);
+    await m.push(lift(w * 7 + 5.3, 'Push', [['cat-barbell-incline-bench-press-medium-grip', sets(3, { load: 50 + i * 1.25 + j, reps: 8 })], ['cat-barbell-shoulder-press', sets(3, { load: 45 + j * 1.25, reps: 8 })], ['cat-triceps-pushdown', sets(3, { load: 24 + i * 0.25 + j, reps: 12 })]]));
+    await m.push(lift(w * 7 + 3.3, 'Pull', [['cat-lat-pulldown', sets(3, { load: 66 - i * 0.75 + j, reps: 10 })], ['cat-barbell-curl', sets(3, { load: 34 - i * 0.75 + j / 2, reps: 10 })]]));
+    await m.push(lift(w * 7 + 1.3, 'Legs', [['cat-squat', sets(3, { load: 90 + i * 2.5 + j * 2, reps: 5 })], ...(w < 1 ? [['cat-standing-barbell-calf-raise', sets(3, { load: 60, reps: 12 })]] : [])]));
+  }
+}
+async function week() {
+  const { newMember } = await import('./member.mjs');
+  const m = await newMember(WEEK);
+  await m.push(lift(5.3, 'Push', [['cat-barbell-incline-bench-press-medium-grip', sets(3, { load: 50, reps: 8 })], ['cat-barbell-shoulder-press', sets(3, { load: 40, reps: 8 })]]));
+  await m.push(lift(3.3, 'Pull', [['cat-lat-pulldown', sets(3, { load: 50, reps: 10 })], ['cat-barbell-curl', sets(3, { load: 25, reps: 10 })]]));
+  await m.push(lift(1.3, 'Push', [['cat-barbell-incline-bench-press-medium-grip', sets(3, { load: 52.5, reps: 8 })]]));
+}
+
 async function put(what) {
   const { member, newMember } = await import('./member.mjs');
   if (what === 'lifter') await plenty();
   else if (what === 'uneven') await uneven();
   else if (what === 'foods') await foods();
   else if (what === 'planner') await planner();
+  else if (what === 'twelve') await twelve();
+  else if (what === 'week') await week();
   else if (what === 'newcomer') await newMember(NEWCOMER);
   else if (what === 'little') {
     const m = await member(NEWCOMER, 'token?grant_type=password');
@@ -129,122 +161,76 @@ const home = async () => {
   await wait(1200);
 };
 
-log('planner');
-// As tall as the user's phone, not the emulator's, and as wide: 360 dp.
+log('twelve');
+log('week');
 sh('wm', 'size', '1080x2340');
+const section = async (name) => {
+  go('/progress');
+  await wait(2500);
+  await scrollTo(/^Strength by muscle/, 0.3, 0.25);
+  await shot(name, 6000);
+};
 await use(async () => {
-  await size('480', '1.0');
-  await part('Home', async () => {
-    await home();
-    await find(/^Start Push$/, { ms: 60_000 });
-    await shot('home-top');
-    await scrollTo(/^Planned$/, 0.3, 0.7);
-    await shot('home-calendar');
-    const ahead = seen().find(like(/, workout planned/) );
-    const later = seen().filter(like(/no workout, workout planned/)).find((n) => !n.says.startsWith('Today')) ?? ahead;
-    tap(later);
-    await shot('home-planned-day');
-    const logged = seen().filter(like(/[1-9] workouts?,.*food/)).at(-1);
-    if (logged) tap(logged);
-    await wait(800);
-    drag(W * 0.06, H * 0.6, W * 0.06, H * 0.4, 500);
-    await shot('home-logged-day');
-    await scrollTo(/^Share of the work by region/, 0.3, 0.92);
-    await shot('home-radar', 6000);
-  });
-  await part('the preview', async () => {
-    await home();
-    tap(await find(/^Start Push$/));
-    await find(/^Start workout$/);
-    await shot('preview', 2500);
-    if (seen().some(like(/^End$/))) faults.push('opening the preview started a workout');
-    await back();
-    if (!seen().some(like(/^Start Push$/))) faults.push('back from the preview is not Home with nothing started');
-  });
-  await part('starting', async () => {
-    tap(await find(/^Start another workout$/));
-    await find(/^Empty workout$/);
-    await shot('start-another');
-    await back();
-  });
-  await part('a routine', async () => {
-    go('/library/routines');
-    tap(await find(/^Push pull legs$/));
-    await shot('routine-page', 2500);
-    drag(W * 0.06, H * 0.7, W * 0.06, H * 0.35, 500);
-    await shot('routine-page-2');
-    tap(await scrollTo(/^Edit$/, -0.3));
-    await find(/^Repeats/);
-    await shot('routine-edit', 2000);
-    drag(W * 0.06, H * 0.7, W * 0.06, H * 0.3, 500);
-    await shot('routine-edit-2');
-    drag(W * 0.06, H * 0.7, W * 0.06, H * 0.3, 500);
-    await shot('routine-edit-3');
-    await back();
-  });
-  await part('lists of their own', async () => {
-    for (const [name, path] of [['templates', '/library/templates'], ['timers', '/workout/timers'], ['library', '/library']]) {
-      go(path);
-      await shot(name, 2500);
-    }
-  });
-  await part('themes', async () => {
-    go('/profile/themes');
-    await find(/^Volt$/);
-    await shot('themes');
-    drag(W * 0.06, H * 0.7, W * 0.06, H * 0.2, 500);
-    await shot('themes-2');
-    for (const name of ['Obsidian', 'Atlas']) {
-      await theme(name);
-      await home();
-      await shot(`${name}-home`);
-      await scrollTo(/^Planned$/, 0.3, 0.8);
-      await shot(`${name}-calendar`);
-      await scrollTo(/^Share of the work by region/, 0.3, 0.92);
-      await shot(`${name}-body`, 6000);
-      go('/progress');
-      await shot(`${name}-progress`, 4000);
-      go('/lifestyle');
-      await shot(`${name}-lifestyle`, 4000);
-    }
-  });
-  await part('a workout', async () => {
-    await home();
-    tap(await find(/^Start Push$/));
-    tap(await find(/^Start workout$/));
-    await find(/^End$/, { ms: 60_000 });
+  await size('450', '1.0');
+  await part('one week', async () => {
+    await theme('Atlas');
+    await section('week');
+    const b = seen().find((n) => /^3D body/.test(n.says));
+    tap({ ...b, x: (b.x0 + b.x1) / 2 + 30, y: b.y0 + (b.y1 - b.y0) * 0.2 });
     await wait(2500);
-    tap(await find(/^Set 1 done$/));
-    await shot('Atlas-workout', 2500);
-    const cell = seen().find((n) => n.kind.includes('EditText') && /^\d/.test(n.text));
-    if (cell) tap(cell);
-    await shot('Atlas-keypad', 2000);
-    await back();
-    await theme('Obsidian');
-    go('/workout/active');
-    await shot('Obsidian-workout', 3000);
-    await theme('Volt');
+    await shot('week-chest');
+    drag(W * 0.02, H * 0.7, W * 0.02, H * 0.35, 500);
+    await shot('week-chest-why', 2000);
   });
-  await part('the timer', async () => {
-    const cut = await timerSheet();
-    faults.push(...cut);
+}, WEEK);
+sh('pm', 'clear', 'com.swolemcp.app');
+await use(async () => {
+  await size('450', '1.0');
+  const chip = async (name, label) => {
+    tap(await scrollTo(label, 0.3, 0.8));
+    await shot(name, 2500);
+    drag(W * 0.02, H * 0.75, W * 0.02, H * 0.35, 500);
+    await shot(`${name}-why`, 2000);
+  };
+  await part('twelve weeks', async () => {
+    await theme('Atlas');
+    go('/progress');
+    await shot('many-top', 2500);
+    await scrollTo(/^Strength by muscle/, 0.3, 0.25);
+    await shot('many', 6000);
+    tap(await find(/^Turn the body around$/));
+    await shot('many-back', 3000);
+    await chip('many-biceps', /^Biceps,/);
+    await chip('many-chest', /^Chest,/);
+    tap(await find(/^Barbell Incline.*workouts/));
+    await shot('many-lift', 3000);
+    go('/exercise/cat-barbell-curl');
+    await wait(2000);
   });
-  await part('narrow, with large text', async () => {
+  await part('four weeks', async () => {
+    go('/progress');
+    await wait(1500);
+    for (let k = 0; k < 8; k++) drag(W * 0.02, H * 0.3, W * 0.02, H * 0.85, 200);
+    tap(await find(/^4 weeks$/));
+    await scrollTo(/^Strength by muscle/, 0.3, 0.25);
+    await shot('many-4-weeks', 6000);
+    const whole = seen().find(like(/^Whole body$/));
+    if (whole) tap(whole);
+    await shot('many-4-weeks-whole', 2500);
+    go('/progress');
+    await wait(1200);
+    for (let k = 0; k < 8; k++) drag(W * 0.02, H * 0.3, W * 0.02, H * 0.85, 200);
+    tap(await find(/^12 weeks$/));
+  });
+  for (const name of ['Matcha', 'Ronin', 'Riptide'])
+    await part(name, async () => {
+      await theme(name);
+      await section(`many-${name.toLowerCase()}`);
+    });
+  await part('large text', async () => {
     await size('540', '1.3');
-    await home();
-    await shot('narrow-home');
-    await scrollTo(/^Planned$/, 0.3, 0.8);
-    await shot('narrow-calendar');
-    await scrollTo(/^Share of the work by region/, 0.3, 0.95);
-    await shot('narrow-radar', 6000);
-    go('/library/routines');
-    tap(await find(/^Push pull legs$/));
-    await shot('narrow-routine', 2500);
-    tap(await scrollTo(/^Edit$/, 0.3));
-    await find(/^Repeats/);
-    await scrollTo(/^Legs, /, 0.3);
-    await shot('narrow-week');
+    await section('many-large');
+    await chip('many-large-chest', /^Chest,/);
   });
   console.log(faults.length ? `FAULTS:\n${faults.join('\n')}` : 'no faults');
-  if (faults.length) throw new Error('see FAULTS');
-});
+}, YEAR);
