@@ -20,7 +20,7 @@ Sentences written by another model and kept out of training, with the foods that
 | | sentences right | foods right | nothing found at all | time |
 | --- | --- | --- | --- | --- |
 | Build 14, 160 sentences | 10 | 37 | 52 | 6 s each |
-| This, the same 160 | 136 | 144 | | |
+| This, the same 160 | 135 | 143 | | |
 | This, 120 more, measured once at the end | 86 | 94 | | |
 
 The 160 were read after the first training, to see what was missing; the 120 never were. Weakest on both: long dictated sentences and lists of many foods.
