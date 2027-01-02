@@ -10,6 +10,8 @@ export * from './orchid.ts';
 export * from './ronin.ts';
 export * from './obsidian.ts';
 export * from './atlas.ts';
+export * from './riptide.ts';
+export * from './matcha.ts';
 export * from './units.ts';
 export * from './metrics.ts';
 export * from './profile.ts';

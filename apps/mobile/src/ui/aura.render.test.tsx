@@ -4,9 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contrastRatio, mixColor } from '@swole/shared';
 import { atlas } from '../theme/atlas';
+import { matcha } from '../theme/matcha';
 import { obsidian } from '../theme/obsidian';
 import { orchid } from '../theme/orchid';
 import { ronin } from '../theme/ronin';
+import { riptide } from '../theme/riptide';
 import { slate } from '../theme/slate';
 import { volt } from '../theme/volt';
 import { auraLook } from './energy';
@@ -14,7 +16,7 @@ import { auraLook } from './energy';
 /** The most of a corner's light that falls under a small word on the dashboard's card at 360 dp; its figures can lie nearer. */
 const UNDER_WORDS = 0.3;
 
-for (const t of [volt, slate, orchid, ronin, obsidian, atlas]) {
+for (const t of [volt, slate, orchid, ronin, obsidian, atlas, riptide, matcha]) {
   test(`${t.name}: words, plus and minus are readable over the strongest of its colours`, () => {
     const { wash, corner } = t.effects.aura;
     for (const color of t.colors.aura) {
