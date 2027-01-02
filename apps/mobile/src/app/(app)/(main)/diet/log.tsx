@@ -202,6 +202,7 @@ export default function LogFood() {
         )}
         <PageList
           style={{ flex: 1 }}
+          of={q}
           data={items}
           keyExtractor={(i) => i.key}
           contentContainerStyle={{ gap: t.space.lg }}

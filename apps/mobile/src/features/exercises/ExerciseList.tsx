@@ -145,6 +145,7 @@ export function ExerciseList({
   }, [found, all, filters, ctx, mode]);
 
   const set = <K extends keyof ExerciseFilters>(k: K, v: ExerciseFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
+  const asked = useMemo(() => JSON.stringify([typed, filters]), [typed, filters]);
   const extras = useMemo(() => extraFilters(filters), [filters]);
   // The list catches up a moment after the typing: fade the old results so they never pass for the new ones.
   const stale = q !== query;
@@ -190,6 +191,7 @@ export function ExerciseList({
         ) : null}
       </View>
       <PageList
+        of={asked}
         data={items}
         keyExtractor={(i) => i.key}
         keyboardDismissMode="on-drag"

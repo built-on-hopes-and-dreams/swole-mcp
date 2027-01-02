@@ -127,6 +127,9 @@ await use(async () => {
         picture(picked);
         const { button, top } = await bar(/^\d+ foods, /);
         expect(button.y1 < H * 0.8, `${picked}: the bar did not rise with the keyboard`);
+        // The list had been scrolled for the search before: another search starts at its first result.
+        const head = seen().find(like(/^Results$/));
+        expect(head && head.y0 > H * 0.1 && head.y1 > head.y0, `${picked}: the list does not start at its first result`);
         let within = reach(top).length;
         // With large text on a narrow phone there is room for part of a row: a slide of the finger brings one between.
         if (!within && slides) {

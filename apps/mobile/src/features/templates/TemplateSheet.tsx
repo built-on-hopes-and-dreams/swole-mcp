@@ -60,6 +60,7 @@ export function TemplateSheet({ kicker, title, head, templates: live, picked, no
       {long ? (
         <PageList
           style={{ flex: 1 }}
+          of={words.join(' ')}
           data={found}
           keyExtractor={(x) => x.id}
           renderItem={({ item }) => row(item)}
