@@ -57,7 +57,9 @@ await use(async () => {
   await shot('home-after', 6000);
   drag(W * 0.02, H * 0.7, W * 0.02, H * 0.2, 400);
   await shot('home-after-calendar', 2500);
-  go('/profile/swolegpt');
+  go('/profile');
+  await wait(2500);
+  tap(await scrollTo(/^SwoleGPT$/, 0.2));
   tap(await find(/^Undo the import$/));
   await shot('undo-asked');
   tap(await find(/^Take it back$/));
