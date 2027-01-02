@@ -102,6 +102,36 @@ export class TraitTable {
     for (let i = 0; i < out.length; i++) if (out[i]! > 0) out[i] = (out[i]! * by) / this.many[i]! ** w.many;
     return out;
   }
+  /** How much of trait `b` the items with trait `a` have, on average. */
+  private shared(a: number, b: number): number {
+    const [x, y] = [this.by.get(a), this.by.get(b)];
+    if (!x || !y) return 0;
+    const has = new Map(y.at.map((i, k) => [i, y.has[k]!]));
+    return x.at.reduce((sum, i) => sum + (has.get(i) ?? 0), 0) / x.at.length;
+  }
+  /**
+   * As `fit`, where each of the traits `apart` is enough by itself ("chest and triceps" is a day of both, not only what trains both at
+   * once): what fits each of them best stands side by side, and beside what fits them all. A wanted trait that is mostly found with one of them counts for that one.
+   */
+  either(want: Float32Array, apart: readonly number[], w: Pick<RankWeights, 'many'>): Float32Array {
+    if (apart.length < 2) return this.fit(want, w);
+    const out = new Float32Array(this.size);
+    for (const m of apart) {
+      const alone = want.slice();
+      for (let t = 0; t < want.length; t++) {
+        if (want[t]! <= NOTHING || t === m) continue;
+        if (apart.includes(t) || apart.some((o) => o !== m && this.shared(t, o) > 2 * this.shared(t, m))) alone[t] = 0;
+      }
+      const fit = this.fit(alone, w);
+      const top = fit.reduce((a, b) => Math.max(a, b), 0) || 1;
+      for (let i = 0; i < out.length; i++) out[i] = Math.max(out[i]!, fit[i]! / top);
+    }
+    // Doing several at once is no fault where several are asked for.
+    const all = this.fit(want, { many: 0 });
+    const most = all.reduce((a, b) => Math.max(a, b), 0) || 1;
+    const sure = Math.max(...apart.map((t) => want[t]!));
+    return out.map((x, i) => sure * Math.max(x, all[i]! / most));
+  }
   /** Of each item, the surest of the traits to be left out that it has. */
   against(not: Float32Array): Float32Array {
     const out = new Float32Array(this.size);
@@ -124,8 +154,7 @@ export function nameness(asked: Pick<Asked, 'name'>, best: number, w: RankWeight
 /** An item's score, for how much of a name the search is. */
 export function scoreOf(e: Evidence, name: number, w: RankWeights): number {
   const text = e.typed + (e.own && e.typed > 0 ? w.own : 0) + w.use * e.use + w.source * e.source + w.also * e.fit - w.alsoNot * e.against;
-  // Squared: what everybody does stands out from what many do.
-  const meant = e.fit + w.words * e.wanted + w.common * e.use ** 2 - w.not * e.against - w.left * Math.max(0, e.left - w.leftFrom);
+  const meant = e.fit + w.words * e.wanted + w.common * e.use - w.not * e.against - w.left * Math.max(0, e.left - w.leftFrom);
   return name * text + (1 - name) * meant;
 }
 /** The share of the best score that is still listed. */

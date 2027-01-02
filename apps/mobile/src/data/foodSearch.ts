@@ -197,7 +197,7 @@ export function weighFoodSearch(
   const wanted = asked.wanted === query ? like : index.find(asked.wanted, weights);
   // What has all of what was typed, then the most alike.
   for (const i of topOf(like.match.map((m, i) => m + like.whole[i]!), WRITTEN)) ids.add(known[i]!);
-  for (const i of topOf(fit.map((f, i) => (f > 0 ? f + weights.words * wanted.match[i]! + weights.common * (rows[known[i]!]!.use / 5) ** 2 - weights.not * against[i]! : 0)), WRITTEN)) ids.add(known[i]!);
+  for (const i of topOf(fit.map((f, i) => (f > 0 ? f + weights.words * wanted.match[i]! + (weights.common * rows[known[i]!]!.use) / 5 - weights.not * against[i]! : 0)), WRITTEN)) ids.add(known[i]!);
   // One or two letters are half the table: the foods people eat stand for it until there is a third.
   const words = query.trim().length < 3 && ids.size >= WRITTEN ? null : wordQuery(asked.wanted);
   if (words) add('food_search', 'bm25(food_search, 0, 10, 6)', words);

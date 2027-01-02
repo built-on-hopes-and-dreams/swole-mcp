@@ -203,7 +203,7 @@ function placeOf(r: SearchReader): ReadonlyMap<string, number> {
 interface Kit {
   index: TextIndex;
   traits: TraitTable;
-  /** How commonly lifters do each, 0 to 1. */
+  /** How commonly lifters do each, 0 to 1; squared, so that what everybody does stands out from what many do. */
   use: Float32Array;
 }
 const kits = new WeakMap<readonly LibraryExercise[], WeakMap<LibrarySearches['rows'], Kit>>();
@@ -212,7 +212,7 @@ function kitOf(items: readonly LibraryExercise[], s: LibrarySearches, r: SearchR
   let made = kits.get(items);
   if (!made) kits.set(items, (made = new WeakMap()));
   let kit = made.get(s.rows);
-  if (!kit) made.set(s.rows, (kit = { index: createTextIndex(items.map((e) => titlesOf(e, s))), traits: new TraitTable(items.length, (i) => traitsOf(items[i]!, s, r)), use: Float32Array.from(items, (e) => (written(e, s)?.use ?? 0) / 5) }));
+  if (!kit) made.set(s.rows, (kit = { index: createTextIndex(items.map((e) => titlesOf(e, s))), traits: new TraitTable(items.length, (i) => traitsOf(items[i]!, s, r)), use: Float32Array.from(items, (e) => ((written(e, s)?.use ?? 0) / 5) ** 2) }));
   return kit;
 }
 /** Gets the library ready before anyone types, in parts, so the first letter doesn't wait for all of it. */
@@ -246,7 +246,8 @@ export function weigh(items: readonly LibraryExercise[], query: string, w: Pick<
   const typed = index.find(query, w);
   const wanted = asked.wanted === query ? typed : index.find(asked.wanted, w);
   const left = asked.left ? index.find(asked.left, w, false) : null;
-  const fit = traits.fit(asked.want, w);
+  // Each muscle that is more likely wanted than not.
+  const fit = traits.either(asked.want, [...asked.want.keys()].filter((t) => asked.want[t]! >= 0.5 && r.traits[t]!.startsWith('muscle:')), w);
   const against = traits.against(asked.not);
   return {
     asked,
@@ -277,7 +278,8 @@ export function rankExercises(items: readonly LibraryExercise[], x: Weighed, fil
     // What you do or made counts as much as what every lifter does.
     const seen = e.custom || yours > 0 ? { ...x.of(i), use: 1 } : x.of(i);
     const all = x.whole(i);
-    const score = scoreOf(seen, name, weights);
+    // Nobody could teach the reader the names you make up: how alike yours is says by itself that it was named.
+    const score = scoreOf(seen, e.custom ? Math.max(name, seen.typed) : name, weights);
     top = Math.max(top, score);
     if (!passes(e, filters, ctx)) continue;
     named ||= all && seen.own;
