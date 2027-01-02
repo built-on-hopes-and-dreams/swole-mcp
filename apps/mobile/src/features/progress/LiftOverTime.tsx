@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { View } from 'react-native';
-import { dayNumber, keyOfDay, type CommandOutput, type ResolvedUnits, type Week } from '@swole/shared';
+import { dayNumber, isLine, keyOfDay, type CommandOutput, type ResolvedUnits, type Week } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { useCardWidth } from '../../ui/page';
@@ -29,7 +29,9 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, 
   const lastRel = shares[shares.length - 1];
   const hit = onDays(pts).find((p) => p.x === picked);
   if (!last) return <Body tone="muted">Not trained in these weeks</Body>;
-  const moved = movedLift(l, bests, units, lineOf(l, weeks));
+  const line = lineOf(l, weeks);
+  const moved = movedLift(l, bests, units, line);
+  const dated = line !== null && isLine(line) && line.held;
   return (
     <View style={{ gap: t.space.lg }}>
       <Card gap="md">
@@ -38,7 +40,7 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, 
             <Label>{hit ? dayTitle(keyOfDay(hit.x)) : 'Estimated 1-rep max'}</Label>
             <Amount value={liftText(l, hit ? hit.y : last.value, units)} />
           </View>
-          {moved ? <Label>{moved === 'No change' ? moved : `${moved} in these weeks`}</Label> : null}
+          {moved ? <Label>{moved === 'No change' || dated ? moved : `${moved} in these weeks`}</Label> : null}
         </View>
         <TimeChart
           width={width}

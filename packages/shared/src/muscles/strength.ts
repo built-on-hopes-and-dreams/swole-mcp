@@ -20,7 +20,7 @@ export const STRENGTH = {
   freshDays: 28,
   /** A week of lighter training is no loss of strength, which holds for about four: a drop counts once it was there before the last 7 days. */
   lightDays: 7,
-  /** The formulas were tested up to 20 reps (Whisenant 2003, Reynolds 2006). */
+  /** The formulas were tested up to 20 reps (Whisenant 2003, Reynolds 2006). The app's estimate (`e1rmKg`) stops rising at 12. */
   maxReps: 20,
   /** How much Epley estimates of one person's lift differ within 14 days: SD of ln(1RM), 135,730 comparisons (Marzagao 2026). */
   noise: 0.1026,
@@ -95,6 +95,8 @@ export interface LiftLine {
   endKg: number;
   /** The estimates it runs through, kg, oldest first. */
   course: number[];
+  /** It ends before the last workouts, which were lower for less than a week. */
+  held: boolean;
   /** What its workouts strayed from it, and over how many free ones: for the noise that all lifts share. */
   strayed: number;
   free: number;
@@ -114,11 +116,12 @@ export function liftLine(points: readonly StrengthPoint[], today: DateKey): Lift
   const whole = lineThrough(points, today);
   if (!whole) return none('few');
   if (whole.change >= 0) return whole;
-  // Without its last week a line may be that much shorter: the whole one is long enough.
-  const before = lineThrough(points.filter((p) => dayNumber(last.day) - dayNumber(p.day) >= STRENGTH.lightDays), today, STRENGTH.minDays - STRENGTH.lightDays);
-  if (!before) return none('light');
+  // The whole line is long enough, so without its last week it may be that much shorter and one workout less. Two that rose before
+  // a whole that fell say nothing yet.
+  const before = lineThrough(points.filter((p) => dayNumber(last.day) - dayNumber(p.day) >= STRENGTH.lightDays), today, { days: STRENGTH.minDays - STRENGTH.lightDays, workouts: STRENGTH.minWorkouts - 1 });
+  if (!before || (before.workouts < STRENGTH.minWorkouts && before.change >= 0)) return none('light');
   // The same fall all along is the whole line's; one that the last days made steeper is what it was before them.
-  return before.perDay > whole.perDay + 1e-9 ? before : whole;
+  return before.perDay > whole.perDay + 1e-9 ? { ...before, held: true } : whole;
 }
 
 /** The median of the slopes between every two workouts (Theil and Sen), ln(kg) a day: a deload week or a wrong entry can't pull it. */
@@ -127,13 +130,13 @@ function slopeOf(points: readonly StrengthPoint[]): number {
   return median(slopes);
 }
 
-function lineThrough(all: readonly StrengthPoint[], today: DateKey, minDays: number = STRENGTH.minDays): LiftLine | null {
+function lineThrough(all: readonly StrengthPoint[], today: DateKey, least: { days: number; workouts: number } = { days: STRENGTH.minDays, workouts: STRENGTH.minWorkouts }): LiftLine | null {
   const points = thinned(all, today);
   const first = points[0];
   const last = points[points.length - 1];
   if (!first || !last) return null;
   const days = dayNumber(last.day) - dayNumber(first.day);
-  if (points.length < STRENGTH.minWorkouts || days < minDays) return null;
+  if (points.length < least.workouts || days < least.days) return null;
   const xs = points.map((p) => dayNumber(p.day) - dayNumber(first.day));
   const ys = points.map((p) => Math.log(p.kg));
   const slope = slopeOf(points);
@@ -150,6 +153,7 @@ function lineThrough(all: readonly StrengthPoint[], today: DateKey, minDays: num
     startKg: Math.exp(start),
     endKg: Math.exp(start + slope * days),
     course: points.map((p) => p.kg),
+    held: false,
     strayed: ys.reduce((a, y, i) => a + ((y - start - slope * xs[i]!) / loose[i]!) ** 2, 0),
     free: points.length - 2,
     spread: (days ** 2 * xs.reduce((a, x, i) => a + ((x - mx) * loose[i]!) ** 2, 0)) / sxx ** 2 / STRENGTH.efficiency,
@@ -167,6 +171,8 @@ export function noiseOf(lines: readonly LiftLine[]): { variance: number; df: num
 
 export interface LiftPart {
   exerciseId: string;
+  /** The side it is the line of, where the lift was logged by side. */
+  side: BodySide | null;
   /** The part of the lift's work that the muscle does (0–1). */
   share: number;
   line: LiftLine;
@@ -188,13 +194,24 @@ export function verdictOf(up: number): Verdict {
   return up >= STRENGTH.likely ? 'likely up' : down >= STRENGTH.likely ? 'likely down' : 'unclear';
 }
 
-/** Several lifts as one: each counts by the part the muscle does in it and by how well its line is known. */
+/**
+ * Several lifts as one: each counts by the part the muscle does in it and by how well its line is known. Where lifts go apart by more
+ * than their scatter explains, the difference between them counts as not knowing (DerSimonian and Laird 1986): one up and one down is
+ * no clear change, however sure each is.
+ */
 export function readingOf(parts: readonly LiftPart[], noise: { variance: number; df: number }): StrengthReading | null {
   if (!parts.length) return null;
-  const weights = parts.map((p) => p.share / (noise.variance * p.line.spread));
-  const all = weights.reduce((a, b) => a + b, 0);
-  const change = parts.reduce((a, p, i) => a + weights[i]! * p.line.change, 0) / all;
-  const variance = parts.reduce((a, p, i) => a + weights[i]! ** 2 * noise.variance * p.line.spread, 0) / all ** 2;
+  const sum = (f: (p: LiftPart) => number) => parts.reduce((a, p) => a + f(p), 0);
+  const own = (p: LiftPart) => noise.variance * p.line.spread;
+  const exact = sum((p) => 1 / own(p));
+  const even = sum((p) => p.line.change / own(p)) / exact;
+  const strayed = sum((p) => (p.line.change - even) ** 2 / own(p));
+  const room = exact - sum((p) => 1 / own(p) ** 2) / exact;
+  const apart = room > 0 ? Math.max(0, (strayed - (parts.length - 1)) / room) : 0;
+  const weight = (p: LiftPart) => p.share / (own(p) + apart);
+  const all = sum(weight);
+  const change = sum((p) => weight(p) * p.line.change) / all;
+  const variance = sum((p) => weight(p) ** 2 * (own(p) + apart)) / all ** 2;
   return { up: studentTCdf(change / Math.sqrt(variance), noise.df), change: Math.expm1(change), lifts: [...parts].sort((a, b) => b.share - a.share || a.exerciseId.localeCompare(b.exerciseId)) };
 }
 
@@ -205,8 +222,8 @@ function mainOf<K>(shares: ReadonlyMap<K, number>): Map<K, number> {
   return new Map(worked.filter(([, v]) => v >= even - 1e-6));
 }
 
-/** The groups a lift says something about, and in each the muscles, with their part of the lift. */
-export function mainMuscles(muscles: readonly { slug: string; share: number }[]): { groups: Map<string, number>; leaves: Map<MuscleSlug, number> } {
+/** The groups a lift says something about, and in each the muscles, with their part of the lift; `passing`, those it trains besides. */
+export function mainMuscles(muscles: readonly { slug: string; share: number }[]): { groups: Map<string, number>; leaves: Map<MuscleSlug, number>; passing: string[] } {
   const leaves = new Map<MuscleSlug, number>();
   const groups = new Map<string, number>();
   for (const m of muscles) {
@@ -220,12 +237,13 @@ export function mainMuscles(muscles: readonly { slug: string; share: number }[])
   const mainGroups = mainOf(groups);
   const mainLeaves = new Map<MuscleSlug, number>();
   for (const g of mainGroups.keys()) for (const [id, v] of mainOf(new Map([...leaves].filter(([slug]) => topLevelGroupIdOf(slug) === g)))) mainLeaves.set(id, v);
-  return { groups: mainGroups, leaves: mainLeaves };
+  return { groups: mainGroups, leaves: mainLeaves, passing: [...new Set<string>([...groups.keys(), ...leaves.keys()])].filter((k) => !mainGroups.has(k) && !mainLeaves.has(k as MuscleSlug)) };
 }
 
-/** A lift that trains a muscle but has no line yet. */
+/** A lift that trains a muscle but has no line yet, on one side or (null) at all. */
 export interface Waiting extends NoLine {
   exerciseId: string;
+  side: BodySide | null;
 }
 
 export interface MuscleStrength {
@@ -235,62 +253,77 @@ export interface MuscleStrength {
   groups: Map<string, StrengthReading>;
   /** Per group and per muscle, the lifts still without a line, the nearest to one first. */
   waiting: Map<string, Waiting[]>;
+  /** Per group and per muscle, the lifts that train it with less than an even part, which say nothing of it. */
+  passing: Map<string, string[]>;
   /** With no reading at all: the first day one can come, if a lift is done again by then. */
   first: DateKey | null;
 }
 
 /** Every muscle's reading from the workouts of a range that ends today. */
-export function muscleStrength(sessions: readonly { day: DateKey; workout: Workout }[], ctx: (w: Workout) => StatContext, today: DateKey): MuscleStrength {
+export function muscleStrength(sessions: readonly { day: DateKey; workout: Workout }[], ctx: (w: Workout) => StatContext, range: { from: DateKey; to: DateKey }): MuscleStrength {
+  const today = range.to;
   const latest = sessions.reduce<Workout | null>((a, s) => (!a || s.workout.startedAt > a.startedAt ? s.workout : a), null);
-  const out: MuscleStrength = { muscles: new Map(), groups: new Map(), waiting: new Map(), first: null };
+  const out: MuscleStrength = { muscles: new Map(), groups: new Map(), waiting: new Map(), passing: new Map(), first: null };
   if (!latest) return out;
   const facts = ctx(latest).facts;
   const ids = [...new Set(sessions.flatMap((s) => s.workout.exercises.map((e) => e.exerciseId)))];
   const lifts = ids.flatMap((exerciseId) => {
     const main = mainMuscles(facts(exerciseId)?.muscles ?? []);
-    const both = liftLine(strengthPoints(sessions, exerciseId, ctx), today);
-    if (!both || !main.groups.size) return [];
+    const points = strengthPoints(sessions, exerciseId, ctx);
+    if (!points.length || !main.groups.size) return [];
     const sided = sessions.some((s) => s.workout.exercises.some((e) => e.exerciseId === exerciseId && e.sets.some((x) => x.doneAt && (x.type === 'left' || x.type === 'right'))));
-    const of = (side: BodySide) => (sided ? liftLine(strengthPoints(sessions, exerciseId, ctx, side), today) : both);
-    return [{ exerciseId, main, both, left: of('left'), right: of('right') }];
+    const of = (side: BodySide | null) => {
+      const own = side ? strengthPoints(sessions, exerciseId, ctx, side) : points;
+      const line = liftLine(own, today);
+      return line ? [{ side, line }] : [];
+    };
+    return [{ exerciseId, main, points, sides: sided ? [...of('left'), ...of('right')] : of(null) }];
   });
-  const noise = noiseOf(lifts.flatMap((l) => (isLine(l.both) ? [l.both] : [])));
-  const read = (line: (l: (typeof lifts)[number]) => LiftLine | NoLine | null, share: (l: (typeof lifts)[number]) => number | undefined) =>
+  type Lift = (typeof lifts)[number];
+  const noise = noiseOf(lifts.flatMap((l) => l.sides.flatMap(({ line }) => (isLine(line) ? [line] : []))));
+  const read = (share: (l: Lift) => number | undefined, side: BodySide | null) =>
     readingOf(
       lifts.flatMap((l) => {
-        const [s, at] = [share(l), line(l)];
-        return s && isLine(at) ? [{ exerciseId: l.exerciseId, share: s, line: at }] : [];
+        const s = share(l);
+        return s ? l.sides.flatMap((x) => (isLine(x.line) && (!side || !x.side || x.side === side) ? [{ exerciseId: l.exerciseId, side: x.side, share: s, line: x.line }] : [])) : [];
       }),
       noise,
     );
-  const wait = (key: string, l: (typeof lifts)[number]) => {
-    if (isLine(l.both)) return;
-    const list = out.waiting.get(key) ?? out.waiting.set(key, []).get(key)!;
-    list.push({ exerciseId: l.exerciseId, ...l.both });
-    list.sort((a, b) => b.workouts - a.workouts || a.first.localeCompare(b.first));
-  };
+  const into = <T>(map: Map<string, T[]>, key: string, v: T) => void (map.get(key) ?? map.set(key, []).get(key)!).push(v);
   for (const l of lifts) {
-    for (const g of l.main.groups.keys()) wait(g, l);
-    for (const m of l.main.leaves.keys()) wait(m, l);
+    for (const key of new Set<string>([...l.main.groups.keys(), ...l.main.leaves.keys()])) {
+      const none = l.sides.flatMap(({ side, line }) => (isLine(line) ? [] : [{ exerciseId: l.exerciseId, side, ...line }]));
+      for (const w of none) into(out.waiting, key, w);
+    }
+    for (const key of l.main.passing) into(out.passing, key, l.exerciseId);
   }
+  for (const list of out.waiting.values()) list.sort((a, b) => b.workouts - a.workouts || a.first.localeCompare(b.first));
   for (const g of new Set(lifts.flatMap((l) => [...l.main.groups.keys()]))) {
-    const r = read((l) => l.both, (l) => l.main.groups.get(g));
+    const r = read((l) => l.main.groups.get(g), null);
     if (r) out.groups.set(g, r);
   }
   for (const m of new Set(lifts.flatMap((l) => [...l.main.leaves.keys()]))) {
-    const side = (s: BodySide) => read((l) => l[s], (l) => l.main.leaves.get(m));
+    const side = (s: BodySide) => read((l) => l.main.leaves.get(m), s);
     const sides = { left: side('left'), right: side('right') };
     if (sides.left || sides.right) out.muscles.set(m, sides);
   }
-  if (!out.groups.size)
-    for (const l of lifts) {
-      if (isLine(l.both) || l.both.why !== 'few') continue;
-      const long = addDays(l.both.first, STRENGTH.minDays);
-      // At most one workout a day, and one of them at the far end of the line.
-      const more = Math.max(STRENGTH.minWorkouts - l.both.workouts, l.both.last < long ? 1 : 0);
-      const next = addDays(today, l.both.last === today ? more : Math.max(0, more - 1));
-      const day = long > next ? long : next;
-      if (!out.first || day < out.first) out.first = day;
-    }
+  if (!out.groups.size) out.first = firstDay(lifts.map((l) => l.points.map((p) => p.day)), range);
   return out;
+}
+
+/** The first day a lift can have a line, if it is done again by then: at most one workout a day, and all of them still in the range. */
+function firstDay(lifts: readonly (readonly DateKey[])[], { from, to }: { from: DateKey; to: DateKey }): DateKey | null {
+  const reach = dayNumber(to) - dayNumber(from);
+  const days = lifts.flatMap((done) => {
+    const last = done[done.length - 1]!;
+    return done.flatMap((start, i) => {
+      const long = addDays(start, STRENGTH.minDays);
+      const more = Math.max(STRENGTH.minWorkouts - (done.length - i), last < long ? 1 : 0);
+      if (!more) return [];
+      const soonest = addDays(to, last === to ? more : more - 1);
+      const day = long > soonest ? long : soonest;
+      return dayNumber(day) - dayNumber(start) <= reach ? [day] : [];
+    });
+  });
+  return days.sort()[0] ?? null;
 }

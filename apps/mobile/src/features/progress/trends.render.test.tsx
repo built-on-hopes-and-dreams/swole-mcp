@@ -197,7 +197,7 @@ const did = (d: number, lifts: Record<string, number>) => ({
 });
 const trends = (sessions: ReturnType<typeof did>[], onOpen: (id: string) => void = noop) => {
   const liftOf = (id: string) => liftView(id, sessions.map((s) => s.workout as never).filter((w: { exercises: { exerciseId: string }[] }) => w.exercises.some((e) => e.exerciseId === id)), library, 80);
-  return { liftOf, el: <MuscleTrends strength={muscleStrength(sessions, muscleCtx, DAY)} days={28} units={units} liftOf={liftOf} onOpen={onOpen} /> };
+  return { liftOf, el: <MuscleTrends strength={muscleStrength(sessions, muscleCtx, { from: FROM, to: DAY })} days={28} units={units} liftOf={liftOf} onOpen={onOpen} /> };
 };
 
 test('Strength by muscle: up first, each told by a mark and in words, and a muscle shows the lifts behind it as Strength has them', async (t) => {

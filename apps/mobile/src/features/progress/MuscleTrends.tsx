@@ -41,7 +41,7 @@ const workoutsText = (n: number) => `${n} ${n === 1 ? 'workout' : 'workouts'}`;
 const WHY: Record<Waiting['why'], (w: Waiting) => string> = {
   few: (w) => `${workoutsText(w.workouts)} since ${shortDate(w.first)}`,
   stale: (w) => `Last trained ${shortDate(w.last)}`,
-  light: () => 'Lighter in the last week only',
+  light: () => 'Lower in the last workouts only',
 };
 
 export const MuscleTrends = memo(function MuscleTrends({ strength, days, units, liftOf, onOpen }: { strength: MuscleStrength; days: number; units: ResolvedUnits; /** A lift's name, picture and unit. */ liftOf: (id: string) => LiftView; onOpen: (id: string) => void }) {
@@ -66,7 +66,7 @@ export const MuscleTrends = memo(function MuscleTrends({ strength, days, units, 
         ) : strength.first ? (
           <Body>{`First colours from ${shortDate(strength.first)}`}</Body>
         ) : null}
-        {groups.length && soon.length ? <Label>{`No trend yet: ${soon.map((g) => muscleSlugLabel(g).toLowerCase()).join(', ')}`}</Label> : null}
+        {(groups.length || !strength.first) && soon.length ? <Label>{`No trend yet: ${soon.map((g) => muscleSlugLabel(g).toLowerCase()).join(', ')}`}</Label> : null}
       </Card>
       {selection ? <Why strength={strength} selection={selection} onSelect={setSelection} units={units} liftOf={liftOf} onOpen={onOpen} /> : null}
     </View>
@@ -93,25 +93,27 @@ function Why({ strength, selection, onSelect, units, liftOf, onOpen }: { strengt
   const t = useTheme();
   const { chosen } = selection;
   const group = groupOf(chosen);
+  const key = chosen.kind === 'group' ? chosen.id : chosen.slug;
   const sides = readingsOf(strength, selection);
-  const lifts = new Map(sides.flatMap((s) => s.reading.lifts.map((l) => [`${l.exerciseId} ${s.side ?? ''}`, { ...l, side: s.side }] as const)));
-  const waiting = strength.waiting.get(chosen.kind === 'group' ? chosen.id : chosen.slug) ?? [];
+  const lifts = new Map(sides.flatMap((s) => s.reading?.lifts ?? []).map((l) => [`${l.exerciseId} ${l.side}`, l] as const));
+  const waiting = strength.waiting.get(key) ?? [];
+  const passing = strength.passing.get(key) ?? [];
   return (
     <View style={{ gap: t.space.sm }}>
       <View accessibilityLiveRegion="polite">
         {chosen.kind === 'muscle' && wholeOf(group).kind === 'group' ? <Label>{muscleSlugLabel(group)}</Label> : null}
-        <Body weight="700">{muscleSlugLabel(chosen.kind === 'group' ? chosen.id : chosen.slug)}</Body>
-        {sides.length ? sides.map((s) => <Words key={s.side ?? ''} {...s} />) : <Label>{waiting.length ? 'No trend yet' : 'No lift with weight and reps trained it'}</Label>}
+        <Body weight="700">{muscleSlugLabel(key)}</Body>
+        {sides.length ? sides.map((s) => <Words key={s.side} {...s} />) : <Label>{waiting.length ? 'No trend yet' : passing.length ? `Only helps in ${passing.map((id) => liftOf(id).name).join(', ')}` : 'No lift with weight and reps trained it'}</Label>}
       </View>
       {selection.layers.length > 1 ? <LayerChips selection={selection} onSelect={onSelect} /> : null}
       {lifts.size || waiting.length ? (
         <NavList>
-          {[...lifts].map(([key, l]) => (
-            <LiftRow key={key} lift={liftOf(l.exerciseId)} side={l.side} line={l.line} units={units} onOpen={onOpen} />
+          {[...lifts].map(([id, l]) => (
+            <LiftRow key={id} lift={liftOf(l.exerciseId)} side={l.side} line={l.line} units={units} onOpen={onOpen} />
           ))}
           {waiting.map((w) => {
             const l = liftOf(w.exerciseId);
-            return <NavRow key={w.exerciseId} badge={l.glyph} title={l.name} detail={WHY[w.why](w)} onPress={() => onOpen(l.id)} />;
+            return <NavRow key={`${w.exerciseId} ${w.side}`} badge={l.glyph} title={nameOf(l, w.side)} detail={WHY[w.why](w)} onPress={() => onOpen(l.id)} />;
           })}
         </NavList>
       ) : null}
@@ -120,25 +122,28 @@ function Why({ strength, selection, onSelect, units, liftOf, onOpen }: { strengt
 }
 
 const SIDES: Record<BodySide, string> = { left: 'Left', right: 'Right' };
+const nameOf = (l: LiftView, side: BodySide | null) => (side ? `${l.name}, ${side}` : l.name);
 
-/** What is known of the choice: one reading, or one a side where the two sides' words differ. */
-function readingsOf(strength: MuscleStrength, { chosen }: Selection): { side: BodySide | null; reading: StrengthReading }[] {
+/** What is known of the choice: one reading, or one a side where the two sides' words differ or only one has any. */
+function readingsOf(strength: MuscleStrength, { chosen }: Selection): { side: BodySide | null; reading: StrengthReading | null }[] {
   if (chosen.kind === 'group') {
     const reading = strength.groups.get(chosen.id);
     return reading ? [{ side: null, reading }] : [];
   }
   const m = strength.muscles.get(chosen.slug);
   if (!m) return [];
-  if (m.left && m.right && trendWords(m.left) === trendWords(m.right)) return [{ side: null, reading: m.left }];
-  return (['left', 'right'] as const).flatMap((side) => (m[side] ? [{ side, reading: m[side] }] : []));
+  // Alike to the word: one line, with the lifts of both behind it.
+  if (m.left && m.right && trendWords(m.left) === trendWords(m.right)) return [{ side: null, reading: { ...m.left, lifts: [...m.left.lifts, ...m.right.lifts] } }];
+  return (['left', 'right'] as const).map((side) => ({ side, reading: m[side] }));
 }
 
-function Words({ side, reading }: { side: BodySide | null; reading: StrengthReading }) {
+function Words({ side, reading }: { side: BodySide | null; reading: StrengthReading | null }) {
   const t = useTheme();
+  const says = reading ? trendWords(reading) : 'No trend yet';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-      <TrendMark up={reading.up} />
-      <Label tone="ink">{side ? `${SIDES[side]}: ${trendWords(reading).toLowerCase()}` : trendWords(reading)}</Label>
+      {reading ? <TrendMark up={reading.up} /> : null}
+      <Label tone="ink">{side ? `${SIDES[side]}: ${says.toLowerCase()}` : says}</Label>
     </View>
   );
 }
@@ -147,12 +152,13 @@ function Words({ side, reading }: { side: BodySide | null; reading: StrengthRead
 function LiftRow({ lift: l, side, line, units, onOpen }: { lift: LiftView; side: BodySide | null; line: LiftLine; units: ResolvedUnits; onOpen: (id: string) => void }) {
   const t = useTheme();
   const roomy = useWindowDimensions().fontScale <= LINES_UP_TO;
-  const moved = movedLift(l, [], units, line)!;
+  // Its dates stand above.
+  const moved = movedLift(l, [], units, { ...line, held: false })!;
   const ends = `${liftText(l, line.startKg, units)} to ${liftText(l, line.endKg, units)}`;
   return (
     <NavRow
       badge={l.glyph}
-      title={side ? `${l.name}, ${side}` : l.name}
+      title={nameOf(l, side)}
       detail={`${shortDate(line.from)} to ${shortDate(line.to)}, ${workoutsText(line.workouts)}`}
       accessoryLabel={`${moved}, ${ends}`}
       below={

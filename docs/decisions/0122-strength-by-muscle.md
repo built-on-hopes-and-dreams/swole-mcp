@@ -1,6 +1,6 @@
 # 0122 — Progress shows each muscle's strength trend on the body
 
-**Date:** 2027-01-02 · **Status:** proposed (branch claude/hip-flexors-neck) · Changes ADR 0093 (the Muscles part of Progress) and ADR 0024 (the rep cap of the 1-rep max)
+**Date:** 2027-01-02 · **Status:** proposed (branch claude/hip-flexors-neck) · Changes ADR 0093 (the Muscles part of Progress)
 
 ## Problem
 Progress listed which muscles took how much of the work. The user asked for a body that shows whether each muscle is getting stronger: red for down, green for up, the colours running into each other, worked out from the workouts by a method that holds up, with nothing invented.
@@ -12,7 +12,7 @@ A training log holds no measurement of one muscle. Muscle activity (EMG) gives n
 1. **A point** is a day's best estimated 1-rep max of one lift (Epley, as everywhere in the app). Different exercises are never compared.
 2. **A lift's line** is the median of the slopes between every two of its workouts (Theil and Sen), so that a light day or a wrong entry can't bend it. Past 12 workouts it goes by each week's best, as the Strength card already did.
 3. **How sure** the direction is follows from the scatter: the published one, and the user's own more and more as workouts come in. It gives the chance that the lift went up. **That chance is the colour**: 0 red, one half gold, 1 green.
-4. **A muscle** takes its lifts together, each by the part the muscle does in it and by how well its line is known. The two sides are apart where sets were logged by side.
+4. **A muscle** takes its lifts together, each by the part the muscle does in it and by how well its line is known. Where lifts go apart by more than their scatter, that counts as not knowing (DerSimonian and Laird 1986), so one up and one down is "No clear change". The two sides are apart where sets were logged by side.
 5. **Words** go with the colours, and a mark that differs by shape: "Stronger" and "Weaker" from 90%, "Probably" from 75%, else "No clear change".
 6. **The Strength card's "+5 kg" is the same line**, so the card and the body can't contradict each other. Until a lift has a line, the card still shows first to last.
 
@@ -21,7 +21,7 @@ A training log holds no measurement of one muscle. Muscle activity (EMG) gives n
 | Least days | 15 | Strength counts as unchanged within 14 days (Marzagao 2026) |
 | Not done for | 28 days | Strength holds for about 4 weeks without training (Bosquet 2013, 103 studies) |
 | Most reps in a set | 20 | The formulas were tested to 20 (Whisenant 2003, Reynolds 2006) |
-| Scatter of an estimate | 0.1026 (SD of ln) | Epley, 135,730 comparisons of one person's lift within 14 days (Marzagao 2026) |
+| Scatter of an estimate | 0.1026 (SD of ln) | Epley: how far one person's estimates of a lift lie from each other within 14 days, the mean of 135,730 such groups (Marzagao 2026) |
 | Sets above 10 reps | miss 2.3 times as far | ±23 lb against ±10 lb (Whisenant 2003) |
 | Likely, very likely | 75%, 90% | Hopkins 2017 |
 | Weight of the published scatter | 10 workouts | Hopkins 2017: ten tests to know one's own error |
@@ -29,24 +29,33 @@ A training log holds no measurement of one muscle. Muscle activity (EMG) gives n
 
 **Judgement, not measurement:**
 - 3 workouts at least: two points always make a line; the third is the first that can disagree.
-- A drop counts only if it was there before the last 7 days: strength doesn't go in a week, and a light week is normal. This makes the reading slow to turn red, and lean a little towards "probably stronger" when nothing changed.
-- A muscle counts for a lift when it does at least an even part of it, by the exercise's muscle shares, which a large language model wrote (ADR 0083, 0120).
+- A drop counts only as far as it was there before the last 7 days: strength doesn't go in a week, and a light week is normal. The line then ends before them, and the card says to which day. This makes the reading slower to turn red, and lean a little towards "probably stronger" when nothing changed.
+- A muscle counts for a lift when it does at least an even part of it, by the exercise's muscle shares, which a large language model wrote (ADR 0083, 0120). So a bench press speaks for the chest and not for the triceps. One trained only besides stays grey, and a tap says in which lifts it helps.
 
-## Checked on made-up training (600 each, two lifts a muscle, 5% scatter)
-| | 4 weeks, twice a week | 12 weeks, twice a week |
+## Checked on made-up training
+600 people each, five lifts of which two train the muscle, twice a week, estimates 5% apart from day to day.
+
+| | 4 weeks | 12 weeks |
 | --- | --- | --- |
-| Nothing changed | called Stronger 5%, Weaker 2% | 3%, 2% |
-| Nothing changed, a light last week | Weaker 3% | Weaker 3% |
-| +2% a week | Stronger 52%, probably 31% | Stronger 100% |
-| −2% a week | Weaker 26%, probably 27% | Weaker 100% |
+| Nothing changed | Stronger 5%, probably 18%; Weaker 1%, probably 6% | 4%, 15%; 2%, 8% |
+| Nothing changed, a light last week | Weaker 3%, probably 12% | 4%, 14% |
+| +1% a week | Stronger 19%, probably 33% | Stronger 97% |
+| −1% a week | Weaker 8%, probably 16% | Weaker 89% |
+| +2% a week | Stronger 45%, probably 35% | Stronger 100% |
+| −2% a week | Weaker 19%, probably 30% | Weaker 100% |
+
+Four weeks are too few to see a small change, and about 3 in 10 muscles that stand still get a "probably" or more: the price of saying anything at 75%.
 
 ## What it can't say
-How strong one muscle is by itself; anything from timed holds, cardio or sets above 20 reps; and it takes each set as about as hard as the last. Lighter training for longer than a week reads as weaker.
+- How strong one muscle is by itself.
+- Anything from timed holds, cardio or sets above 20 reps. The app's estimate stops rising at 12 reps (ADR 0024), so more reps above that at the same weight don't show.
+- It takes each set as about as hard as the last. Lighter training for longer than a week, or going from heavy sets of 5 to lighter ones of 15, can read as weaker. In bodyweight lifts, losing weight counts as lifting less.
 
 ## Consequences
-- The estimated 1-rep max counts up to 20 reps instead of 12, everywhere (card, records, exercise page), or the card and the body would differ.
+- The estimate of the 1-rep max stays as it is everywhere: records are stored with it, so another cap would leave old and new ones apart.
 - The list of percentages is gone from Progress. What was trained, and how much, is on Home's body (ADR 0067).
+- A lift opens with the range it was opened from, or its page would say another number.
 - The body's renderer has a second scale. A muscle that gets its first colour changes at once: eased, it would pass through red.
 
 ## Sources
-Marzagao, arXiv 2603.17495 (preprint) · Whisenant et al. 2003, J Strength Cond Res 17(2) · Reynolds et al. 2006, J Strength Cond Res 20(3) · Hopkins 2017, Sportscience 21 · Bosquet et al. 2013, Scand J Med Sci Sports · Saeterbakken et al. 2025, Sports Med · Vigotsky et al. 2018, Front Physiol · Sen 1968, J Am Stat Assoc · Grgic et al. 2020, Sports Med Open (a tested 1-rep max repeats within 4.2%).
+Marzagao, arXiv 2603.17495 (preprint) · Whisenant et al. 2003, J Strength Cond Res 17(2) · Reynolds et al. 2006, J Strength Cond Res 20(3) · Hopkins 2017, Sportscience 21 · Bosquet et al. 2013, Scand J Med Sci Sports · Saeterbakken et al. 2025, Sports Med · Vigotsky et al. 2018, Front Physiol · Sen 1968, J Am Stat Assoc · DerSimonian and Laird 1986, Control Clin Trials · Grgic et al. 2020, Sports Med Open (a tested 1-rep max repeats within 4.2%).

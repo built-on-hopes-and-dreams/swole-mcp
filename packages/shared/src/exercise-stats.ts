@@ -57,16 +57,16 @@ export function progressKind(f: SummaryFacts): ProgressKind {
 /** True when `a` is a better session than `b` for this kind of progress. */
 export const isBetter = (kind: ProgressKind, a: number, b: number) => (kind !== 'e1rm' && metric(kind).better === 'lower' ? a < b : a > b);
 
-/** Estimated one-rep max (Epley). Above 20 reps nobody has tested the formula, so it counts no more there (ADR 0122). */
-export const e1rmKg = (loadKg: number, reps: number) => (reps <= 1 ? loadKg : loadKg * (1 + Math.min(reps, 20) / 30));
+/** Estimated one-rep max (Epley). Above 12 reps the estimate is unreliable, so it is capped there. */
+export const e1rmKg = (loadKg: number, reps: number) => (reps <= 1 ? loadKg : loadKg * (1 + Math.min(reps, 12) / 30));
 
 /**
  * The key the summary depends on besides the workouts: a cached summary with another key is stale.
  * Body mass matters only to bodyweight moves (old workouts without their own weigh-in use it).
  */
 export function summaryInputKey(f: SummaryFacts | undefined, fallbackBodyMassKg: number | null, counted: CountedSets): string {
-  if (!f) return `v5|${countedKey(counted)}|none`;
-  return ['v5', countedKey(counted), f.metrics.join(','), f.bodyFraction, f.bodyFraction > 0 ? (fallbackBodyMassKg ?? 'null') : '-'].join('|');
+  if (!f) return `v4|${countedKey(counted)}|none`;
+  return ['v4', countedKey(counted), f.metrics.join(','), f.bodyFraction, f.bodyFraction > 0 ? (fallbackBodyMassKg ?? 'null') : '-'].join('|');
 }
 
 export function summarizeExercise(

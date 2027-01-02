@@ -23,7 +23,7 @@ test('progress kind follows the columns', () => {
   assert.equal(progressKind({ metrics: ['distance', 'duration'], bodyFraction: 0 }), 'distance');
   assert.equal(progressKind({ metrics: ['duration'], bodyFraction: 0 }), 'duration');
   assert.equal(e1rmKg(100, 1), 100);
-  assert.equal(e1rmKg(100, 30), e1rmKg(100, 20));
+  assert.equal(e1rmKg(100, 30), e1rmKg(100, 12));
 });
 
 test('summary counts done main sets, volume and the best session', () => {
@@ -47,7 +47,7 @@ test('bodyweight volume uses the weigh-in of the day, else the fallback; key tra
   assert.equal(summarizeExercise('x', ws, facts, 80, COUNTED_BY_DEFAULT).volumeKg, 1500);
   assert.notEqual(summaryInputKey(facts, 80, COUNTED_BY_DEFAULT), summaryInputKey(facts, 81, COUNTED_BY_DEFAULT));
   assert.equal(summaryInputKey({ metrics: ['load', 'reps'], bodyFraction: 0 }, 80, COUNTED_BY_DEFAULT), summaryInputKey({ metrics: ['load', 'reps'], bodyFraction: 0 }, 81, COUNTED_BY_DEFAULT));
-  assert.equal(summaryInputKey(undefined, 80, COUNTED_BY_DEFAULT), 'v5|main,left,right,drop,failure|none');
+  assert.equal(summaryInputKey(undefined, 80, COUNTED_BY_DEFAULT), 'v4|main,left,right,drop,failure|none');
 });
 
 test('sparkline keeps the latest sessions only', () => {

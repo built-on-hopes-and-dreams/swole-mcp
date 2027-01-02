@@ -4,8 +4,9 @@
  * Each has its estimated 1-rep max per session from the same performance series the exercise page draws, in the unit
  * that exercise shows, and the body weight each workout used.
  */
-import { ONE_BY_ONE, addDays, compareInstants, dayNumber, exerciseSeries, isLine, liftLine, progressKind, relativeSeries, strengthPoints, type GlyphSlot, type LiftLine, type LiftPoint, type ResolvedUnits, type StrengthPoint, type Week, type Workout, type WorkoutExercise } from '@swole/shared';
+import { ONE_BY_ONE, addDays, compareInstants, dayNumber, exerciseSeries, isLine, liftLine, progressKind, relativeSeries, strengthPoints, type GlyphSlot, type LiftLine, type LiftPoint, type NoLine, type ResolvedUnits, type StrengthPoint, type Week, type Workout, type WorkoutExercise } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { shortDate } from '../../lib/dates';
 import { dayOfAt } from '../body/format';
 import type { ExerciseLibrary } from '../exercises/library';
 import { exerciseGlyph } from '../exercises/present';
@@ -133,19 +134,24 @@ export const onDays = (points: readonly LiftPoint[]) => points.map((p) => ({ x: 
 /** A lift's estimated 1-rep max in the unit its exercise shows. */
 export const liftText = (l: Pick<LiftView, 'display'>, kg: number, units: ResolvedUnits) => perfValueText('e1rm', kg, units, l);
 
-/** The lift's own line over the range (ADR 0122), which the muscles on the body are coloured by too; null until it has one. */
-export function lineOf(l: Pick<LiftView, 'best'>, weeks: readonly Week[]): LiftLine | null {
+/** The lift's own line over the range (ADR 0122), which the muscles on the body are coloured by too, or why it has none. */
+export function lineOf(l: Pick<LiftView, 'best'>, weeks: readonly Week[]): LiftLine | NoLine | null {
   const [from, to] = [weeks[0]!.from, weeks[weeks.length - 1]!.to];
-  const line = liftLine(l.best.filter((p) => p.day >= from && p.day <= to), to);
-  return isLine(line) ? line : null;
+  return liftLine(l.best.filter((p) => p.day >= from && p.day <= to), to);
 }
 
-/** How far it went along its line ("+6 kg"), so that it never says other than the body does; until it has one, from the first to the last of these, and null with fewer than two. */
-export function movedLift(l: Pick<LiftView, 'display'>, points: readonly LiftPoint[], units: ResolvedUnits, line: LiftLine | null = null): string | null {
-  if (!line && points.length < 2) return null;
-  const by = line ? line.endKg - line.startKg : points[points.length - 1]!.value - points[0]!.value;
+/**
+ * How far it went along its line ("+6 kg"), so that it never says other than the body does; "+6 kg to 19 Dec" when the last workouts
+ * were lower for less than a week, which the line leaves out. Until it has a line, from the first to the last of these; null with
+ * fewer than two, and where only the last workouts were lower, which is no trend yet.
+ */
+export function movedLift(l: Pick<LiftView, 'display'>, points: readonly LiftPoint[], units: ResolvedUnits, line: LiftLine | NoLine | null = null): string | null {
+  const own = isLine(line) ? line : null;
+  if (!own && (points.length < 2 || (line && !isLine(line) && line.why === 'light'))) return null;
+  const by = own ? own.endKg - own.startKg : points[points.length - 1]!.value - points[0]!.value;
   const text = liftText(l, Math.abs(by), units);
-  return text === liftText(l, 0, units) ? 'No change' : `${by > 0 ? '+' : '−'}${text}`;
+  const moved = text === liftText(l, 0, units) ? 'No change' : `${by > 0 ? '+' : '−'}${text}`;
+  return own?.held ? `${moved} to ${shortDate(own.to)}` : moved;
 }
 
 /** The largest text size at which a lift's row has room for its line. */

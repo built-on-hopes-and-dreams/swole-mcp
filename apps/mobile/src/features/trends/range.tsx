@@ -19,10 +19,10 @@ export interface TrendRange {
   weeks: Week[];
 }
 
-/** The weeks a page of trends covers, and the switch that changes them. Every page of trends has this one. */
-export function useTrendRange(): { range: TrendRange; rangeSwitch: React.ReactElement } {
+/** The weeks a page of trends covers, and the switch that changes them. Every page of trends has this one. `start`: the days it opens with, those of the page before. */
+export function useTrendRange(start: number = RANGES[0].days): { range: TrendRange; rangeSwitch: React.ReactElement } {
   const to = useToday();
-  const [days, setDays] = useState<number>(RANGES[0].days);
+  const [days, setDays] = useState<number>(RANGES.find((r) => r.days === start)?.days ?? RANGES[0].days);
   return {
     range: { days, from: addDays(to, -(days - 1)), to, weeks: weeksEnding(to, days / 7) },
     rangeSwitch: <Segmented label="Range" options={RANGES.map((r) => ({ value: r.days as number, label: r.label }))} value={days} onChange={setDays} />,

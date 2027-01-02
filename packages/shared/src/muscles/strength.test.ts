@@ -9,6 +9,7 @@ import type { ExerciseFacts, StatContext, Workout } from '../workout.ts';
 import { STRENGTH, isLine, liftLine, mainMuscles, muscleStrength, noiseOf, readingOf, strengthPoints, verdictOf, type LiftLine, type StrengthPoint } from './strength.ts';
 
 const T = '2027-03-28';
+const LAST = (to: string, days = 28) => ({ from: addDays(to, -(days - 1)), to });
 const pt = (ago: number, kg: number, reps = 5): StrengthPoint => ({ workoutId: `${ago}`, at: '', day: addDays(T, -ago), kg, reps });
 const line = (points: StrengthPoint[], today = T): LiftLine => {
   const l = liftLine(points, today);
@@ -69,7 +70,7 @@ test('many workouts are read by each week’s best', () => {
 test('colour: even is the middle, and the same rise is surer over more workouts and with steadier ones', () => {
   const noise = noiseOf([]);
   assert.equal(noise.df, STRENGTH.noiseWorth);
-  const up = (l: LiftLine, n = noise) => readingOf([{ exerciseId: 'x', share: 1, line: l }], n)!.up;
+  const up = (l: LiftLine, n = noise) => readingOf([{ exerciseId: 'x', side: null, share: 1, line: l }], n)!.up;
   assert.equal(up(line([pt(28, 100), pt(14, 100), pt(0, 100)])), 0.5);
   const rise = (n: number, by: number) => line(Array.from({ length: n }, (_, i) => pt(28 - (28 * i) / (n - 1), 100 * (1 + (by * i) / (n - 1)))).map((p) => ({ ...p })));
   assert.ok(up(rise(5, 0.1)) > up(rise(3, 0.1)));
@@ -89,7 +90,7 @@ test('over many made-up people, one whose strength stands still is seldom called
     let hit = 0;
     for (let k = 0; k < 300; k++) {
       const lines = [0, 1, 2, 3].map(() => line(Array.from({ length: 24 }, (_, i) => pt(Math.round(83 - i * 3.5), 100 * Math.exp((perWeek * i) / 2 + r.normal(0, 0.05))))));
-      if (says(verdictOf(readingOf(lines.slice(0, 2).map((l, i) => ({ exerciseId: `${i}`, share: 0.5, line: l })), noiseOf(lines))!.up))) hit++;
+      if (says(verdictOf(readingOf(lines.slice(0, 2).map((l, i) => ({ exerciseId: `${i}`, side: null, share: 0.5, line: l })), noiseOf(lines))!.up))) hit++;
     }
     return hit / 300;
   };
@@ -115,7 +116,7 @@ test('points: done sets that count, 1 to 20 reps, with a weight; body weight is 
 
 test('the body: green where the lifts go up, red where they go down, nothing where nothing says so', () => {
   const s = [...climb(100, 4), ...climb(40, -3, 'curl'), ...climb(0, 0, 'plank')];
-  const m = muscleStrength(s, ctx, T);
+  const m = muscleStrength(s, ctx, LAST(T));
   assert.ok(m.groups.get('chest')!.up > 0.9 && m.groups.get('biceps')!.up < 0.1);
   assert.deepEqual(m.groups.get('chest')!.lifts.map((l) => l.exerciseId), ['bench']);
   assert.ok(!m.groups.has('triceps') && !m.groups.has('abs'), 'in passing, or with no weight');
@@ -123,22 +124,52 @@ test('the body: green where the lifts go up, red where they go down, nothing whe
   assert.equal(m.first, null);
 });
 
+test('lifts that go apart are no clear change, however sure each is', () => {
+  const go = (by: number) => line(Array.from({ length: 12 }, (_, i) => pt(77 - i * 7, 100 * Math.exp((by * i) / 11))));
+  const both = [go(0.25), go(-0.25)].map((l, i) => ({ exerciseId: `${i}`, side: null, share: 0.5, line: l }));
+  const r = (ps: typeof both) => verdictOf(readingOf(ps, noiseOf(both.map((p) => p.line)))!.up);
+  assert.deepEqual([r(both), r([both[0]!]), r([both[1]!]), r([both[0]!, { ...both[0]!, exerciseId: '2' }])], ['unclear', 'up', 'down', 'up']);
+  const uneven = [go(0.22), go(-0.35)].map((l, i) => ({ exerciseId: `${i}`, side: null, share: 1, line: l }));
+  assert.equal(r(uneven), 'unclear');
+});
+
+test('a muscle trained only in passing says by which lifts, and a group never has a word its muscles lack', () => {
+  const m = muscleStrength(climb(100, 4), ctx, LAST(T));
+  assert.deepEqual([m.passing.get('triceps'), m.waiting.get('triceps')], [['bench'], undefined]);
+  // Left and right on days of their own: neither side has a line, so nor has the group.
+  const s = [27, 18, 9, 0].map((ago, i) => session(ago, { curl: [[{ load: 20 + i, reps: 5 }, i % 2 ? 'left' : 'right']] }));
+  const arms = muscleStrength(s, ctx, LAST(T));
+  assert.deepEqual([arms.groups.size, arms.muscles.size, arms.waiting.get('biceps')!.map((w) => w.side).sort()], [0, 0, ['left', 'right']]);
+});
+
+test('three workouts can show a fall as well as a rise', () => {
+  const up = muscleStrength([18, 9, 0].map((ago, i) => session(ago, { bench: [[{ load: 60 + 20 * i, reps: 5 }]] })), ctx, LAST(T));
+  const down = muscleStrength([18, 9, 0].map((ago, i) => session(ago, { bench: [[{ load: 100 - 20 * i, reps: 5 }]] })), ctx, LAST(T));
+  assert.ok(up.groups.get('chest')!.up > 0.9);
+  assert.ok(down.groups.get('chest')!.up < 0.25);
+});
+
+test('a first day is never promised from a workout that will have left the range', () => {
+  assert.equal(muscleStrength([session(27, { bench: [[{ load: 100, reps: 5 }]] })], ctx, LAST(T)).first, null);
+  assert.equal(muscleStrength([session(27, { bench: [[{ load: 100, reps: 5 }]] })], ctx, LAST(T, 84)).first, addDays(T, 1));
+});
+
 test('each side goes by its own sets', () => {
   const s = [28, 21, 14, 7, 0].map((ago, i) => session(ago, { curl: [[{ load: 20 + 2 * i, reps: 5 }, 'left'], [{ load: 20 - 1.5 * i, reps: 5 }, 'right']] }));
-  const arm = [...muscleStrength(s, ctx, T).muscles.values()][0]!;
+  const arm = [...muscleStrength(s, ctx, LAST(T)).muscles.values()][0]!;
   assert.ok(arm.left!.up > 0.9 && arm.right!.up < 0.1);
 });
 
 test('day one: nothing coloured, why not, and the first day a colour can come', () => {
-  assert.deepEqual([...muscleStrength([], ctx, T).muscles], []);
-  const one = muscleStrength([session(0, { bench: [[{ load: 100, reps: 5 }]] })], ctx, T);
+  assert.deepEqual([...muscleStrength([], ctx, LAST(T)).muscles], []);
+  const one = muscleStrength([session(0, { bench: [[{ load: 100, reps: 5 }]] })], ctx, LAST(T));
   assert.equal(one.groups.size, 0);
   assert.equal(one.first, addDays(T, 15));
   assert.deepEqual(one.waiting.get('chest')!.map((w) => [w.exerciseId, w.why, w.workouts]), [['bench', 'few', 1]]);
   // Long enough already: the next workout can be the third.
-  assert.equal(muscleStrength([session(20, { bench: [[{ load: 100, reps: 5 }]] }), session(3, { bench: [[{ load: 100, reps: 5 }]] })], ctx, T).first, T);
+  assert.equal(muscleStrength([session(20, { bench: [[{ load: 100, reps: 5 }]] }), session(3, { bench: [[{ load: 100, reps: 5 }]] })], ctx, LAST(T)).first, T);
   // The first day it names does bring one.
   const on = addDays(T, 15);
   const then = [session(0, { bench: [[{ load: 100, reps: 5 }]] }), session(-7, { bench: [[{ load: 102, reps: 5 }]] }), session(-15, { bench: [[{ load: 104, reps: 5 }]] })];
-  assert.ok(muscleStrength(then, ctx, on).groups.has('chest'));
+  assert.ok(muscleStrength(then, ctx, LAST(on)).groups.has('chest'));
 });

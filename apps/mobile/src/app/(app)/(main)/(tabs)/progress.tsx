@@ -71,13 +71,13 @@ function Weeks() {
   const sessions = useFinishedLocal(() => finishedWorkouts(engine, { day: { gte: from, lte: to } }).map((w) => ({ day: dayOfAt(w.startedAt), workout: w })), [from, to], LIBRARY_TABLES);
   const training = useMemo(() => {
     const ctx = statContextOf(basis, profile.bodyMassKg);
-    return { weeks: weeklyTraining(sessions, weeks, ctx), strength: muscleStrength(sessions, ctx, to) };
+    return { weeks: weeklyTraining(sessions, weeks, ctx), strength: muscleStrength(sessions, ctx, range) };
   }, [sessions, basis, profile.bodyMassKg, to, weeks.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const liftOf = useCallback(
     (id: string) => liftView(id, sessions.flatMap(({ workout: w }) => (w.exercises.some((e) => e.exerciseId === id) ? [w] : [])), library, profile.bodyMassKg),
     [sessions, library, profile.bodyMassKg],
   );
-  const openLift = (id: string) => router.push({ pathname: '/progress/lift', params: { id } });
+  const openLift = (id: string) => router.push({ pathname: '/progress/lift', params: { id, days: range.days } });
   return (
     <View style={{ gap: t.space.xl }}>
       <View style={{ gap: t.space.md }}>
