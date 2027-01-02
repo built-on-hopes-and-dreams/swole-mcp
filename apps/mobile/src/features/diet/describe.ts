@@ -1,7 +1,7 @@
 /**
  * Describe it in words (lifestyle D-5, 2.5 layer 3): the on-device assistant (ADR 0027) splits a
  * sentence into foods with amounts under the Describe job's JSON schema; each food is then searched
- * on the phone by words and by meaning (layers 1 and 2, the same search and meaning index as Log food)
+ * on the phone by what was meant (ADR 0118, the same search and meaning index as Log food)
  * and becomes a draft entry for the user to check. The model never gives
  * values: every number logged comes from the catalogue. RN-free.
  */

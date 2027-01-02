@@ -1,7 +1,7 @@
 // Fits the numbers search ranks with (packages/shared/src/search-rank.ts, ADR 0118) on labelled searches, and reports how both
 // libraries do. Nobody sets one by hand: run it after training (scripts/search/train.py) or when what it is fitted on changes.
 //   npm run search:fit -- exercises|foods       fits, writes the weights into the app's file, and reports
-//   npm run search:fit -- report                only reports
+//   npm run search:fit -- report                only reports; `report last` adds the second set of meanings (intent-test-2.json), which is looked at once, at the end
 // Fitted on: names and short forms (data/exercises/searches/fit.json, data/foods/golden.json), names with slips of a thumb in them,
 // what people mean (data/search/*/practice.json), and what a broad ask opens with (data/search/exercises/staples.json). Reported on sets that nothing is fitted or trained on: names (data/exercises/
 // searches/test.json, data/foods/searches-test.json) and meaning (data/search/*/intent-test.json).
@@ -100,7 +100,7 @@ const kits: Record<Library, () => Kit> = {
     };
   },
 };
-const meant = (library: Library, set: 'practice' | 'intent-test') => json<Labelled[]>(`data/search/${library}/${set}.json`);
+const meant = (library: Library, set: 'practice' | 'intent-test' | 'intent-test-2') => json<Labelled[]>(`data/search/${library}/${set}.json`);
 
 interface Score {
   first: number;
@@ -195,10 +195,10 @@ function fit(library: Library, rounds: number): RankWeights {
   return rankWeightsSchema.parse(Object.fromEntries(Object.entries(w).map(([key, v]) => [key, Number(v.toPrecision(3))])));
 }
 
-export function report(library: Library): Record<string, Score & { of: number; kinds: Record<string, string> }> {
+export function report(library: Library, last = false): Record<string, Score & { of: number; kinds: Record<string, string> }> {
   const k = kits[library]();
   return Object.fromEntries(
-    Object.entries({ names: k.tested, meaning: meant(library, 'intent-test') }).map(([set, all]) => {
+    Object.entries({ names: k.tested, meaning: meant(library, 'intent-test'), ...(last && { unseen: meant(library, 'intent-test-2') }) }).map(([set, all]) => {
       const ranked = all.map((x) => ({ x, got: k.ready(x.q, k.weights).rank(k.weights) }));
       const kinds = Object.fromEntries([...new Set(all.map((x) => x.kind!))].map((kind) => [kind, ranked.filter((r) => r.x.kind === kind)]).map(([kind, of]) => [kind, `${scored(k, of as Ranked).first}/${scored(k, of as Ranked).top3} of ${of!.length}`]));
       const s = scored(k, ranked);
@@ -215,6 +215,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const text = readFileSync(join(root, file), 'utf8');
     writeFileSync(join(root, file), text.replace(/"weights": \{[^}]*\}/, `"weights": ${JSON.stringify(w)}`));
     console.log(what, JSON.stringify(w), '\nnow: npm run search:fit -- report');
-  } else if (what === 'report') for (const l of ['exercises', 'foods'] as const) console.log(l, JSON.stringify(report(l), null, 1));
-  else throw new Error('search:fit -- exercises | foods | report');
+  } else if (what === 'report') for (const l of ['exercises', 'foods'] as const) console.log(l, JSON.stringify(report(l, rounds === 'last'), null, 1));
+  else throw new Error('search:fit -- exercises | foods | report [last]');
 }

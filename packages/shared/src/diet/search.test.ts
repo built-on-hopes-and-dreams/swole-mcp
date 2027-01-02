@@ -5,7 +5,7 @@ import { textWords } from '../text-match.ts';
 import { historyWeight, rankFoods, trigramQuery, weighFoods, wordQuery, type FoodCandidate, type FoodUse } from './search.ts';
 
 const c = (id: string, name: string, o: Partial<FoodCandidate> = {}): FoodCandidate => ({ id, name, aliases: [], sourceId: 'cofid', familyId: null, familyMain: false, ...o });
-const w: RankWeights = { typed: 0.6, steep: 10, turn: 0.2, named: 2, own: 0.05, use: 0, source: 0.05, also: 0.1, alsoNot: 0.1, many: 0, words: 0.2, common: 0.1, not: 1, left: 1, leftFrom: 0.3, near: 0.75, nearMeant: 0.6, least: 0.3, leastMeant: 0.5 };
+const w: RankWeights = { typed: 0.6, steep: 10, turn: 0.2, named: 30, own: 0.05, use: 0, source: 0.05, also: 0.1, alsoNot: 0.1, many: 0, words: 0.2, common: 0.1, not: 1, left: 1, leftFrom: 0.3, near: 0.75, nearMeant: 0.6, least: 0.3, leastMeant: 0.5 };
 const SOURCES = ['indian_set', 'cofid', 'usda_sr'];
 /** A search read as a name, or as a description with these parts. */
 const ask = (typed: string, o: Partial<Asked> = {}): Asked => ({ typed, wanted: typed, left: '', words: textWords(typed), says: [], want: new Float32Array(1), not: new Float32Array(1), name: 1, ...o });

@@ -158,8 +158,8 @@ export function weighFoodSearch(
   const { ids: known, at, index, traits } = writtenIndex(searches);
   const fit = traits.fit(asked.want, weights);
   const against = traits.against(asked.not);
-  // The user's own foods are few: every one is compared.
-  const mine = sql.getAllSync<CandidateRow>(DETAILS('main'), owner).map((x) => ({ ...candidate(x), mine: true }));
+  // The user's own foods are few: every one is compared, and each is one they eat.
+  const mine = sql.getAllSync<CandidateRow>(DETAILS('main'), owner).map((x) => ({ ...candidate(x), mine: true, use: 5 }));
   const theirs = new TraitTable(mine.length, (i) => ownTraits(mine[i]!.name, r));
   const [ownFit, ownAgainst] = [theirs.fit(asked.want, weights), theirs.against(asked.not)];
   const own = mine.map((c, i) => ({ ...c, fit: ownFit[i]!, against: ownAgainst[i]! }));
