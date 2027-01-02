@@ -8,7 +8,7 @@ Log food fast (search in English, Indian names and Hinglish, recents, frequent p
 
 ## Where
 - mobile routes `apps/mobile/src/app/(app)/(main)/diet/`: `day` (Food day), `log` (Log food), `portion`, `quick`, `entry` (drawers), `food` (food/recipe/supplement editor), `meals`/`meal`, `stacks`/`stack`, `targets`, `describe`, `scan`, `trends` (weeks of food and nutrients), `steps` (weeks of steps), `step-target`, `cups` (drawers), `meal-slots` (meals and their reminders); diet type and references stand on `targets` (ADR 0109); the tab `(tabs)/lifestyle.tsx`.
-- mobile features `apps/mobile/src/features/diet/`: `hooks.ts` (reads), `actions.ts` (Undo), `lists.ts`, `search.ts`, `tray.ts`/`TrayBar.tsx`, `entryActions.ts`, `menus.tsx`, `DayParts.tsx`, `FoodCard.tsx`, `ProposedPlans.tsx`, `autoStacks.ts`, `describe.ts`, `openFoodFacts.ts`, `labelRows.ts`, `foodDraft.ts`, `ReportSheet.tsx`, `NutrientGroups.tsx` (every list of nutrients), `FoodTrends.tsx`/`useFoodWeeks.ts`, `useFoodMeaning.ts` (meaning search); `data/foodSearch.ts` and `data/foodMeaning.ts` (the pack's search, by words and by meaning).
+- mobile features `apps/mobile/src/features/diet/`: `hooks.ts` (reads), `actions.ts` (Undo), `lists.ts`, `search.ts`, `tray.ts`/`TrayBar.tsx`, `entryActions.ts`, `menus.tsx`, `DayParts.tsx`, `FoodCard.tsx`, `ProposedPlans.tsx`, `autoStacks.ts`, `describe.ts`, `openFoodFacts.ts`, `labelRows.ts`, `foodDraft.ts`, `ReportSheet.tsx`, `NutrientGroups.tsx` (every list of nutrients), `FoodTrends.tsx`/`useFoodWeeks.ts`; `data/foodSearch.ts` (the pack's search, ADR 0118).
 - native `apps/mobile/modules/label-text` (ML Kit text recognition, bundled model).
 - shared: `commands/diet.ts`, `diet/*` (targets, totals, search, label parser), `assistant.ts` (Describe job).
 

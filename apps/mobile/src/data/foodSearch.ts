@@ -14,6 +14,7 @@ import {
   createTextIndex,
   rankFoods,
   readAsked,
+  taken,
   titlesHash,
   trigramQuery,
   unpackTraits,
@@ -101,21 +102,28 @@ function writtenIndex({ rows }: FoodSearches): Written {
   return w;
 }
 /** Reads what was written and learned in before anyone types, in parts, so the first letter doesn't wait for all of them. */
-export const readyFoodSearch = (): (() => void) =>
-  inParts((ms) => {
-    // The reader in a part of its own.
-    if (reader) return writtenIndex(foodSearches()).index.grow(ms);
-    foodReader();
+export const readyFoodSearch = (sql: SqlDb, owner: string): (() => void) => {
+  let names: string[] | undefined;
+  return inParts((ms) => {
+    // The reader in a part of its own, then the user's own foods, a name at a time.
+    if (!reader) foodReader();
+    else if (!names) names = ownFoods(sql, owner).map((f) => f.name);
+    else if (names.length) for (const until = performance.now() + ms; names.length && performance.now() < until; ) taken(reader, names.pop()!);
+    else return writtenIndex(foodSearches()).index.grow(ms);
     return false;
   });
+};
 
 /** The catalogue's foods already read, for one catalogue file and food release: the next letter asks for mostly the same ones. */
+const KEPT = 3000;
 const read = new WeakMap<SqlDb, { rev: number; rows: FoodSearches['rows']; foods: Map<string, FoodCandidate | null> }>();
 function catalogueFoods(sql: SqlDb, ids: ReadonlySet<string>, rows: FoodSearches['rows']): FoodCandidate[] {
   const rev = catalogRev(sql, 'foods');
   let kept = read.get(sql);
   if (!kept || kept.rev !== rev || kept.rows !== rows) read.set(sql, (kept = { rev, rows, foods: new Map() }));
   const { foods } = kept;
+  // A long evening of searching doesn't keep them all.
+  if (foods.size > KEPT) foods.clear();
   const missing = [...ids].filter((id) => !foods.has(id));
   if (missing.length) {
     for (const id of missing) foods.set(id, null);
@@ -129,12 +137,17 @@ function catalogueFoods(sql: SqlDb, ids: ReadonlySet<string>, rows: FoodSearches
   return [...ids].flatMap((id) => foods.get(id) ?? []);
 }
 
-/** What the user's own foods are, as the reader takes their names: nobody judged them. */
-const taken = new Map<string, readonly (readonly [number, number])[]>();
-function ownTraits(name: string, r: SearchReader): readonly (readonly [number, number])[] {
-  let t = taken.get(name);
-  if (!t) taken.set(name, (t = [...r.traitsOf(name).entries()].filter(([, p]) => p >= 0.5)));
-  return t;
+/** The user's own foods, each kept while its name is: the next letter asks for the same ones. */
+const own = new WeakMap<SqlDb, Map<string, FoodCandidate>>();
+function ownFoods(sql: SqlDb, owner: string): FoodCandidate[] {
+  const before = own.get(sql);
+  const now = new Map<string, FoodCandidate>();
+  for (const r of sql.getAllSync<CandidateRow>(DETAILS('main'), owner)) {
+    const kept = before?.get(r.id);
+    now.set(r.id, kept?.name === r.name && kept.aliases.join('\n') === (r.aliases ?? '') ? kept : { ...candidate(r), mine: true, use: 5 });
+  }
+  own.set(sql, now);
+  return [...now.values()];
 }
 
 /** Candidates taken by what was written for the foods people eat, and by what those foods are, the best first. */
@@ -159,10 +172,10 @@ export function weighFoodSearch(
   const fit = traits.fit(asked.want, weights);
   const against = traits.against(asked.not);
   // The user's own foods are few: every one is compared, and each is one they eat.
-  const mine = sql.getAllSync<CandidateRow>(DETAILS('main'), owner).map((x) => ({ ...candidate(x), mine: true, use: 5 }));
-  const theirs = new TraitTable(mine.length, (i) => ownTraits(mine[i]!.name, r));
+  const mine = ownFoods(sql, owner);
+  const theirs = new TraitTable(mine.length, (i) => taken(r, mine[i]!.name));
   const [ownFit, ownAgainst] = [theirs.fit(asked.want, weights), theirs.against(asked.not)];
-  const own = mine.map((c, i) => ({ ...c, fit: ownFit[i]!, against: ownAgainst[i]! }));
+  const theirOwn = mine.map((c, i) => Object.assign(c, { fit: ownFit[i]!, against: ownAgainst[i]! }));
   const ids = new Set<string>(o.history?.keys() ?? []);
   const weighed = () =>
     weighFoods(
@@ -172,7 +185,7 @@ export function weighFoodSearch(
           const i = at.get(c.id);
           return Object.assign(c, { fit: i === undefined ? 0 : fit[i]!, against: i === undefined ? 0 : against[i]! });
         }),
-        ...own,
+        ...theirOwn,
       ],
       weights,
       order,

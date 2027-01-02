@@ -2,12 +2,20 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { packTraits, searchReaderSchema, unpackTraits } from '@swole/shared';
+import { packTraits, searchReaderSchema, textWords, unpackTraits } from '@swole/shared';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const READERS = { exercises: 'apps/mobile/src/features/exercises/search-reader.json', foods: 'apps/mobile/src/features/diet/food-reader.json' } as const;
 type Library = keyof typeof READERS;
 const fileOf = (library: Library) => join(root, 'data/search', library, 'traits.json');
+
+/** Every search that the report measures: nothing that fits or trains may hold one (train.py leaves the same ones out). */
+export function measuredSearches(library: Library): ReadonlySet<string> {
+  const named = { exercises: 'data/exercises/searches/test.json', foods: 'data/foods/searches-test.json' }[library];
+  const of = (path: string) => (JSON.parse(readFileSync(join(root, path), 'utf8')) as { q: string }[]).map((x) => plainSearch(x.q));
+  return new Set([`data/search/${library}/intent-test.json`, `data/search/${library}/intent-test-2.json`, named].flatMap(of));
+}
+export const plainSearch = (q: string): string => textWords(q).join(' ');
 
 /** An answer of the language model about one item. */
 export interface Judged {

@@ -1,8 +1,9 @@
 // How well search does on the sets that nothing is trained or fitted on (ADR 0118): a change that makes it worse fails here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { report } from './fit.ts';
+import { readFileSync } from 'node:fs';
+import { fittedOn, report } from './fit.ts';
+import { measuredSearches, plainSearch } from './judged.ts';
 
 const LEAST = {
   exercises: { names: { first: 0.93, top3: 0.96 }, meaning: { first: 0.8, top3: 0.88 } },
@@ -18,13 +19,11 @@ for (const library of ['exercises', 'foods'] as const)
     }
   });
 
-test('no search that measures is one that teaches or fits', () => {
-  const json = (p: string) => JSON.parse(readFileSync(p, 'utf8')) as { q: string }[];
-  const plain = (q: string) => q.toLowerCase().trim();
-  for (const library of ['exercises', 'foods']) {
-    const dir = `data/search/${library}`;
-    assert.ok(existsSync(`${dir}/examples.jsonl`));
-    const taught = new Set([...readFileSync(`${dir}/examples.jsonl`, 'utf8').trim().split('\n').map((l) => plain((JSON.parse(l) as { q: string }).q)), ...json(`${dir}/practice.json`).map((x) => plain(x.q))]);
-    assert.deepEqual(json(`${dir}/intent-test.json`).filter((x) => taught.has(plain(x.q))).map(() => 'one'), [], library);
+test('no search that measures is one that fits, and the training leaves the same ones out', () => {
+  for (const library of ['exercises', 'foods'] as const) {
+    const measured = measuredSearches(library);
+    for (const [set, all] of Object.entries(fittedOn(library))) if (set !== 'slips') assert.deepEqual(all.filter((x) => measured.has(plainSearch(x.q))).map((x) => x.q), [], `${library} ${set}`);
   }
+  const train = readFileSync('scripts/search/train.py', 'utf8');
+  for (const held of ['intent-test.json', 'intent-test-2.json', 'data/exercises/searches/test.json', 'data/foods/searches-test.json']) assert.ok(train.includes(held), held);
 });

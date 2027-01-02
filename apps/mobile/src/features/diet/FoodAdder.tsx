@@ -19,7 +19,7 @@ export function FoodAdder({ engine, placeholder, label, detail, onAdd }: { engin
   const t = useTheme();
   const [typed, setTyped] = useState('');
   const q = typed.trim().length >= DIET.pickerMinChars ? typed.trim() : '';
-  useEffect(readyFoodSearch, []);
+  useEffect(() => readyFoodSearch(engine.sql, engine.owner), [engine]);
   const found = useMemo(() => (q ? findFoods(engine, q, today(), DIET.pickerResults) : []), [engine, q]);
   return (
     <>

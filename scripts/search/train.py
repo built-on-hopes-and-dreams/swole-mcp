@@ -3,8 +3,8 @@ Trains the small networks that read what a typed search means (ADR 0118, package
 wanted, which are to be left out, which words say so, and whether it is a name. All it learns from was written by a large
 language model and is in data/search/<library>/: traits.json (what can be asked for, and what each item was judged to be),
 examples.jsonl (searches with what they want and leave out), phrases.json (ways to say each trait, and sentences around them), asks.jsonl
-(broad asks in a word or two, and ones for nothing in particular), and the names and searches of every item in the app's own file. It never reads practice.json, which the ranking is fitted on,
-nor intent-test.json, which nothing reads but the report.
+(broad asks in a word or two, and ones for nothing in particular), the names and searches of every item in the app's own file, and words that ask for nothing (off-topic.json, and the other library's
+searches). It never reads practice.json, which the ranking is fitted on, and leaves out every search that the report measures.
 
   python3 -m pip install jax optax numpy regex
   python3 scripts/search/train.py exercises|foods --teacher --out /tmp/teacher.npz     a bigger one first (about 15 minutes)
@@ -65,12 +65,21 @@ else:
 at = {t: i for i, t in enumerate(traits)}
 ids = list(names)
 IS = {i: np.array([has[i].get(t, 0) for t in traits], np.float32) for i in ids}
-examples = [json.loads(x) for x in (DATA / 'examples.jsonl').read_text().splitlines()]
+# What search is measured on never teaches it, should anyone have written the same search twice.
+plain = lambda q: ' '.join(text_words(q))
+NAMED = {'exercises': 'data/exercises/searches/test.json', 'foods': 'data/foods/searches-test.json'}[o.library]
+measured = {plain(x['q']) for f in (DATA / 'intent-test.json', DATA / 'intent-test-2.json', ROOT / NAMED) for x in read(f)}
+lines = lambda p: [x for x in map(json.loads, p.read_text().splitlines()) if plain(x['q']) not in measured]
+examples = lines(DATA / 'examples.jsonl')
 examples = [e for e in examples if e['want'] or e['not']]
 random.Random(7).shuffle(examples)
 kept, examples = examples[:200], examples[200:]
-# Broad asks in a word or two ("chest", "leg day"), and no more than they say; "my workout" says nothing.
-asks = [json.loads(x) for x in (DATA / 'asks.jsonl').read_text().splitlines()] if (DATA / 'asks.jsonl').exists() else []
+# Broad asks in a word or two ("chest", "leg day"), and no more than they say; "my workout" wants something and doesn't say what.
+asks = lines(DATA / 'asks.jsonl')
+# What is no business of this library: words that say nothing, and what people type for the other one.
+OTHER = {'exercises': 'foods', 'foods': 'exercises'}[o.library]
+off = read(ROOT / 'data/search/off-topic.json')
+theirs = [json.loads(x)['q'] for x in (ROOT / 'data/search' / OTHER / 'examples.jsonl').read_text().splitlines()]
 frames = [[(s[1:-1], True) if s.startswith('{') else (s, False) for s in re.split(r'({\w+})', f) if s] for f in phrases['frames']]
 say = {t: phrases['say'][t] for t in traits}
 together = [(e['want'], e['not']) for e in examples]
@@ -130,13 +139,15 @@ def sample(r):
     elif kind < 0.54 and asks:
         e = r.choice(asks)
         words, want, name = text_words(e['q']), e['want'], 0
-        # One that asks for nothing in particular has no word that does.
-        says = [1 if want else 0] * len(words)
+        says = [1] * len(words)
     elif kind < 0.58:
+        words, name = text_words(r.choice(off if r.random() < 0.6 else theirs)), 0
+        says = [0] * len(words)
+    elif kind < 0.62:
         want = [r.choice(traits)]
         words = text_words(r.choice(say[want[0]]))
         says = [1] * len(words)
-    elif kind < 0.72:
+    elif kind < 0.75:
         item, name = r.choice(picked), 1
         words = text_words(r.choice(names[item]))
         says = [1] * len(words)
@@ -171,8 +182,8 @@ def sample(r):
     if r.random() < 0.3:
         words = slip(words, r)
     # The last word is often still being typed.
-    if r.random() < 0.1:
-        words[-1] = words[-1][: r.randrange(1, len(words[-1]) + 1)]
+    if len(words[-1]) > 2 and r.random() < 0.2:
+        words[-1] = words[-1][: r.randrange(max(2, len(words[-1]) // 2), len(words[-1]) + 1)]
     return words, says, want, leave, item, other, name
 
 

@@ -12,6 +12,7 @@ import {
   scoreOf,
   textWords,
   titlesHash,
+  taken,
   unpackTraits,
   type Asked,
   type CategoryId,
@@ -183,7 +184,7 @@ function* traitsOf(e: LibraryExercise, s: LibrarySearches, r: SearchReader): Gen
   yield* own;
   const row = written(e, s);
   if (row) for (const t of unpackTraits(row.has)) yield [t, 1];
-  else for (const [t, p] of r.traitsOf(e.name).entries()) if (!r.traits[t]!.includes(':') && p >= 0.5) yield [t, p];
+  else for (const [t, p] of taken(r, e.name)) if (!r.traits[t]!.includes(':')) yield [t, p];
 }
 const places = new WeakMap<SearchReader, ReadonlyMap<string, number>>();
 function placeOf(r: SearchReader): ReadonlyMap<string, number> {
@@ -195,6 +196,8 @@ function placeOf(r: SearchReader): ReadonlyMap<string, number> {
 interface Kit {
   index: TextIndex;
   traits: TraitTable;
+  /** How commonly lifters do each, 0 to 1. */
+  use: Float32Array;
 }
 const kits = new WeakMap<readonly LibraryExercise[], WeakMap<LibrarySearches['rows'], Kit>>();
 /** What a search needs of the library, made once for each state of it. */
@@ -202,17 +205,20 @@ function kitOf(items: readonly LibraryExercise[], s: LibrarySearches, r: SearchR
   let made = kits.get(items);
   if (!made) kits.set(items, (made = new WeakMap()));
   let kit = made.get(s.rows);
-  if (!kit) made.set(s.rows, (kit = { index: createTextIndex(items.map((e) => titlesOf(e, s))), traits: new TraitTable(items.length, (i) => traitsOf(items[i]!, s, r)) }));
+  if (!kit) made.set(s.rows, (kit = { index: createTextIndex(items.map((e) => titlesOf(e, s))), traits: new TraitTable(items.length, (i) => traitsOf(items[i]!, s, r)), use: Float32Array.from(items, (e) => (written(e, s)?.use ?? 0) / 5) }));
   return kit;
 }
 /** Gets the library ready before anyone types, in parts, so the first letter doesn't wait for all of it. */
 export function readySearch(items: readonly LibraryExercise[]): (ms: number) => boolean {
   let kit: Kit | undefined;
+  let own: string[] | undefined;
   return (ms) => {
     if (kit) return kit.index.grow(ms);
-    // The reader in one part, the library's traits in the next.
+    // The reader in one part, then what nobody judged, a name at a time, then the library.
     if (!reader) searchReader();
-    else kit = kitOf(items, librarySearches(), searchReader());
+    else if (!own) own = items.filter((e) => !written(e, librarySearches())).map((e) => e.name);
+    else if (own.length) for (const until = performance.now() + ms; own.length && performance.now() < until; ) taken(reader, own.pop()!);
+    else kit = kitOf(items, librarySearches(), reader);
     return false;
   };
 }
@@ -228,7 +234,7 @@ export interface Weighed {
   just(at: number): 0 | 1 | 2;
 }
 export function weigh(items: readonly LibraryExercise[], query: string, w: Pick<RankWeights, 'typed' | 'many'>, s: LibrarySearches = librarySearches(), r: SearchReader = searchReader()): Weighed {
-  const { index, traits } = kitOf(items, s, r);
+  const { index, traits, use } = kitOf(items, s, r);
   const asked = readAsked(r, query);
   const typed = index.find(query, w);
   const wanted = asked.wanted === query ? typed : index.find(asked.wanted, w);
@@ -238,7 +244,7 @@ export function weigh(items: readonly LibraryExercise[], query: string, w: Pick<
   return {
     asked,
     best: Math.max(typed.match.reduce((a, b) => Math.max(a, b), 0), wanted.match.reduce((a, b) => Math.max(a, b), 0)),
-    of: (i) => ({ typed: typed.match[i]!, wanted: wanted.match[i]!, left: left ? left.match[i]! : 0, own: typed.title[i] === 0, fit: fit[i]!, against: against[i]!, use: (s.rows[items[i]!.id]?.use ?? 0) / 5, source: 0 }),
+    of: (i) => ({ typed: typed.match[i]!, wanted: wanted.match[i]!, left: left ? left.match[i]! : 0, own: typed.title[i] === 0, fit: fit[i]!, against: against[i]!, use: use[i]!, source: 0 }),
     whole: (i) => typed.whole[i] === 1,
     just: (i) => (typed.match[i] === 1 ? (typed.title[i] === 0 ? 2 : 1) : 0),
   };
@@ -256,19 +262,24 @@ export function rankExercises(items: readonly LibraryExercise[], x: Weighed, fil
   const alone = { ...ctx, mode: 'browse' as const };
   const found: Found[] = [];
   let named = false;
+  // The best there is, filtered out or not: what is left must still answer, not only be the least far off.
+  let top = 0;
   for (const [i, e] of items.entries()) {
-    if (!passes(e, filters, ctx)) continue;
+    if (e.deleted) continue;
     const yours = contextBoost(e, alone);
     // What you do or made counts as much as what every lifter does.
     const seen = e.custom || yours > 0 ? { ...x.of(i), use: 1 } : x.of(i);
     const all = x.whole(i);
+    const score = scoreOf(seen, name, weights);
+    top = Math.max(top, score);
+    if (!passes(e, filters, ctx)) continue;
     named ||= all && seen.own;
-    found.push({ e, score: scoreOf(seen, name, weights), just: x.just(i), all, yours: yours + (e.custom ? 1 : 0), use: seen.use });
+    found.push({ e, score, just: x.just(i), all, yours: yours + (e.custom ? 1 : 0), use: seen.use });
   }
-  // "my workout": no word of it says anything, so it asks for everything.
   const sure = answers(x.asked, x.best, weights);
-  if (!named && x.asked.says.every((k) => k === 0) && !x.asked.want.some((p) => p >= weights.leastMeant)) return allExercises(items, filters, ctx);
-  const close = sure ? nearOf(name, weights) * found.reduce((a, f) => Math.max(a, f.score), 0) : Infinity;
+  // "my workout": it wants something and doesn't say what, so it asks for everything. "hello" wants nothing.
+  if (!sure && !named && x.asked.name < 0.5 && x.asked.says.includes(1)) return allExercises(items, filters, ctx);
+  const close = sure ? nearOf(name, weights) * top : Infinity;
   // Read as a description, not as a name, whatever titles share its words ("biceps").
   const yoursFirst = x.asked.name < 0.5;
   const listed = found.filter((f) => f.all || f.score >= close);
@@ -310,7 +321,8 @@ export function narrowings(found: readonly LibraryExercise[], f: ExerciseFilters
     if (main) note({ kind: 'muscle', id: main[0] });
   }
   return [...n.values()]
-    .filter((x) => x.n > 1 && x.n < found.length && !(x.by.kind === 'equipment' ? f.equipment : (f.muscles as readonly string[])).includes(x.by.id as never))
+    // A second value of a kind widens what its first one left, so a kind that is filtered by offers none.
+    .filter((x) => x.n > 1 && x.n < found.length && !(x.by.kind === 'equipment' ? f.equipment : f.muscles).length)
     .sort((a, b) => b.n - a.n)
     .map((x) => x.by);
 }

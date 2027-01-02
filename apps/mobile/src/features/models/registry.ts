@@ -115,6 +115,21 @@ function stateOf(kind: ModelKind, d: ModelDownload | null): ModelState {
   return state;
 }
 
+const wholes = new Map<ModelKind, ModelState>();
+/** Where the models that come together stand as one: the first that isn't ready says how, and how far is counted over all of them. */
+function wholeOf(kind: ModelKind): ModelState {
+  const parts = TOGETHER[kind].map((k) => ({ bytes: FILES[k].reduce((s, f) => s + f.bytes, 0), state: stateOf(k, downloadOf(k)) }));
+  const first = parts.find((p) => p.state.status !== 'ready')?.state ?? parts[0]!.state;
+  if (!('progress' in first) || parts.length === 1) return first;
+  const there = (s: ModelState) => (s.status === 'ready' ? 1 : 'progress' in s ? s.progress : 0);
+  const state = { ...first, progress: parts.reduce((s, p) => s + p.bytes * there(p.state), 0) / parts.reduce((s, p) => s + p.bytes, 0) };
+  const last = wholes.get(kind);
+  // The same object while nothing changed, as React asks.
+  if (last && 'progress' in last && last.status === state.status && last.progress === state.progress) return last;
+  wholes.set(kind, state);
+  return state;
+}
+
 /** Whether a model's files are on the phone, for `loaded.ts`; null when this build has no models. */
 export function modelFiles(kind: ModelKind): { isReady: () => boolean; subscribe: (fn: () => void) => () => void } | null {
   const d = downloadOf(kind);
@@ -154,8 +169,6 @@ async function remove(kind: ModelKind): Promise<void> {
 
 export function useModel(kind: ModelKind): ModelControl {
   const d = downloadOf(kind);
-  /** The first of them that isn't on the phone yet speaks for all. */
-  const now = () => TOGETHER[kind].map((k) => stateOf(k, downloadOf(k))).find((s) => s.status !== 'ready') ?? stateOf(kind, d);
   const state = useSyncExternalStore(
     (fn) => {
       const off = TOGETHER[kind].map((k) => downloadOf(k)?.subscribe(fn));
@@ -165,7 +178,7 @@ export function useModel(kind: ModelKind): ModelControl {
         failureListeners.delete(fn);
       };
     },
-    now,
+    () => wholeOf(kind),
   );
   return {
     available: d !== null,

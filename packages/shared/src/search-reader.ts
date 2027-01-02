@@ -41,6 +41,16 @@ export interface SearchReader {
   traitsOf(name: string): Float32Array;
 }
 
+const read = new WeakMap<SearchReader, Map<string, readonly (readonly [trait: number, has: number])[]>>();
+/** The traits a thing of this name more likely has than not, each name read once: for what the user made, which nobody judged. */
+export function taken(r: SearchReader, name: string): readonly (readonly [trait: number, has: number])[] {
+  let names = read.get(r);
+  if (!names) read.set(r, (names = new Map()));
+  let t = names.get(name);
+  if (!t) names.set(name, (t = [...r.traitsOf(name).entries()].filter(([, p]) => p >= 0.5)));
+  return t;
+}
+
 const CRC = /* @__PURE__ */ (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {

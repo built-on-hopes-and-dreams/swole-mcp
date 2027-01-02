@@ -66,7 +66,7 @@ export default function LogFood() {
   );
   const meals = useSavedMeals();
   const { stacks, logged } = useStacks(engine, day);
-  useEffect(readyFoodSearch, []);
+  useEffect(() => readyFoodSearch(engine.sql, engine.owner), [engine]);
   const results = useMemo(() => (q ? findFoods(engine, q, day, DIET.searchResults) : null), [engine, q, day]);
 
   const waiting = useStore(tray, (s) => s.items.length > 0);

@@ -3,7 +3,7 @@ import { topLevelGroupIdOf, type MuscleSlug } from './slugs.ts';
 
 /**
  * The corners of the muscle radar, clockwise from the top: every top-level group is in exactly one, so
- * nothing trained is left out, and few enough to read on a phone (eighteen groups are not). Neighbours
+ * nothing trained is left out, and few enough to read on a phone (twenty groups are not). Neighbours
  * on the chart are neighbours on the body.
  */
 export const RADAR_AXES = [

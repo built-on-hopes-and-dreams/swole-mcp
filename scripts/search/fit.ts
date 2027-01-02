@@ -14,6 +14,7 @@ import type { LibraryExercise } from '../../apps/mobile/src/features/exercises/l
 import { NO_FILTERS, NO_SESSION, librarySearches, rankExercises, weigh, type SearchContext } from '../../apps/mobile/src/features/exercises/search.ts';
 import { catalogueFromPack } from '../foods/accept.ts';
 import { PACK } from '../foods/build.ts';
+import { measuredSearches, plainSearch } from './judged.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const json = <T>(path: string): T => JSON.parse(readFileSync(join(root, path), 'utf8')) as T;
@@ -146,9 +147,16 @@ const ORDERS = ['steep', 'turn', 'named', 'own', 'use', 'source', 'also', 'alsoN
 /** These change what is compared, not only how it is weighed, so trying one reads every search again. */
 const COMPARES = ['typed', 'many'] as const;
 
+/** What the numbers are fitted on: nothing that the report measures, should anyone have written the same search twice. */
+export function fittedOn(library: Library, k: Kit = kits[library]()) {
+  const measured = measuredSearches(library);
+  const kept = (set: readonly Labelled[]) => set.filter((x) => !measured.has(plainSearch(x.q)));
+  return { names: kept(k.names), slips: k.titles.filter(([t]) => t.length > 5).filter((_, i) => i % 3 === 0).slice(0, 140).map(([t, id], i): Labelled => ({ q: slip(t, i + 11), ok: [id] })), meant: kept(meant(library, 'practice')), staples: kept(k.staples) };
+}
+
 function fit(library: Library, rounds: number): RankWeights {
   const k = kits[library]();
-  const sets = { names: k.names, slips: k.titles.filter(([t]) => t.length > 5).filter((_, i) => i % 3 === 0).slice(0, 140).map(([t, id], i): Labelled => ({ q: slip(t, i + 11), ok: [id] })), meant: meant(library, 'practice'), staples: k.staples };
+  const sets = fittedOn(library, k);
   const ready = (w: RankWeights) => Object.values(sets).map((set) => set.map((x) => ({ x, r: k.ready(x.q, w) })));
   const worth = (w: RankWeights, at: ReturnType<typeof ready>) =>
     at.reduce((sum, set) => {

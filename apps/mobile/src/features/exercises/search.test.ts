@@ -73,6 +73,19 @@ test('nothing with the typed word in its name is missing, whatever else the word
   assert.equal(searchExercises([...items, mine], 'chest', NO_FILTERS, ctx)[0]!.id, 'mine');
 });
 
+test('a filter leaves only what answers: nothing far off stands in for it', () => {
+  const own = ['Garage sled drag', 'Morning mobility flow', 'Wrist roller'].map((name, i): LibraryExercise => ({ ...byId('cat-plank'), id: `own${i}`, name, aliases: [], custom: true }));
+  assert.deepEqual(find('bench press', ctx, { ...NO_FILTERS, mine: true }, [...items, ...own]), []);
+  assert.deepEqual(find('bench press', { ...ctx, favorites: new Set(['cat-3-4-sit-up']) }, { ...NO_FILTERS, favorites: true }), []);
+  assert.deepEqual(find('squat', ctx, { ...NO_FILTERS, muscles: ['neck'] }), []);
+});
+
+test('hip flexors and neck are asked for as every muscle is', () => {
+  const has = (e: LibraryExercise, g: string) => (muscleGroupShares(e.muscles).get(g as never) ?? 0) > 0;
+  for (const q of ['hip flexors', 'psoas stretch', 'tight hip flexors']) for (const e of find(q).slice(0, 5)) assert.ok(has(e, 'hip-flexors'), `${q}: ${e.name}`);
+  for (const q of ['neck', 'neck workout', 'gardan', 'thicker neck']) for (const e of find(q).slice(0, 5)) assert.ok(has(e, 'neck'), `${q}: ${e.name}`);
+});
+
 test('a broad ask opens with the staples, also in a whole sentence', () => {
   const ids = (q: string) => find(q).slice(0, 5).map((e) => e.id);
   assert.equal(ids('chest')[0], 'cat-bench');
@@ -85,6 +98,7 @@ test('two muscles ask for either, and only words that add nothing ask for everyt
   const both = find('chest and triceps');
   assert.ok(both.some((e) => e.id === 'cat-bench') && both.some((e) => /triceps/i.test(e.name)), both.slice(0, 5).map((e) => e.name).join());
   assert.equal(find('my workout').length, items.length);
+  for (const q of ['hello', 'the', 'without', 'chicken tikka']) assert.ok(find(q).length < 12, `${q}: ${find(q).length}`);
   // Half a word is never read as more than it is.
   assert.ok(find('in').length < 200 && find('db be').slice(0, 3).some((e) => /bench/i.test(e.name)));
   assert.deepEqual(find('best leg ex').map((e) => e.id), find('best leg').map((e) => e.id));
@@ -115,6 +129,18 @@ test('what was found is narrowed by gear and muscles only some of it has', () =>
     assert.ok(left.length > 0 && left.length < found.length, `${x.kind} ${x.id}`);
   }
   assert.deepEqual(narrowings(find('incline dumbbell press').slice(0, 1), NO_FILTERS), []);
+  // Tap after tap the list only gets shorter.
+  for (const q of ['bench press', 'row', 'legs']) {
+    let f = NO_FILTERS;
+    for (let n = find(q).length; ; ) {
+      const [next] = narrowings(find(q, ctx, f), f);
+      if (!next) break;
+      f = narrow(f, next);
+      const now = find(q, ctx, f).length;
+      assert.ok(now > 0 && now < n, `${q}: ${n} to ${now} with ${next.id}`);
+      n = now;
+    }
+  }
   const cable = narrow(NO_FILTERS, { kind: 'equipment', id: 'cable' });
   assert.ok(!narrowings(find('curl', ctx, cable), cable).some((x) => x.id === 'cable'));
 });

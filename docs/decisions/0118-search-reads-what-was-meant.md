@@ -14,7 +14,7 @@ Three things decide a search for exercises, in the library and while logging, an
 
 **No word is in the code.** No synonyms, no "not" words, no phrase cases: `not`, `without`, `bina`, `nahi` are learned from examples like everything else.
 
-**Everything is learned or fitted from data a large language model wrote** (`data/search/`): examples of searches with what they want and leave out, ways to say each trait, broad asks, asks for nothing in particular. `scripts/search/train.py` trains a larger network and then the app's, which learns from both the examples and the larger one. `npm run search:fit` fits the 18 numbers of the rank on other searches. Neither ever sees the sets the results are measured on, and a test checks that no measured search is one that teaches or fits.
+**Everything is learned or fitted from data a large language model wrote** (`data/search/`): examples of searches with what they want and leave out, ways to say each trait, broad asks, asks for nothing in particular, words that are no business of a gym or a kitchen. `scripts/search/train.py` trains a larger network and then the app's, which learns from both the examples and the larger one. `npm run search:fit` fits the numbers of the rank on other searches. Both leave out every search that the results are measured on, should anyone have written the same one twice, and a test checks it. (A plain name like "goblet squat" is also one of the library's own names, which the network does read.)
 
 **It is in the app.** About 390 KB for exercises and 370 KB for foods, in plain JavaScript: nothing to download, the same offline, and it goes out as an in-app update.
 
