@@ -58,7 +58,7 @@ test('a PR row: the exercise, its medal, and each record by name with its own fi
 });
 
 test('foods: a drink, a supplement, a recipe, a plain food and energy typed in each look their part, found or logged', async (t) => {
-  const food = { id: 'f', kind: 'food', name: 'Milk', brand: null, sourceId: 'own', basisAmount: 100, basisUnit: 'ml', energyJ: null, proteinG: null, portion: null } as const;
+  const food = { id: 'f', kind: 'food', name: 'Milk', brand: null, sourceId: 'own', basisAmount: 100, basisUnit: 'ml', energyJ: null, proteinG: null, portions: [], portion: null } as const;
   assert.deepEqual([foodGlyph(food), foodGlyph({ kind: 'supplement', basisUnit: 'unit' }), foodGlyph({ kind: 'recipe', basisUnit: 'g' }), foodGlyph({ kind: 'food', basisUnit: 'g' }), foodGlyph(null)], ['glass', 'pill', 'pot', 'food', 'food']);
   const units = { energy: 'kcal', food: 'g', fluid: 'ml', bodyMass: 'kg' } as const;
   assert.deepEqual(badges(await render(t, <FoodRow food={food} last={null} units={units} hide={false} onOpen={noop} onAdd={noop} />)), ['glass']);

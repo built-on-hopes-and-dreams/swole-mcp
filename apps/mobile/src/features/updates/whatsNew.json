@@ -4,6 +4,8 @@
     "date": "2027-01-02",
     "items": [
       "Search understands what you mean: type a whole sentence, like upper chest but not a press, for exercises and for food",
+      "Describe a meal and it gets the amounts right: 1 roti is a roti, 2 eggs are two eggs, with foods showing as you type and no download",
+      "Log food starts from what one of each food is, like an egg or a slice",
       "Typos, short forms like db, and words in any order find the right exercise or food",
       "Two new themes: Riptide, a charged deep-sea dark, and Matcha, a soft milky green light",
       "Hip flexors and neck are on the body, and 8 neck exercises are in the library"

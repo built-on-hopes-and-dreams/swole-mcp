@@ -6,9 +6,9 @@
  * Reads the phone's mirror and the catalogue (`cat`) in one query each; RN-free, so tests run them on
  * the food pack.
  */
-import { grouped } from '../../lib/grouped';
 import { CATALOGUE_ACCOUNT, DIET, type BasisUnit, type FoodKind, type GlyphSlot } from '@swole/shared';
 import type { SqlDb } from '../../data/sqlite';
+import { usualPortion, type ListedPortion, type Portion, type Served } from './servings';
 
 /** A food as a list row shows it. */
 export interface FoodBrief {
@@ -22,8 +22,10 @@ export interface FoodBrief {
   /** Per basis amount; null: the food lists no value. */
   energyJ: number | null;
   proteinG: number | null;
-  /** The first household portion (portions come household measures first), else none. */
-  portion: { id: string; label: string; basisAmount: number } | null;
+  /** The portions the food lists, in its table's order. */
+  portions: readonly ListedPortion[];
+  /** One of it, as anyone means it by its name alone (servings.ts); none when nothing says. */
+  portion: Portion | null;
 }
 
 /** What kind of food a row holds; none: a food that can't be read any more. */
@@ -44,9 +46,8 @@ export interface UsedFood extends FoodBrief {
 
 const BRIEF = (db: 'main' | 'cat') => `SELECT f.id AS id, f.kind AS kind, r.name AS name, r.brand AS brand, f.source_id AS source_id,
     r.basis_amount AS basis_amount, r.basis_unit AS basis_unit, r.energy_j AS energy_j, r.protein_g AS protein_g,
-    (SELECT p.id FROM ${db}.food_portions p WHERE p.owner_id = f.owner_id AND p.food_id = f.id ORDER BY p.position LIMIT 1) AS portion_id,
-    (SELECT p.label FROM ${db}.food_portions p WHERE p.owner_id = f.owner_id AND p.food_id = f.id ORDER BY p.position LIMIT 1) AS portion_label,
-    (SELECT p.basis_amount FROM ${db}.food_portions p WHERE p.owner_id = f.owner_id AND p.food_id = f.id ORDER BY p.position LIMIT 1) AS portion_basis
+    (SELECT json_group_array(json_object('id', p.id, 'label', p.label, 'basisAmount', p.basis_amount, 'measureId', p.measure_id)) FROM
+      (SELECT * FROM ${db}.food_portions WHERE owner_id = f.owner_id AND food_id = f.id ORDER BY position) p) AS portions
   FROM ${db}.foods f JOIN ${db}.food_revisions r ON r.owner_id = f.owner_id AND r.food_id = f.id AND r.revision = f.current_revision
   WHERE f.owner_id = ?`;
 
@@ -60,23 +61,22 @@ interface BriefRow {
   basis_unit: BasisUnit;
   energy_j: number | null;
   protein_g: number | null;
-  portion_id: string | null;
-  portion_label: string | null;
-  portion_basis: number | null;
+  portions: string;
 }
 
-const brief = (r: BriefRow): FoodBrief => ({
-  id: r.id,
+const brief = (r: BriefRow): FoodBrief => {
+  const served: Served = { id: r.id, basisAmount: r.basis_amount, basisUnit: r.basis_unit, portions: JSON.parse(r.portions) as ListedPortion[] };
+  return {
+  ...served,
   kind: r.kind,
   name: r.name,
   brand: r.brand,
   sourceId: r.source_id,
-  basisAmount: r.basis_amount,
-  basisUnit: r.basis_unit,
   energyJ: r.energy_j,
   proteinG: r.protein_g,
-  portion: r.portion_id ? { id: r.portion_id, label: r.portion_label!, basisAmount: r.portion_basis! } : null,
-});
+  portion: usualPortion(served),
+  };
+};
 
 /** The rows of these foods (catalogue and own), in the order asked; a food that is gone is left out. `past`: for what was logged, so with the ones deleted since. */
 export function foodBriefs(sql: SqlDb, owner: string, ids: readonly string[], past = false): FoodBrief[] {
@@ -98,23 +98,14 @@ interface UseRow {
   portion_basis_amount: number | null;
 }
 
-/** Every portion of these foods (catalogue and own), by food. */
-function portionsOf(sql: SqlDb, owner: string, ids: readonly string[]): Map<string, { id: string; label: string; basis_amount: number }[]> {
-  const q = (db: 'main' | 'cat', of: string, list: readonly string[]) =>
-    list.length ? sql.getAllSync<{ food_id: string; id: string; label: string; basis_amount: number }>(`SELECT food_id, id, label, basis_amount FROM ${db}.food_portions WHERE owner_id = ? AND food_id IN (SELECT value FROM json_each(?)) ORDER BY position`, of, JSON.stringify(list)) : [];
-  const rows = [...q('cat', CATALOGUE_ACCOUNT, ids.filter((id) => id.startsWith('f-'))), ...q('main', owner, ids.filter((id) => !id.startsWith('f-')))];
-  return grouped(rows, (r) => r.food_id);
-}
-
 function withLast(sql: SqlDb, owner: string, uses: readonly UseRow[]): UsedFood[] {
   const ids = uses.map((u) => u.food_id);
   const briefs = new Map(foodBriefs(sql, owner, ids).map((b) => [b.id, b]));
-  const portions = portionsOf(sql, owner, ids);
   return uses.flatMap((u) => {
     const b = briefs.get(u.food_id);
     if (!b) return [];
     const portion = u.portion_label != null && u.portion_basis_amount != null ? { label: u.portion_label, basisAmount: u.portion_basis_amount } : null;
-    const same = portion ? (portions.get(u.food_id) ?? []).find((p) => p.label === portion.label && p.basis_amount === portion.basisAmount) : undefined;
+    const same = portion ? b.portions.find((p) => p.label === portion.label && p.basisAmount === portion.basisAmount) : undefined;
     return [{ ...b, last: { quantity: u.quantity, portion, portionId: same?.id ?? null } }];
   });
 }
@@ -170,7 +161,7 @@ export function ownFoodByBarcode(sql: SqlDb, owner: string, barcode: string): st
   return sql.getFirstSync<{ id: string }>(`SELECT id FROM main.foods WHERE owner_id = ? AND barcode = ? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1`, owner, barcode)?.id ?? null;
 }
 
-/** Energy of one row's default amount: its first portion, else its basis amount. */
+/** Energy of one row's default amount: its usual portion, else its basis amount. */
 export function defaultAmount(b: FoodBrief): { basisAmount: number; label: string | null } {
   return b.portion ? { basisAmount: b.portion.basisAmount, label: b.portion.label } : { basisAmount: b.basisAmount, label: null };
 }

@@ -65,6 +65,8 @@ export * from './diet/search.ts';
 export * from './text-match.ts';
 export * from './search-reader.ts';
 export * from './search-rank.ts';
+export * from './diet/describe-reader.ts';
+export * from './word-net.ts';
 export * from './diet/report.ts';
 export * from './sleep/metrics.ts';
 export * from './db/registry.ts';

@@ -1,5 +1,5 @@
 {
-"weights": {"typed":0.915,"steep":1.25,"turn":0.11,"named":9.66,"own":0.0136,"use":0.398,"source":0.00337,"also":0.149,"alsoNot":0.101,"many":0.357,"words":0.0794,"common":0.205,"not":0.458,"left":2.33,"leftFrom":0.507,"near":0.8,"nearMeant":0.7,"least":0.575,"leastMeant":0.55},
+"weights": {"typed":0.915,"steep":1.8,"turn":0.0644,"named":7.95,"own":0.00962,"use":0.168,"source":0.0301,"also":0.118,"alsoNot":0.15,"many":0.366,"words":0.0396,"common":0.205,"not":0.426,"left":1.68,"leftFrom":0.438,"near":0.85,"nearMeant":0.65,"least":0.65,"leastMeant":0.3},
 "rows": {
 "cat-3-4-sit-up": {"of":"98ea6a6f","names":["three quarter sit up","partial sit up","anchored partial situp"],"use":2,"has":"AGUVY[]^d"},
 "cat-90-90-hamstring": {"of":"bd869258","names":["lying hamstring stretch knee bent","active hamstring stretch","active knee extension stretch","90 90 hammy stretch"],"use":2,"has":"GNUVYZ[]^_d"},

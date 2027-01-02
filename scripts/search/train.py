@@ -11,9 +11,10 @@ searches). It never reads practice.json, which the ranking is fitted on, and lea
   python3 scripts/search/train.py exercises|foods --from /tmp/teacher.npz              the app's own, which learns from it too
   npm run search:fit -- exercises|foods                                                 then fit the ranking's weights on it
 """
-import argparse, base64, functools, json, random, re, unicodedata, zlib
+import argparse, json, random, re
 from pathlib import Path
-import jax, jax.numpy as jnp, numpy as np, optax, regex
+import jax, jax.numpy as jnp, numpy as np, optax
+from net import PIECES, ROWS, WORDS, along, encoded, packed, slip, text_words
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / 'apps/mobile/src/features'
@@ -26,8 +27,7 @@ args.add_argument('--steps', type=int, default=12000)
 args.add_argument('--seed', type=int, default=1)
 o = args.parse_args()
 DATA = ROOT / 'data/search' / o.library
-WORDS, PIECES = 20, 24
-ROWS, SIZE, MEMORY = (4096, 64, 96) if o.teacher else (4096, 48, 48)
+SIZE, MEMORY = (64, 96) if o.teacher else (48, 48)
 read = lambda p: json.loads(Path(p).read_text())
 
 # ── what there is to learn ────────────────────────────────────────────────────
@@ -35,12 +35,6 @@ read = lambda p: json.loads(Path(p).read_text())
 judged, phrases = read(DATA / 'traits.json'), read(DATA / 'phrases.json')
 traits = list(judged['traits'])
 names, use, has = {}, {}, {}
-
-
-def text_words(text):
-    """The same words as textWords in packages/shared/src/text-match.ts."""
-    plain = re.sub('[\u0300-\u036f]', '', unicodedata.normalize('NFKD', text.lower()))
-    return [w for w in regex.split(r'[^\p{L}\p{M}\p{N}]+', plain) if w]
 
 
 if o.library == 'exercises':
@@ -85,46 +79,6 @@ say = {t: phrases['say'][t] for t in traits}
 together = [(e['want'], e['not']) for e in examples]
 
 
-@functools.lru_cache(200_000)
-def pieces(word):
-    """Which rows of the table a word is the sum of: itself and its pieces of two to four letters."""
-    s = f'<{word}>'
-    parts = [word + '#'] + [s[i : i + n] for n in (2, 3, 4) for i in range(len(s) - n + 1)]
-    return [zlib.crc32(x.encode()) % (ROWS - 1) + 1 for x in dict.fromkeys(parts)][:PIECES]
-
-
-def encoded(words):
-    out = np.zeros((WORDS, PIECES), np.int32)
-    for i, w in enumerate(words[:WORDS]):
-        p = pieces(w)
-        out[i, : len(p)] = p
-    return out
-
-
-NEXT_KEY = {c: row[max(0, i - 1) : i] + row[i + 1 : i + 2] for row in ('qwertyuiop', 'asdfghjkl', 'zxcvbnm') for i, c in enumerate(row)}
-
-
-def slip(words, r):
-    """One or two slips of a thumb: a letter left out, swapped, doubled, its neighbour on the keyboard, a vowel dropped."""
-    words = list(words)
-    for _ in range(r.choice((1, 1, 2))):
-        i = r.randrange(len(words))
-        w = words[i]
-        if len(w) < 4:
-            continue
-        j, kind = r.randrange(1, len(w)), r.randrange(5)
-        if kind == 0 or (kind == 4 and w[j] in 'aeiou'):
-            w = w[:j] + w[j + 1 :]
-        elif kind == 1 and j + 1 < len(w):
-            w = w[:j] + w[j + 1] + w[j] + w[j + 2 :]
-        elif kind == 2:
-            w = w[:j] + w[j] + w[j:]
-        elif kind == 3:
-            w = w[:j] + r.choice(NEXT_KEY.get(w[j]) or 'e') + w[j + 1 :]
-        words[i] = w
-    return words
-
-
 titles = {plain(n) for i in ids for n in names[i]}
 picked = random.Random(3).choices(ids, [use[i] for i in ids], k=200_000)
 
@@ -141,10 +95,12 @@ def sample(r):
         e = r.choice(asks)
         words, want, name = text_words(e['q']), e['want'], 0
         says = [1] * len(words)
-    elif kind < 0.58:
-        words, name = text_words(r.choice(off if r.random() < 0.6 else theirs)), 0
+    elif kind < 0.6:
+        k = r.random()
+        # …or letters that are no word at all.
+        words, name = (text_words(r.choice(off if k < 0.4 else theirs)) if k < 0.75 else [''.join(r.choices('abcdefghijklmnopqrstuvwxyz', k=r.randint(3, 9))) for _ in range(r.choice((1, 1, 2)))]), 0
         says = [0] * len(words)
-    elif kind < 0.62:
+    elif kind < 0.64:
         want = [r.choice(traits)]
         words = text_words(r.choice(say[want[0]]))
         says = [1] * len(words)
@@ -210,7 +166,9 @@ def batch(samples):
         alone = item and name == 1
         y[k, 2] = IS[item] if alone else 0
         sure[k, 2] = 0.3 if alone else 0
-    return x, y, sure, tags, named
+    # What is to be read as nothing is nothing, whatever the bigger ones make of it.
+    quiet = np.array([not any(s[2:6]) and s[6] == 0 for s in samples])
+    return x, y, sure, tags, named, quiet
 
 
 # ── the network ───────────────────────────────────────────────────────────────
@@ -227,22 +185,6 @@ def start(key, size, memory, T):
         p |= {'q' + head: jax.random.normal(k[i], (T, size)) * 0.15, 'c' + head: jnp.full(T, -5.0)}
     p |= {'qm': jax.random.normal(k[10], (1, size)) * 0.15, 'cm': jnp.zeros(1)}
     return p | {'t': some(9, 2 * memory + size, 3), 't0': jnp.zeros(3)}
-
-
-def along(p, d, x, there, back):
-    memory = p[d + 'h'].shape[0]
-
-    def step(h, now):
-        xt, is_ = now
-        a = xt @ p[d + 'x'] + p[d + '0']
-        gates = jax.nn.sigmoid(a[:, : 2 * memory] + h @ p[d + 'h'][:, : 2 * memory])
-        open_, keep = gates[:, :memory], gates[:, memory:]
-        fresh = jnp.tanh(a[:, 2 * memory :] + (keep * h) @ p[d + 'h'][:, 2 * memory :])
-        h = jnp.where(is_[:, None], (1 - open_) * h + open_ * fresh, h)
-        return h, h
-
-    _, out = jax.lax.scan(step, jnp.zeros((x.shape[0], memory)), (x.swapaxes(0, 1), there.T), reverse=back)
-    return out.swapaxes(0, 1)
 
 
 def reading(p, x, key=None):
@@ -268,7 +210,7 @@ def reading(p, x, key=None):
 teachers = [{k: jnp.asarray(v) for k, v in np.load(f).items()} for f in o.teachers]
 
 
-def loss(p, x, y, sure, tags, named, key):
+def loss(p, x, y, sure, tags, named, quiet, key):
     want, leave, is_, says, name = reading(p, x, key)
     hard = lambda logit, label: optax.sigmoid_binary_cross_entropy(logit, label)
     got = jnp.stack([want, leave, is_], 1)
@@ -276,7 +218,8 @@ def loss(p, x, y, sure, tags, named, key):
         # Half what was written, half what the bigger ones make of it: they smooth over what two writers would mark differently.
         by = [reading(t, x) for t in teachers]
         mean = lambda i: sum(jax.nn.sigmoid(b[i]) for b in by) / len(by)
-        y = jnp.where(sure > 0, (y + jnp.stack([mean(0), mean(1), mean(2)], 1)) / 2, jnp.stack([mean(0), mean(1), mean(2)], 1))
+        taught = jnp.where(sure > 0, (y + jnp.stack([mean(0), mean(1), mean(2)], 1)) / 2, jnp.stack([mean(0), mean(1), mean(2)], 1))
+        y = jnp.where(quiet[:, None, None], y, taught)
         sure = jnp.maximum(sure, jnp.array([0.5, 0.5, 0])[None, :, None])
         told = sum(jax.nn.softmax(b[3]) for b in by) / len(by)
         soft = optax.softmax_cross_entropy(says, told) * (x[:, :, 0] > 0) * (tags < 0) * 0.5
@@ -315,13 +258,7 @@ for i in range(o.steps):
 if o.out:
     np.savez(o.out, **{k: np.array(v) for k, v in p.items()})
 if not o.teacher:
-    # One signed byte a number, with a scale for each row.
-    tensors = {}
-    for k, v in p.items():
-        v = np.array(v)
-        rows_ = v.reshape(1, -1) if v.ndim == 1 else v
-        scale = np.maximum(np.abs(rows_).max(1), 1e-9) / 127
-        tensors[k] = {'shape': list(v.shape), 'scale': [float(f'{x:.5g}') for x in scale], 'data': base64.b64encode(np.round(rows_ / scale[:, None]).astype(np.int8).tobytes()).decode()}
+    tensors = packed(p)
     to = APP / ('exercises/search-reader.json' if o.library == 'exercises' else 'diet/food-reader.json')
     to.write_text(json.dumps({'traits': traits, 'words': WORDS, 'pieces': PIECES, 'tensors': tensors}, separators=(',', ':')) + '\n')
     print('wrote', to.relative_to(ROOT), to.stat().st_size)

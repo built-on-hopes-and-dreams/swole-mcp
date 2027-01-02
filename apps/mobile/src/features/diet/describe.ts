@@ -1,66 +1,55 @@
 /**
- * Describe it in words (lifestyle D-5, 2.5 layer 3): the on-device assistant (ADR 0027) splits a
- * sentence into foods with amounts under the Describe job's JSON schema; each food is then searched
- * on the phone by what was meant (ADR 0118, the same search and meaning index as Log food)
- * and becomes a draft entry for the user to check. The model never gives
- * values: every number logged comes from the catalogue. RN-free.
+ * Describe it in words (lifestyle D-5, ADR 0121): a small reader that comes with the app says which foods a sentence names and what was
+ * said about how much; each food is searched on the phone by what was meant (ADR 0118, as Log food does) and becomes a draft to
+ * check. Nothing is made up: an amount nobody said is the food's usual one, and says so, and every value comes from the catalogue.
+ * RN-free.
  */
-import { ASSISTANT_MIN_MEMORY_BYTES, DIET, HOUSEHOLD_MEASURES, foodDescriptionAnswerSchema, foodDescriptionJsonSchema, foodDescriptionMessages, foodOwner, readAnswer, type FoodDescriptionAnswer } from '@swole/shared';
+import { DIET, createDescribeReader, type DescribeReader, type DescribeReaderModel, type SaidFood } from '@swole/shared';
 import type { Engine } from '../../data/engine';
-import type { Assistant } from '../exercises/assistant';
 import type { FoodBrief } from './lists';
 import { findFoods } from './search';
+import { amountAmong, type Amount } from './servings';
 
-export interface DescribeDraft {
+let reader: DescribeReader | undefined;
+/** Trained by scripts/search/train_describe.py. */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+export const describeReader = (): DescribeReader => (reader ??= createDescribeReader(require('./describe-reader.json') as DescribeReaderModel));
+
+export interface DescribeDraft extends Amount {
+  /** What was said, and which of several the same: a draft stays as the user set it while the rest of the sentence is typed. */
   key: string;
-  /** What the sentence said, as the assistant read it. */
-  said: { query: string; amount: number; unit: string };
+  said: SaidFood;
   matches: FoodBrief[];
   /** The match picked (index into matches), or null when nothing matched. */
   pick: number | null;
-  /** How much of the picked food: a portion and a count, or (portion null) an amount of its basis unit. */
-  portion: { id: string; label: string; basisAmount: number } | null;
-  quantity: number;
-  /** The amount was read for a measure the food has no portion for: the user should check it. */
-  check: boolean;
 }
 
-/** Whether this phone can run the assistant (D-5: on phones below its memory floor Describe is not offered). */
-export const describeOffered = (totalMemory: number | null): boolean => totalMemory != null && totalMemory >= ASSISTANT_MIN_MEMORY_BYTES;
+/** What Add logs: drafts with a match and an amount, except those still to be checked (the user sets their amount first). */
+export const readyDrafts = (drafts: readonly DescribeDraft[]) => drafts.filter((d) => d.pick != null && d.quantity > 0 && d.from !== 'check');
 
-/**
- * The amount for a match: the food's portion for the measure said, grams or millilitres as said, else
- * its first portion. Grams or millilitres said against a food of another basis (150 g of a food kept
- * per unit, 200 ml of one kept per 100 g) can't be converted: the draft starts at one portion (else the
- * basis amount) and asks to be checked, never at the said number of portions.
- */
-export function amountFor(engine: Engine, food: FoodBrief, said: { amount: number; unit: string }): { portion: DescribeDraft['portion']; quantity: number; check: boolean } {
-  if ((said.unit === 'g' && food.basisUnit === 'g') || (said.unit === 'ml' && food.basisUnit === 'ml')) return { portion: null, quantity: said.amount, check: false };
-  const full = engine.aggregate('food', { id: food.id }, { owner: foodOwner(engine.owner, food.id) })?.value;
-  const portions = full?.portions ?? [];
-  const as = (x: { id: string; label: string; basisAmount: number }) => ({ id: x.id, label: x.label, basisAmount: x.basisAmount });
-  if (said.unit === 'g' || said.unit === 'ml') return portions[0] ? { portion: as(portions[0]), quantity: 1, check: true } : { portion: null, quantity: food.basisAmount, check: true };
-  const label = HOUSEHOLD_MEASURES.find((m) => m.id === said.unit)?.label.toLowerCase();
-  const p = portions.find((x) => x.measureId === said.unit) ?? (label ? portions.find((x) => x.label.toLowerCase().startsWith(label)) : undefined) ?? (said.unit === 'piece' ? portions.find((x) => x.measureId === 'piece') : undefined);
-  if (p) return { portion: as(p), quantity: said.amount, check: false };
-  if (portions[0]) return { portion: as(portions[0]), quantity: said.amount, check: true };
-  return { portion: null, quantity: food.basisAmount * said.amount, check: true };
-}
+/** How much of its food a draft is, in the food's basis unit. */
+export const draftAmount = (d: Pick<DescribeDraft, 'portion' | 'quantity'>): number => Math.round((d.portion ? d.quantity * d.portion.basisAmount : d.quantity) * 100) / 100;
 
-/** What Add all logs: drafts with a match and an amount, except those still to be checked (the user sets their amount first). */
-export const readyDrafts = (drafts: readonly DescribeDraft[]) => drafts.filter((d) => d.pick != null && d.quantity > 0 && !d.check);
+/** What log_food is sent for a draft: a portion the food lists, else the amount it comes to. */
+export const draftItem = (d: DescribeDraft) => {
+  const foodId = d.matches[d.pick!]!.id;
+  return d.portion?.id ? { foodId, portionId: d.portion.id, quantity: d.quantity } : { foodId, amount: draftAmount(d) };
+};
 
-/** Draft entries for the assistant's answer, each searched on the phone exactly as Log food searches. */
-export const draftsFor = (engine: Engine, answer: FoodDescriptionAnswer, today: string): DescribeDraft[] =>
-  answer.items.map((it, i) => {
-    const matches = findFoods(engine, it.query, today, DIET.describeMatches);
+/** Draft entries for what was typed so far. `before`: the drafts on the screen, kept as they are where the same was said. */
+export function draftsFor(engine: Engine, text: string, today: string, before: readonly DescribeDraft[] = [], read: DescribeReader = describeReader()): DescribeDraft[] {
+  const was = new Map(before.map((d) => [d.key, d]));
+  const found = new Map(before.map((d) => [d.said.food.toLowerCase(), d.matches]));
+  const times = new Map<string, number>();
+  return read(text).map((said) => {
+    const words = said.words.toLowerCase();
+    const n = (times.get(words) ?? 0) + 1;
+    times.set(words, n);
+    const key = `${words} ${n}`;
+    const kept = was.get(key);
+    if (kept) return kept;
+    const matches = found.get(said.food.toLowerCase()) ?? findFoods(engine, said.food, today, DIET.describeMatches);
     const first = matches[0];
-    const a = first ? amountFor(engine, first, it) : { portion: null, quantity: it.amount, check: true };
-    return { key: `d${i}`, said: it, matches, pick: first ? 0 : null, ...a };
+    return { key, said, matches, pick: first ? 0 : null, ...(first ? amountAmong(first, said, matches) : { portion: null, quantity: said.amount ?? 1, from: 'check' as const }) };
   });
-
-/** Asks the assistant; null when its answer fails the schema (the screen says so and keeps the text). */
-export async function describe(assistant: Assistant, text: string, signal?: AbortSignal): Promise<FoodDescriptionAnswer | null> {
-  const raw = await assistant.generate(foodDescriptionMessages(text), foodDescriptionJsonSchema, signal);
-  return readAnswer(foodDescriptionAnswerSchema, raw);
 }

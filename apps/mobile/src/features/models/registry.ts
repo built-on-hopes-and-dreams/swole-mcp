@@ -6,8 +6,8 @@ import { createModelDownload, type DownloadState, type ModelDownload, type Model
 import { nativeDownloader } from './native';
 
 /**
- * The two on-device models that fill in new exercises and read described meals (ADR 0027); searching needs neither
- * (ADR 0118). Files are per phone, not per user. Both download on Wi-Fi once the user turns the assistant on in Profile >
+ * The two on-device models that fill in new exercises (ADR 0027); searching and described meals need neither
+ * (ADR 0118, 0121). Files are per phone, not per user. Both download on Wi-Fi once the user turns the assistant on in Profile >
  * Assistant, and go with it.
  * Sizes are rough and only weight the progress bar.
  */

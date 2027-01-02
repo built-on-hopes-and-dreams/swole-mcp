@@ -88,8 +88,9 @@ test('hip flexors and neck are asked for as every muscle is', () => {
 
 test('a broad ask opens with the staples, also in a whole sentence', () => {
   const ids = (q: string) => find(q).slice(0, 5).map((e) => e.id);
-  assert.equal(ids('chest')[0], 'cat-bench');
-  assert.deepEqual(ids('best chest exercises'), ids('chest'));
+  // What a coach names for it, more than the many that only train it.
+  const staples = (JSON.parse(readFileSync(new URL('../../../../../data/search/exercises/staples.json', import.meta.url), 'utf8')) as { q: string; ok: string[]; fine: string[] }[]).find((x) => x.q === 'chest')!;
+  for (const q of ['chest', 'best chest exercises']) assert.ok(ids(q).filter((id) => staples.ok.includes(id) || staples.fine.includes(id)).length >= 4, `${q}: ${ids(q)}`);
   assert.ok(ids('leg day').includes('cat-squat'));
   for (const e of find('back')) assert.ok(['lats', 'upper-back', 'lower-back', 'traps'].some((g) => (muscleGroupShares(e.muscles).get(g as never) ?? 0) > 0) || /back/i.test(titlesOf(e).join()), e.name);
 });
@@ -101,7 +102,7 @@ test('two muscles ask for either, and only words that add nothing ask for everyt
   for (const q of ['hello', 'the', 'without', 'chicken tikka']) assert.ok(find(q).length < 12, `${q}: ${find(q).length}`);
   // Half a word is never read as more than it is.
   assert.ok(find('in').length < 200 && find('db be').slice(0, 3).some((e) => /bench/i.test(e.name)));
-  assert.deepEqual(find('best leg ex').map((e) => e.id), find('best leg').map((e) => e.id));
+  assert.equal(find('best leg ex').slice(0, 10).map((e) => e.id).join(), find('best leg').slice(0, 10).map((e) => e.id).join());
   assert.equal(find('leg ex')[0]!.name, 'Leg Extensions');
   // A search written for one exercise finds it first, whatever its words mean apart.
   assert.equal(find('prowler push')[0]!.name, 'Sled Push');

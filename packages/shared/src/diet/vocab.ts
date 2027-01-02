@@ -26,6 +26,9 @@ export const HOUSEHOLD_MEASURES = [
   { id: 'scoop', label: 'Scoop', basis: 'g' },
 ] as const satisfies readonly { id: string; label: string; basis: 'g' | 'ml' | 'unit' }[];
 
+/** What a household measure holds, in millilitres; where each comes from is in data/foods/measures.ts, which a test holds them to. */
+export const MEASURE_ML = { tablespoon: 15, teaspoon: 5, spoon: 15, cup: 240, glass: 250, katori: 150, bowl: 250, ladle: 60, peg_30: 30, peg_60: 60, bottle_330: 330, bottle_650: 650, can: 330 } as const;
+
 /** Where a food's values come from (X-10): catalogue datasets and the origins of a user's own food. */
 export const FOOD_SOURCES = [
   { id: 'usda_fdc', kind: 'catalogue', licence: 'CC0 1.0', attribution: 'USDA FoodData Central, Foundation Foods' },

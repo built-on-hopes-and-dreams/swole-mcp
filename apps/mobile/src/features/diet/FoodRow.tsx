@@ -5,7 +5,7 @@ import { IconButton } from '../../ui/IconButton';
 import { basisAmountText, energyText, SOURCE_BADGE, type DietUnits } from './format';
 import { defaultAmount, foodGlyph, type FoodBrief, type LastUse } from './lists';
 
-/** The amount a row adds in one tap, and how it reads: the last use, else the first portion, else the basis amount. */
+/** The amount a row adds in one tap, and how it reads: the last use, else the usual one, else the basis amount. */
 export function rowAmount(b: FoodBrief, last: LastUse | null, units: DietUnits): { basisAmount: number; text: string; portionId: string | null; quantity: number | null } {
   if (last?.portion) {
     const byPortion = last.portionId !== null;
@@ -13,7 +13,7 @@ export function rowAmount(b: FoodBrief, last: LastUse | null, units: DietUnits):
   }
   if (last) return { basisAmount: last.quantity, text: basisAmountText(last.quantity, b.basisUnit, units), portionId: null, quantity: null };
   const d = defaultAmount(b);
-  return { basisAmount: d.basisAmount, text: d.label ? `1 × ${d.label}` : basisAmountText(d.basisAmount, b.basisUnit, units), portionId: b.portion?.id ?? null, quantity: b.portion ? 1 : null };
+  return { basisAmount: d.basisAmount, text: d.label ? `1 × ${d.label}` : basisAmountText(d.basisAmount, b.basisUnit, units), portionId: b.portion?.id ?? null, quantity: b.portion?.id ? 1 : null };
 }
 
 /**

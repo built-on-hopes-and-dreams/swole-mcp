@@ -49,10 +49,10 @@ export function FieldStack({ children }: PropsWithChildren) {
   return <View style={{ gap: usePlace() === 'none' ? t.space.lg : 0 }}>{children}</View>;
 }
 
-/** The line above a row, as wide as what the row holds. */
+/** The line above a row, from where its text begins to the group's edge: a control tucked into the row's end stands within it. */
 export function RowLine() {
   const t = useTheme();
-  return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: t.space.md, right: t.space.md, height: t.effects.hairline, backgroundColor: t.colors.line }} />;
+  return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: t.space.md, right: 0, height: t.effects.hairline, backgroundColor: t.colors.line }} />;
 }
 
 /**
