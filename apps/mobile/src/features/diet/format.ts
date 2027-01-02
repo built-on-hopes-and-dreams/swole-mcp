@@ -104,6 +104,10 @@ export const SOURCE_BADGE: Record<string, string> = {
 export const basisToSI = (amount: number, unit: 'g' | 'ml' | 'unit'): number => (unit === 'ml' ? amount / 1e6 : amount);
 export const siToBasis = (si: number, unit: 'g' | 'ml' | 'unit'): number => (unit === 'ml' ? si * 1e6 : si);
 
+/** The basis unit by its name, among a food's portions. */
+export const basisName = (unit: 'g' | 'ml' | 'unit', units: DietUnits): string =>
+  unit === 'g' ? (units.food === 'oz' ? 'Ounces' : 'Grams') : unit === 'ml' ? (units.fluid === 'fl_oz' ? 'Fluid ounces' : 'Millilitres') : 'Units';
+
 /** The keypad unit for a basis unit in the user's units; null: a bare count (tablets, pieces). */
 export const basisCellUnit = (unit: 'g' | 'ml' | 'unit', units: DietUnits): 'g' | 'oz' | 'ml' | 'fl_oz' | null =>
   unit === 'g' ? units.food : unit === 'ml' ? (units.fluid === 'fl_oz' ? 'fl_oz' : 'ml') : null;

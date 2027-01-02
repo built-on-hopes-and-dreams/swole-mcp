@@ -12,3 +12,4 @@ supabase/.branches
 supabase/.temp
 .turbo/
 apps/mobile/modules/*/android/build/
+__pycache__/

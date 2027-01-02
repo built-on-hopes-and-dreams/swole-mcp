@@ -90,6 +90,8 @@ export function createScene({ mesh, renderer, present, frame, onFail, still }: S
   return {
     /** New colours and a new choice, eased into. */
     paint(next: Float32Array) {
+      // Grey is no place on a trend's way (looks.ts): one that gets its colour or loses it changes at once, never through red.
+      for (let i = 0; i < next.length; i++) if (i % 4 < 2 && (looks[i]! > 1 || next[i]! > 1) && (!looks[i] || !next[i])) looks[i] = next[i]!;
       looksGoal = next;
       ask();
     },
@@ -111,6 +113,12 @@ export function createScene({ mesh, renderer, present, frame, onFail, still }: S
       spin = 0;
       const half = Math.round(goal.yaw / Math.PI);
       goal.yaw = (half + 1) * Math.PI;
+      ask();
+    },
+    /** Turns the shorter way round until `yaw` is in front. */
+    face(yaw: number) {
+      spin = 0;
+      goal.yaw += Math.atan2(Math.sin(yaw - goal.yaw), Math.cos(yaw - goal.yaw));
       ask();
     },
     /** Glides in on a place in the body, or out to all of it. */

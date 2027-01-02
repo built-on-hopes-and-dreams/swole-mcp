@@ -1,8 +1,9 @@
 Z-Anatomy gym-muscle derivative
 ================================
 
-`muscles.glb`, `muscles-pick.bin`, `body.bin` (simplified from it, with the
-obliques' front sheets cut away over the abs) and the front/back SVG overlays are a reduced export of
+`muscles.glb`, `muscles-pick.bin`, `muscles-added.bin` (the hip flexors and the
+neck), `body.bin` (simplified from both, with the obliques' front sheets cut
+away over the abs) and the front/back SVG overlays are a reduced export of
 skeletal muscles from Z-Anatomy / BodyParts3D. Organs, vessels, nerves,
 fascia, and non-training muscles are omitted.
 
@@ -17,6 +18,10 @@ This derivative is released under CC-BY-SA. Re-export with:
   blender --background "D:\Bored\gym\Z-Anatomy\Startup.blend" ^
     --python scripts/z-anatomy/export-muscles.py -- ^
     --out-dir apps/mobile/assets/body
+
+Muscles added later, from the same file (ADR 0120):
+
+  scripts/z-anatomy/add-muscles.py
 
 If an already-exported GLB has one sagittal half inside-out (mirrored
 parts baked without face reversal), repair with:

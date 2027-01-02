@@ -13,8 +13,8 @@ export type Spot = readonly [number, number, number];
 export interface Selection {
   chosen: Chosen;
   layers: readonly MuscleSlug[];
-  /** Where on the body the finger landed. */
-  spot: Spot;
+  /** Where on the body the finger landed; null for one chosen in a list. */
+  spot: Spot | null;
 }
 
 export const groupOf = (c: Chosen): string => (c.kind === 'group' ? c.id : topLevelGroupIdOf(c.slug));
@@ -24,6 +24,9 @@ export function wholeOf(group: string): Chosen {
   const [only, ...more] = leavesOfGroup(group);
   return only && !more.length ? { kind: 'muscle', slug: only } : { kind: 'group', id: group };
 }
+
+/** A group chosen by its name, with its muscles to go through. */
+export const named = (group: string): Selection => ({ chosen: wholeOf(group), layers: leavesOfGroup(group), spot: null });
 
 /** One tap: the muscles under the finger (nearest first) and where it met the first; null beside the body. */
 export type Tap = { through: readonly MuscleSlug[]; spot: Spot } | null;
@@ -37,7 +40,8 @@ export function tapped(before: Selection | null, tap: Tap, wobble: number): Sele
   const { through, spot } = tap;
   const front = through[0]!;
   const group = topLevelGroupIdOf(front);
-  if (before?.chosen.kind === 'muscle' && Math.hypot(...spot.map((n, k) => n - before.spot[k]!)) <= wobble) {
+  const was = before?.spot;
+  if (before?.chosen.kind === 'muscle' && was && Math.hypot(...spot.map((n, k) => n - was[k]!)) <= wobble) {
     // The pile stays the one of the tap that opened it, so every layer comes up once before the first again.
     const { layers, chosen } = before;
     return { ...before, chosen: { kind: 'muscle', slug: layers[(layers.indexOf(chosen.slug) + 1) % layers.length]! } };

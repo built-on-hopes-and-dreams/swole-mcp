@@ -31,33 +31,27 @@ import { SuggestionChip } from '../../ui/SuggestionChip';
 import { GroupSlice } from '../../ui/FormGroup';
 import { NavRow } from '../../ui/NavRow';
 import { Heading, Section } from '../../ui/Section';
-import { Label } from '../../ui/Text';
+import { Body, Label } from '../../ui/Text';
+import { inParts } from '../../lib/whenIdle';
 import { useExercises, useExerciseStats, useFavorites } from './catalog';
-import { useQueryMeaning } from './MeaningSearch';
-import { useModel } from '../models/registry';
-import { useAssistantChips } from './AssistantSearch';
-import { useAssistant } from './useAssistant';
 import type { LibraryExercise } from './library';
 import { exerciseGlyph, exerciseLine, historyLine } from './present';
 import {
   NO_FILTERS,
   NO_SESSION,
-  chipKey,
-  chipsOf,
+  allExercises,
   emptyBox,
-  exerciseRanker,
-  hasFilters,
-  readQuery,
-  tapChip,
   firstOf,
-  shownChips,
-  crossOutChip,
-  wantedText,
+  hasFilters,
+  narrow,
+  narrowings,
+  readySearch,
+  searchExercises,
   type ExerciseFilters,
+  type Narrowing,
   type SearchContext,
   type SearchMode,
   type SessionContext,
-  type SuggestedChip,
 } from './search';
 
 const MUSCLE_OPTIONS = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) => ({ value: id, label: muscleGroup(id).label }));
@@ -70,15 +64,11 @@ const group = (key: string, title: string, list: readonly LibraryExercise[]): It
     ? []
     : [{ kind: 'header', key: `h-${key}`, title }, ...list.map((ex, i): Item => ({ kind: 'row', key: `${key}-${ex.id}`, ex, first: i === 0, last: i === list.length - 1 }))];
 
-export function chipLabel(c: SuggestedChip): string {
-  const name =
-    c.kind === 'muscle' ? muscleGroup(c.id).label : c.kind === 'equipment' ? equipmentLabel(c.id) : c.kind === 'category' ? categoryLabel(c.id) : movementPatternLabel(c.id);
-  return c.avoid ? `No ${name.toLowerCase()}` : name;
-}
+const narrowLabel = (by: Narrowing) => (by.kind === 'muscle' ? muscleGroup(by.id).label : equipmentLabel(by.id));
 
 const count = (n: number) => `${n} ${n === 1 ? 'exercise' : 'exercises'}`;
 
-/** Strict filters the single-value pickers can't show: a second value of a kind, and avoids. */
+/** Filters the single-value pickers can't show: a second value of a kind. */
 function extraFilters(f: ExerciseFilters): { label: string; remove: (f: ExerciseFilters) => ExerciseFilters }[] {
   const out: { label: string; remove: (f: ExerciseFilters) => ExerciseFilters }[] = [];
   const without = <T,>(list: readonly T[], v: T) => list.filter((x) => x !== v);
@@ -86,20 +76,13 @@ function extraFilters(f: ExerciseFilters): { label: string; remove: (f: Exercise
   for (const v of f.equipment.slice(1)) out.push({ label: equipmentLabel(v), remove: (x) => ({ ...x, equipment: without(x.equipment, v) }) });
   for (const v of f.categories.slice(1)) out.push({ label: categoryLabel(v), remove: (x) => ({ ...x, categories: without(x.categories, v) }) });
   for (const v of f.patterns.slice(1)) out.push({ label: movementPatternLabel(v), remove: (x) => ({ ...x, patterns: without(x.patterns, v) }) });
-  for (const v of f.exclude.equipment)
-    out.push({ label: `No ${equipmentLabel(v).toLowerCase()}`, remove: (x) => ({ ...x, exclude: { ...x.exclude, equipment: without(x.exclude.equipment, v) } }) });
-  for (const v of f.exclude.muscles)
-    out.push({ label: `No ${muscleGroup(v).label.toLowerCase()}`, remove: (x) => ({ ...x, exclude: { ...x.exclude, muscles: without(x.exclude.muscles, v) } }) });
-  for (const v of f.exclude.patterns)
-    out.push({ label: `No ${movementPatternLabel(v).toLowerCase()}`, remove: (x) => ({ ...x, exclude: { ...x.exclude, patterns: without(x.exclude.patterns, v) } }) });
   return out;
 }
 
 /**
  * Search, filters and the list of exercises: the add/replace picker and Library > Exercises use the
- * same one. Gym words become suggested chips ("db chest" suggests Dumbbell and Chest) that re-rank the
- * list; tapping one makes it a strict filter. With an empty box it shows suggestions for the workout,
- * favourites and recent exercises above the full list.
+ * same one. What was found can be narrowed with a tap on gear or a muscle that some of it has. With an empty box it shows
+ * suggestions for the workout, favourites and recent exercises above the full list.
  */
 export function ExerciseList({
   onSelect,
@@ -131,21 +114,7 @@ export function ExerciseList({
   const favorites = useFavorites();
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<ExerciseFilters>(NO_FILTERS);
-  // Suggestions the user crossed out. A word's chip stays out while the word is typed; an
-  // assistant's chip stays out until the box is cleared (its answer goes and comes back as the
-  // user types, so it can't be followed the same way).
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  const [removedAnswers, setRemovedAnswers] = useState<ReadonlySet<string>>(new Set());
   const q = useDeferredValue(query);
-  // Layer 2: the query's meaning, once the user pauses (undefined until it answers for this query).
-  const meaning = useQueryMeaning(q);
-  // The meaning model downloads on Wi-Fi from the first search (it waits quietly off Wi-Fi).
-  const meaningModel = useModel('meaning');
-  const searching = q.trim() !== '';
-  useEffect(() => {
-    if (searching && meaningModel.state.status === 'absent') meaningModel.startUnlessRemoved();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searching, meaningModel.state.status]);
 
   const ctx = useMemo<SearchContext>(() => {
     const sessions = new Map<string, number>();
@@ -157,52 +126,26 @@ export function ExerciseList({
     return { mode, favorites, sessions, lastDone, replacing, session, now: Date.now() };
   }, [mode, favorites, stats, replacing, session]);
 
-  // Layer 3: the assistant's chips, after a pause in typing; they join the word chips as suggestions.
-  const assistantChips = useAssistantChips(useAssistant(), q);
-  // Every chip the current words and the assistant would suggest, before the crossed-out ones go.
-  const wordChips = useMemo(() => chipsOf(readQuery(q)), [q]);
-  // A crossed-out word chip is forgotten once no typed word suggests it, so it can come back if
-  // the user types its word again later.
-  useEffect(() => {
-    setRemoved((prev) => {
-      const live = new Set(wordChips.map(chipKey));
-      const kept = [...prev].filter((k) => live.has(k));
-      return kept.length === prev.size ? prev : new Set(kept);
-    });
-  }, [wordChips]);
-  useEffect(() => {
-    if (q.trim() === '') setRemovedAnswers((prev) => (prev.size ? new Set() : prev));
-  }, [q]);
-  const crossed = useMemo(() => ({ words: removed, answers: removedAnswers }), [removed, removedAnswers]);
-  const suggested = useMemo(() => shownChips(wordChips, assistantChips, filters, crossed), [wordChips, assistantChips, filters, crossed]);
-  const crossOut = (c: SuggestedChip) => {
-    const next = crossOutChip(c, wordChips, assistantChips, crossed);
-    setRemoved(next.words);
-    setRemovedAnswers(next.answers);
-  };
-
   const typed = q.trim();
+  useEffect(() => inParts(readySearch(all)), [all]);
+  const found = useMemo(() => (typed ? searchExercises(all, typed, filters, ctx) : null), [all, typed, filters, ctx]);
+  /** The only one it finds is the one being replaced, which the list leaves out. */
+  const onlyItself = useMemo(() => found?.length === 0 && replacing !== undefined && searchExercises(all, typed, filters, { ...ctx, replacing: undefined }).length > 0, [found, replacing, all, typed, filters, ctx]);
+  const narrower = useMemo(() => (found ? narrowings(found, filters) : []), [found, filters]);
   const items = useMemo<Item[]>(() => {
-    // Nothing asked for (empty, or only what to leave out, like "no barbell"): the sectioned view.
-    const browsing = wantedText(typed) === '' && suggested.length === 0;
-    if (!browsing) {
-      const ranked = exerciseRanker.rank({ items: all, query: q, filters, ctx, suggested, meaning }).filter((e) => e.id !== replacing?.id && !e.deleted);
-      return group('found', count(ranked.length), ranked);
-    }
+    if (found) return group('found', count(found.length), found);
     const box = emptyBox(all, filters, ctx);
-    const rest = exerciseRanker
-      .rank({ items: all, query: '', filters, ctx: { ...ctx, mode: 'browse' }, suggested: [] })
-      .filter((e) => e.id !== replacing?.id && !e.deleted)
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const rest = allExercises(all, filters, ctx);
     const above = [
       ...group('suggested', mode === 'replace' ? 'Similar' : 'Suggested for this workout', box.suggested),
       ...group('favorites', 'Favourites', box.favorites),
       ...group('recent', 'Recent', box.recent),
     ];
     return [...above, ...group('all', hasFilters(filters) ? count(rest.length) : 'All exercises', rest)];
-  }, [all, q, typed, filters, ctx, suggested, meaning, replacing, mode]);
+  }, [found, all, filters, ctx, mode]);
 
   const set = <K extends keyof ExerciseFilters>(k: K, v: ExerciseFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
+  const asked = useMemo(() => JSON.stringify([typed, filters]), [typed, filters]);
   const extras = useMemo(() => extraFilters(filters), [filters]);
   // The list catches up a moment after the typing: fade the old results so they never pass for the new ones.
   const stale = q !== query;
@@ -236,23 +179,19 @@ export function ExerciseList({
           <FilterChip<CategoryId> label="Type" value={filters.categories[0] ?? null} options={CATEGORY_OPTIONS} onChange={(v) => set('categories', firstOf(filters.categories, v))} />
           <FilterChip<MovementPatternId> label="Movement" value={filters.patterns[0] ?? null} options={PATTERN_OPTIONS} onChange={(v) => set('patterns', firstOf(filters.patterns, v))} />
         </ChipRow>
-        {extras.length + suggested.length > 0 ? (
+        {extras.length + narrower.length > 0 ? (
           <ChipRow bleed={bleed} accessibilityLabel="Suggested filters">
             {extras.map((x) => (
               <Chip key={`x-${x.label}`} label={x.label} glyph="close" active accessibilityLabel={`Remove filter ${x.label}`} onPress={() => setFilters(x.remove)} />
             ))}
-            {suggested.map((c) => (
-              <SuggestionChip
-                key={chipKey(c)}
-                label={chipLabel(c)}
-                onApply={() => setFilters((f) => tapChip(f, c))}
-                onRemove={() => crossOut(c)}
-              />
+            {narrower.map((by) => (
+              <SuggestionChip key={`${by.kind}:${by.id}`} label={narrowLabel(by)} onApply={() => setFilters((f) => narrow(f, by))} />
             ))}
           </ChipRow>
         ) : null}
       </View>
       <PageList
+        of={asked}
         data={items}
         keyExtractor={(i) => i.key}
         keyboardDismissMode="on-drag"
@@ -268,9 +207,13 @@ export function ExerciseList({
         ListEmptyComponent={
           // Only an empty search hands its words over as the new exercise's name.
           <View style={{ marginTop: t.space.lg }}>
-            <Section title={typed ? `No exercise matches “${typed}”` : 'No exercise matches these filters'}>
-              <NavRow glyph="plus" tone="accent" title={typed ? `Create “${typed}”` : 'New exercise'} onPress={() => !stale && onCreate(typed)} />
-            </Section>
+            {onlyItself ? (
+              <Body tone="muted">{`Only ${replacing!.name} matches, the one you're replacing.`}</Body>
+            ) : (
+              <Section title={typed ? `No exercise matches “${typed}”` : 'No exercise matches these filters'}>
+                <NavRow glyph="plus" tone="accent" title={typed ? `Create “${typed}”` : 'New exercise'} onPress={() => !stale && onCreate(typed)} />
+              </Section>
+            )}
           </View>
         }
       />

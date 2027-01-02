@@ -1,0 +1,4791 @@
+[
+ {
+  "text": "chapati",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     30,
+     50
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "banana",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "banana",
+    "ok": [
+     "f-in-banana",
+     "f-usda-fdc-1105314",
+     "f-usda-sr-173944"
+    ],
+    "grams": [
+     90,
+     130
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "chai",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "chai with milk",
+    "ok": [
+     "f-in-chai",
+     "f-in-chai-no-sugar",
+     "f-bls-n630300",
+     "f-bls-n630200",
+     "f-cofid-17-168",
+     "f-cofid-17-169",
+     "f-cnf-6703"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "poha",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "poha",
+    "ok": [
+     "f-in-poha"
+    ],
+    "grams": [
+     130,
+     220
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "Dosa",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "plain dosa",
+    "ok": [
+     "f-in-plain-dosa"
+    ],
+    "grams": [
+     70,
+     110
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "samosa",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "samosa",
+    "ok": [
+     "f-in-samosa-home",
+     "f-in-samosa-restaurant",
+     "f-cofid-15-305",
+     "f-cnf-6751",
+     "f-fsvo-10562"
+    ],
+    "grams": [
+     70,
+     110
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "dal",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "dal",
+    "ok": [
+     "f-in-dal-fry",
+     "f-in-dal-tadka",
+     "f-in-dal-tadka-restaurant",
+     "f-in-toor-dal",
+     "f-in-moong-dal",
+     "f-in-masoor-dal",
+     "f-in-chana-dal",
+     "f-in-urad-dal",
+     "f-in-panchmel-dal",
+     "f-in-moong-masoor-dal",
+     "f-cofid-15-757",
+     "f-cofid-15-764",
+     "f-cofid-15-768",
+     "f-cofid-15-780",
+     "f-cofid-15-760",
+     "f-cofid-12-468",
+     "f-in-dal-baati-dal"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "Curd rice",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "curd rice",
+    "ok": [
+     "f-in-curd-rice"
+    ],
+    "grams": [
+     180,
+     300
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "boiled egg",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "boiled egg",
+    "ok": [
+     "f-in-boiled-egg",
+     "f-usda-sr-173424"
+    ],
+    "grams": [
+     45,
+     60
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "masala dosa",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "masala dosa",
+    "ok": [
+     "f-in-masala-dosa-home",
+     "f-in-masala-dosa-restaurant"
+    ],
+    "grams": [
+     150,
+     240
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "maggi",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "maggi",
+    "ok": [
+     "f-in-maggi"
+    ],
+    "grams": [
+     180,
+     320
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "apple",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "apple",
+    "ok": [
+     "f-in-apple",
+     "f-usda-fdc-1750339",
+     "f-usda-fdc-1750340",
+     "f-usda-fdc-1750341",
+     "f-usda-fdc-1750342",
+     "f-usda-sr-168202",
+     "f-usda-sr-168203",
+     "f-usda-sr-168204",
+     "f-usda-sr-171688",
+     "f-usda-sr-171689"
+    ],
+    "grams": [
+     140,
+     200
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "chicken biryani",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "chicken biryani",
+    "ok": [
+     "f-in-chicken-biryani-home",
+     "f-in-chicken-biryani-restaurant",
+     "f-cofid-19-454"
+    ],
+    "grams": [
+     250,
+     450
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "khichdi",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "khichdi",
+    "ok": [
+     "f-in-khichdi",
+     "f-in-masala-khichdi",
+     "f-cofid-15-528",
+     "f-cofid-15-529"
+    ],
+    "grams": [
+     180,
+     300
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "rajma",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "rajma",
+    "ok": [
+     "f-in-rajma",
+     "f-cofid-15-146"
+    ],
+    "grams": [
+     130,
+     200
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "aloo paratha",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "aloo paratha",
+    "ok": [
+     "f-in-aloo-paratha"
+    ],
+    "grams": [
+     110,
+     150
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "black coffee",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "black coffee",
+    "ok": [
+     "f-cofid-17-159",
+     "f-cnf-2873",
+     "f-usda-sr-171890",
+     "f-usda-sr-174130"
+    ],
+    "grams": [
+     150,
+     250
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "Paneer butter masala",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "paneer butter masala",
+    "ok": [
+     "f-in-paneer-butter-masala-home",
+     "f-in-paneer-butter-masala-restaurant"
+    ],
+    "grams": [
+     130,
+     200
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "chaas",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "chaas",
+    "ok": [
+     "f-in-chaas",
+     "f-bls-m150000",
+     "f-usda-fdc-2259792",
+     "f-usda-sr-170874"
+    ],
+    "grams": [
+     200,
+     260
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "vada pav",
+  "kind": "bare",
+  "items": [
+   {
+    "food": "vada pav",
+    "ok": [
+     "f-in-vada-pav-home",
+     "f-in-vada-pav-restaurant"
+    ],
+    "grams": [
+     130,
+     180
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "1 chapati",
+  "kind": "count",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     30,
+     50
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "3 eggs",
+  "kind": "count",
+  "items": [
+   {
+    "food": "egg",
+    "ok": [
+     "f-in-boiled-egg",
+     "f-usda-sr-173424",
+     "f-usda-sr-173423",
+     "f-bls-e111182",
+     "f-bls-e107122",
+     "f-usda-sr-172186",
+     "f-usda-sr-171287",
+     "f-bls-e111100"
+    ],
+    "grams": [
+     140,
+     180
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "4 idli",
+  "kind": "count",
+  "items": [
+   {
+    "food": "idli",
+    "ok": [
+     "f-in-idli",
+     "f-in-rava-idli"
+    ],
+    "grams": [
+     150,
+     190
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 samosas",
+  "kind": "count",
+  "items": [
+   {
+    "food": "samosa",
+    "ok": [
+     "f-in-samosa-home",
+     "f-in-samosa-restaurant",
+     "f-cofid-15-305",
+     "f-cnf-6751",
+     "f-fsvo-10562"
+    ],
+    "grams": [
+     140,
+     210
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 bananas",
+  "kind": "count",
+  "items": [
+   {
+    "food": "banana",
+    "ok": [
+     "f-in-banana",
+     "f-usda-fdc-1105314",
+     "f-usda-sr-173944"
+    ],
+    "grams": [
+     180,
+     250
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "6 momos",
+  "kind": "count",
+  "items": [
+   {
+    "food": "momos",
+    "ok": [
+     "f-in-veg-momos-home",
+     "f-in-veg-momos-restaurant",
+     "f-in-chicken-momos-home",
+     "f-in-chicken-momos-restaurant"
+    ],
+    "grams": [
+     150,
+     230
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "3 roti",
+  "kind": "count",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     90,
+     150
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 aloo parathas",
+  "kind": "count",
+  "items": [
+   {
+    "food": "aloo paratha",
+    "ok": [
+     "f-in-aloo-paratha"
+    ],
+    "grams": [
+     220,
+     300
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "5 puri",
+  "kind": "count",
+  "items": [
+   {
+    "food": "puri",
+    "ok": [
+     "f-in-puri",
+     "f-cofid-11-911"
+    ],
+    "grams": [
+     110,
+     150
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 gulab jamun",
+  "kind": "count",
+  "items": [
+   {
+    "food": "gulab jamun",
+    "ok": [
+     "f-in-gulab-jamun-home",
+     "f-cofid-11-1081"
+    ],
+    "grams": [
+     75,
+     120
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 masala dosa",
+  "kind": "count",
+  "items": [
+   {
+    "food": "masala dosa",
+    "ok": [
+     "f-in-masala-dosa-home",
+     "f-in-masala-dosa-restaurant"
+    ],
+    "grams": [
+     150,
+     240
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 medu vada",
+  "kind": "count",
+  "items": [
+   {
+    "food": "medu vada",
+    "ok": [
+     "f-in-medu-vada"
+    ],
+    "grams": [
+     80,
+     120
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "10 almonds",
+  "kind": "count",
+  "items": [
+   {
+    "food": "almonds",
+    "ok": [
+     "f-bls-h210100",
+     "f-fsvo-273",
+     "f-usda-fdc-2346393",
+     "f-bls-h210600",
+     "f-usda-sr-170158",
+     "f-usda-sr-170568",
+     "f-bls-h210200",
+     "f-fsvo-269",
+     "f-cnf-2624",
+     "f-usda-sr-168596"
+    ],
+    "grams": [
+     10,
+     15
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "4 egg whites",
+  "kind": "count",
+  "items": [
+   {
+    "food": "egg white",
+    "ok": [
+     "f-cofid-12-941",
+     "f-cnf-6605",
+     "f-cofid-12-938",
+     "f-usda-sr-172183",
+     "f-bls-e113182"
+    ],
+    "grams": [
+     120,
+     145
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 slices brown bread",
+  "kind": "count",
+  "items": [
+   {
+    "food": "brown bread",
+    "ok": [
+     "f-cofid-11-971",
+     "f-cofid-11-1136",
+     "f-fsvo-821",
+     "f-cofid-11-981",
+     "f-cofid-11-982",
+     "f-bls-b111000",
+     "f-bls-b111272",
+     "f-usda-sr-172686",
+     "f-usda-sr-172687",
+     "f-usda-sr-172688",
+     "f-usda-sr-172689",
+     "f-fsvo-825",
+     "f-bls-b291000",
+     "f-usda-sr-168013",
+     "f-in-bread-slice"
+    ],
+    "grams": [
+     50,
+     80
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "3 marie biscuits",
+  "kind": "count",
+  "items": [
+   {
+    "food": "marie biscuit",
+    "ok": [
+     "f-usda-sr-171867",
+     "f-cnf-7864",
+     "f-cofid-11-797",
+     "f-fsvo-14074"
+    ],
+    "grams": [
+     14,
+     25
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 vada pav",
+  "kind": "count",
+  "items": [
+   {
+    "food": "vada pav",
+    "ok": [
+     "f-in-vada-pav-home",
+     "f-in-vada-pav-restaurant"
+    ],
+    "grams": [
+     130,
+     180
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 pieces dhokla",
+  "kind": "count",
+  "items": [
+   {
+    "food": "dhokla",
+    "ok": [
+     "f-in-dhokla"
+    ],
+    "grams": [
+     50,
+     90
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 besan ladoo",
+  "kind": "count",
+  "items": [
+   {
+    "food": "besan ladoo",
+    "ok": [
+     "f-in-besan-ladoo"
+    ],
+    "grams": [
+     55,
+     90
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 scoop whey",
+  "kind": "count",
+  "items": [
+   {
+    "food": "whey protein",
+    "ok": [
+     "f-supp-whey-protein-concentrate",
+     "f-supp-whey-protein-isolate",
+     "f-usda-sr-173177",
+     "f-usda-sr-173180"
+    ],
+    "grams": [
+     25,
+     40
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 small rotis",
+  "kind": "size",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     50,
+     80
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 large banana",
+  "kind": "size",
+  "items": [
+   {
+    "food": "banana",
+    "ok": [
+     "f-in-banana",
+     "f-usda-fdc-1105314",
+     "f-usda-sr-173944"
+    ],
+    "grams": [
+     120,
+     155
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "medium apple",
+  "kind": "size",
+  "items": [
+   {
+    "food": "apple",
+    "ok": [
+     "f-in-apple",
+     "f-usda-fdc-1750339",
+     "f-usda-fdc-1750340",
+     "f-usda-fdc-1750341",
+     "f-usda-fdc-1750342",
+     "f-usda-sr-168202",
+     "f-usda-sr-168203",
+     "f-usda-sr-168204",
+     "f-usda-sr-171688",
+     "f-usda-sr-171689"
+    ],
+    "grams": [
+     150,
+     200
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "chhota samosa",
+  "kind": "size",
+  "items": [
+   {
+    "food": "samosa",
+    "ok": [
+     "f-in-samosa-home",
+     "f-in-samosa-restaurant",
+     "f-cofid-15-305",
+     "f-cnf-6751",
+     "f-fsvo-10562"
+    ],
+    "grams": [
+     35,
+     75
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "big bowl of dal",
+  "kind": "size",
+  "items": [
+   {
+    "food": "dal",
+    "ok": [
+     "f-in-dal-fry",
+     "f-in-dal-tadka",
+     "f-in-dal-tadka-restaurant",
+     "f-in-toor-dal",
+     "f-in-moong-dal",
+     "f-in-masoor-dal",
+     "f-in-chana-dal",
+     "f-in-urad-dal",
+     "f-in-panchmel-dal",
+     "f-in-moong-masoor-dal",
+     "f-cofid-15-757",
+     "f-cofid-15-764",
+     "f-cofid-15-768",
+     "f-cofid-15-780",
+     "f-cofid-15-760",
+     "f-cofid-12-468",
+     "f-in-dal-baati-dal"
+    ],
+    "grams": [
+     220,
+     350
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 small katori dahi",
+  "kind": "size",
+  "items": [
+   {
+    "food": "dahi",
+    "ok": [
+     "f-in-plain-curd",
+     "f-cofid-12-184",
+     "f-cofid-12-379",
+     "f-fsvo-52",
+     "f-fsvo-587",
+     "f-usda-fdc-2647437"
+    ],
+    "grams": [
+     70,
+     120
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "bada aloo paratha",
+  "kind": "size",
+  "items": [
+   {
+    "food": "aloo paratha",
+    "ok": [
+     "f-in-aloo-paratha"
+    ],
+    "grams": [
+     130,
+     190
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "large plain dosa",
+  "kind": "size",
+  "items": [
+   {
+    "food": "plain dosa",
+    "ok": [
+     "f-in-plain-dosa"
+    ],
+    "grams": [
+     90,
+     150
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "small plate poha",
+  "kind": "size",
+  "items": [
+   {
+    "food": "poha",
+    "ok": [
+     "f-in-poha"
+    ],
+    "grams": [
+     100,
+     170
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek chhoti katori kheer",
+  "kind": "size",
+  "items": [
+   {
+    "food": "kheer",
+    "ok": [
+     "f-in-kheer",
+     "f-cofid-12-608"
+    ],
+    "grams": [
+     70,
+     130
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 big glass lassi",
+  "kind": "size",
+  "items": [
+   {
+    "food": "sweet lassi",
+    "ok": [
+     "f-in-sweet-lassi",
+     "f-cofid-12-373"
+    ],
+    "grams": [
+     280,
+     420
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "small cup filter coffee",
+  "kind": "size",
+  "items": [
+   {
+    "food": "filter coffee",
+    "ok": [
+     "f-in-filter-coffee",
+     "f-in-milk-coffee",
+     "f-bls-n410300",
+     "f-bls-n410200",
+     "f-cofid-17-157"
+    ],
+    "grams": [
+     80,
+     130
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 medium parathas",
+  "kind": "size",
+  "items": [
+   {
+    "food": "plain paratha",
+    "ok": [
+     "f-in-tawa-paratha",
+     "f-cofid-11-1104",
+     "f-usda-sr-174076",
+     "f-in-lachha-paratha-home",
+     "f-in-lachha-paratha-restaurant"
+    ],
+    "grams": [
+     140,
+     210
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "large fries",
+  "kind": "size",
+  "items": [
+   {
+    "food": "french fries",
+    "ok": [
+     "f-fsvo-10449",
+     "f-fsvo-10450",
+     "f-cofid-13-486",
+     "f-cofid-13-555",
+     "f-cofid-13-614",
+     "f-usda-sr-169836",
+     "f-usda-sr-170698",
+     "f-usda-sr-170721",
+     "f-usda-sr-170327",
+     "f-usda-sr-170726",
+     "f-usda-sr-170437",
+     "f-cofid-13-487"
+    ],
+    "grams": [
+     130,
+     180
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek bada kela",
+  "kind": "size",
+  "items": [
+   {
+    "food": "banana",
+    "ok": [
+     "f-in-banana",
+     "f-usda-fdc-1105314",
+     "f-usda-sr-173944"
+    ],
+    "grams": [
+     120,
+     155
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "teen roti",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     90,
+     150
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek katori chawal",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "white rice cooked",
+    "ok": [
+     "f-in-plain-rice",
+     "f-cofid-11-858",
+     "f-cofid-11-884",
+     "f-cofid-11-875",
+     "f-bls-c352032",
+     "f-cnf-4523",
+     "f-cnf-4473",
+     "f-cnf-4477",
+     "f-usda-sr-168878",
+     "f-usda-sr-168882",
+     "f-usda-sr-169759",
+     "f-usda-sr-169712"
+    ],
+    "grams": [
+     120,
+     190
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "aadhi katori rajma",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "rajma",
+    "ok": [
+     "f-in-rajma",
+     "f-cofid-15-146"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "dedh roti",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     45,
+     75
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "dhai roti",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     75,
+     125
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "do katori dal tadka",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "dal tadka",
+    "ok": [
+     "f-in-dal-tadka",
+     "f-in-dal-tadka-restaurant",
+     "f-in-dal-fry",
+     "f-in-toor-dal",
+     "f-cofid-15-780"
+    ],
+    "grams": [
+     240,
+     400
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek plate pav bhaji",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "pav bhaji",
+    "ok": [
+     "f-in-pav-bhaji-home",
+     "f-in-pav-bhaji-restaurant"
+    ],
+    "grams": [
+     300,
+     430
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "aadha paratha",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "plain paratha",
+    "ok": [
+     "f-in-tawa-paratha",
+     "f-cofid-11-1104",
+     "f-usda-sr-174076",
+     "f-in-lachha-paratha-home",
+     "f-in-lachha-paratha-restaurant"
+    ],
+    "grams": [
+     35,
+     55
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "paav kilo paneer",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "paneer",
+    "ok": [
+     "f-cofid-12-495"
+    ],
+    "grams": [
+     250,
+     250
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek gilas doodh",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "milk",
+    "ok": [
+     "f-cofid-12-596",
+     "f-cofid-12-313",
+     "f-cofid-12-307",
+     "f-cofid-12-320",
+     "f-cofid-12-512",
+     "f-fsvo-62",
+     "f-fsvo-14126",
+     "f-usda-sr-171265",
+     "f-usda-sr-172217",
+     "f-usda-sr-171267",
+     "f-usda-sr-172205",
+     "f-usda-sr-170872",
+     "f-usda-sr-171269",
+     "f-usda-sr-171280",
+     "f-bls-m114200",
+     "f-bls-m1a7300"
+    ],
+    "grams": [
+     200,
+     260
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek cup chai bina cheeni",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "chai without sugar",
+    "ok": [
+     "f-in-chai-no-sugar",
+     "f-bls-n630200",
+     "f-cofid-17-168",
+     "f-cofid-17-169"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "chaar idli",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "idli",
+    "ok": [
+     "f-in-idli",
+     "f-in-rava-idli"
+    ],
+    "grams": [
+     150,
+     190
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "dedh katori chole",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "chole",
+    "ok": [
+     "f-in-chole",
+     "f-in-chole-restaurant",
+     "f-cofid-15-108"
+    ],
+    "grams": [
+     180,
+     300
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "do chammach ghee",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "ghee",
+    "ok": [
+     "f-cofid-17-640",
+     "f-usda-sr-171314",
+     "f-bls-q683000",
+     "f-usda-sr-173412"
+    ],
+    "grams": [
+     9,
+     30
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "aadha kilo papita",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "papaya",
+    "ok": [
+     "f-in-papaya",
+     "f-cofid-14-390",
+     "f-usda-sr-169926"
+    ],
+    "grams": [
+     500,
+     500
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek mutthi moongfali",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "peanuts",
+    "ok": [
+     "f-usda-sr-173806",
+     "f-usda-sr-174262",
+     "f-cofid-14-834",
+     "f-usda-fdc-2515376",
+     "f-usda-sr-172430",
+     "f-usda-sr-174263",
+     "f-in-masala-peanuts"
+    ],
+    "grams": [
+     20,
+     40
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "aadhi plate chowmein",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "veg chowmein",
+    "ok": [
+     "f-in-hakka-noodles-restaurant",
+     "f-cnf-7278",
+     "f-usda-sr-167677"
+    ],
+    "grams": [
+     140,
+     240
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "sawa katori khichdi",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "khichdi",
+    "ok": [
+     "f-in-khichdi",
+     "f-in-masala-khichdi",
+     "f-cofid-15-528",
+     "f-cofid-15-529"
+    ],
+    "grams": [
+     180,
+     270
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "paanch pani puri",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "pani puri",
+    "ok": [
+     "f-in-pani-puri"
+    ],
+    "grams": [
+     110,
+     200
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "do ande ka omelette",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "omelette",
+    "ok": [
+     "f-in-omelette",
+     "f-in-masala-omelette",
+     "f-cofid-12-946",
+     "f-usda-sr-172185",
+     "f-cofid-12-956"
+    ],
+    "grams": [
+     90,
+     150
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek plate chicken biryani",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "chicken biryani",
+    "ok": [
+     "f-in-chicken-biryani-home",
+     "f-in-chicken-biryani-restaurant",
+     "f-cofid-19-454"
+    ],
+    "grams": [
+     280,
+     470
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "do tukde tandoori chicken",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "tandoori chicken",
+    "ok": [
+     "f-in-tandoori-chicken-home",
+     "f-in-tandoori-chicken-restaurant"
+    ],
+    "grams": [
+     180,
+     260
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek glass nimbu pani",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "nimbu pani",
+    "ok": [
+     "f-in-nimbu-pani",
+     "f-cofid-17-807"
+    ],
+    "grams": [
+     200,
+     260
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 katori bhindi ki sabji",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "bhindi sabzi",
+    "ok": [
+     "f-in-bhindi-fry",
+     "f-in-bhindi-masala",
+     "f-in-bhindi-do-pyaza",
+     "f-cofid-15-627",
+     "f-cofid-15-685",
+     "f-cofid-13-302"
+    ],
+    "grams": [
+     90,
+     160
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "do pyali chai",
+  "kind": "hinglish",
+  "items": [
+   {
+    "food": "chai with milk",
+    "ok": [
+     "f-in-chai",
+     "f-in-chai-no-sugar",
+     "f-bls-n630300",
+     "f-bls-n630200",
+     "f-cofid-17-168",
+     "f-cofid-17-169",
+     "f-cnf-6703"
+    ],
+    "grams": [
+     240,
+     400
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "150g chicken breast",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "chicken breast",
+    "ok": [
+     "f-in-grilled-chicken",
+     "f-usda-sr-171477",
+     "f-usda-sr-171518",
+     "f-bls-v416132",
+     "f-bls-v416182",
+     "f-bls-v421072",
+     "f-bls-v4a6100",
+     "f-bls-y562032",
+     "f-cofid-19-538",
+     "f-cnf-5693"
+    ],
+    "grams": [
+     150,
+     150
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "200 gm paneer",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "paneer",
+    "ok": [
+     "f-cofid-12-495"
+    ],
+    "grams": [
+     200,
+     200
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "250 ml milk",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "milk",
+    "ok": [
+     "f-cofid-12-596",
+     "f-cofid-12-313",
+     "f-cofid-12-307",
+     "f-cofid-12-320",
+     "f-cofid-12-512",
+     "f-fsvo-62",
+     "f-fsvo-14126",
+     "f-usda-sr-171265",
+     "f-usda-sr-172217",
+     "f-usda-sr-171267",
+     "f-usda-sr-172205",
+     "f-usda-sr-170872",
+     "f-usda-sr-171269",
+     "f-usda-sr-171280",
+     "f-bls-m114200",
+     "f-bls-m1a7300"
+    ],
+    "grams": [
+     245,
+     262
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "50g oats",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "oats dry",
+    "ok": [
+     "f-usda-fdc-2346396",
+     "f-cofid-11-788",
+     "f-cnf-4421",
+     "f-bls-c133000",
+     "f-usda-fdc-2346397"
+    ],
+    "grams": [
+     50,
+     50
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "100 grams cooked rice",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "white rice cooked",
+    "ok": [
+     "f-in-plain-rice",
+     "f-cofid-11-858",
+     "f-cofid-11-884",
+     "f-cofid-11-875",
+     "f-bls-c352032",
+     "f-cnf-4523",
+     "f-cnf-4473",
+     "f-cnf-4477",
+     "f-usda-sr-168878",
+     "f-usda-sr-168882",
+     "f-usda-sr-169759",
+     "f-usda-sr-169712"
+    ],
+    "grams": [
+     100,
+     100
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1/2 kg watermelon",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "watermelon",
+    "ok": [
+     "f-in-watermelon",
+     "f-cofid-14-296",
+     "f-fsvo-402",
+     "f-usda-sr-167765"
+    ],
+    "grams": [
+     500,
+     500
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "30 gm almonds",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "almonds",
+    "ok": [
+     "f-bls-h210100",
+     "f-fsvo-273",
+     "f-usda-fdc-2346393",
+     "f-bls-h210600",
+     "f-usda-sr-170158",
+     "f-usda-sr-170568",
+     "f-bls-h210200",
+     "f-fsvo-269",
+     "f-cnf-2624",
+     "f-usda-sr-168596"
+    ],
+    "grams": [
+     30,
+     30
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "300ml cold coffee",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "cold coffee",
+    "ok": [
+     "f-in-cold-coffee",
+     "f-bls-y997043",
+     "f-cnf-7606",
+     "f-usda-sr-171880"
+    ],
+    "grams": [
+     295,
+     315
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "75 g soya chunks dry",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "soya chunks",
+    "ok": [
+     "f-fsvo-14147",
+     "f-bls-h765000"
+    ],
+    "grams": [
+     75,
+     75
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "500 ml chaas",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "chaas",
+    "ok": [
+     "f-in-chaas",
+     "f-bls-m150000",
+     "f-usda-fdc-2259792",
+     "f-usda-sr-170874"
+    ],
+    "grams": [
+     490,
+     520
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "120gm grilled salmon",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "salmon",
+    "ok": [
+     "f-usda-sr-175168",
+     "f-cofid-16-357",
+     "f-cofid-16-359",
+     "f-cofid-16-485",
+     "f-bls-t410082",
+     "f-cofid-16-356",
+     "f-usda-fdc-2684441"
+    ],
+    "grams": [
+     120,
+     120
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "chicken curry 250 gms",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "chicken curry",
+    "ok": [
+     "f-in-chicken-curry",
+     "f-in-chicken-masala",
+     "f-cofid-19-322"
+    ],
+    "grams": [
+     250,
+     250
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "100g dahi",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "dahi",
+    "ok": [
+     "f-in-plain-curd",
+     "f-cofid-12-184",
+     "f-cofid-12-379",
+     "f-fsvo-52",
+     "f-fsvo-587",
+     "f-usda-fdc-2647437"
+    ],
+    "grams": [
+     100,
+     100
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "330 ml coke",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "cola",
+    "ok": [
+     "f-cnf-5288",
+     "f-usda-sr-174852"
+    ],
+    "grams": [
+     325,
+     345
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "200g boiled sweet potato",
+  "kind": "weight",
+  "items": [
+   {
+    "food": "sweet potato",
+    "ok": [
+     "f-bls-k420132",
+     "f-bls-k420162",
+     "f-fsvo-14262",
+     "f-usda-sr-168484",
+     "f-bls-k420100",
+     "f-cofid-13-463",
+     "f-cnf-2240"
+    ],
+    "grams": [
+     200,
+     200
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 roti, 1 katori dal and salad",
+  "kind": "several",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "dal",
+    "ok": [
+     "f-in-dal-fry",
+     "f-in-dal-tadka",
+     "f-in-dal-tadka-restaurant",
+     "f-in-toor-dal",
+     "f-in-moong-dal",
+     "f-in-masoor-dal",
+     "f-in-chana-dal",
+     "f-in-urad-dal",
+     "f-in-panchmel-dal",
+     "f-in-moong-masoor-dal",
+     "f-cofid-15-757",
+     "f-cofid-15-764",
+     "f-cofid-15-768",
+     "f-cofid-15-780",
+     "f-cofid-15-760",
+     "f-cofid-12-468",
+     "f-in-dal-baati-dal"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "salad",
+    "ok": [
+     "f-in-kachumber",
+     "f-cofid-15-648",
+     "f-bls-x201160",
+     "f-cofid-15-876",
+     "f-bls-x201400",
+     "f-fsvo-1127"
+    ],
+    "grams": [
+     50,
+     150
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "do roti aur aloo gobi",
+  "kind": "several",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "aloo gobi",
+    "ok": [
+     "f-in-aloo-gobi",
+     "f-cofid-15-679",
+     "f-cofid-15-741",
+     "f-cofid-15-022"
+    ],
+    "grams": [
+     80,
+     160
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "3 idli with sambar and coconut chutney",
+  "kind": "several",
+  "items": [
+   {
+    "food": "idli",
+    "ok": [
+     "f-in-idli",
+     "f-in-rava-idli"
+    ],
+    "grams": [
+     110,
+     145
+    ],
+    "said": true
+   },
+   {
+    "food": "sambar",
+    "ok": [
+     "f-in-sambar",
+     "f-cofid-12-467"
+    ],
+    "grams": [
+     100,
+     250
+    ],
+    "said": false
+   },
+   {
+    "food": "coconut chutney",
+    "ok": [
+     "f-in-coconut-chutney"
+    ],
+    "grams": [
+     20,
+     60
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "chai and 2 parle g",
+  "kind": "several",
+  "items": [
+   {
+    "food": "chai with milk",
+    "ok": [
+     "f-in-chai",
+     "f-in-chai-no-sugar",
+     "f-bls-n630300",
+     "f-bls-n630200",
+     "f-cofid-17-168",
+     "f-cofid-17-169",
+     "f-cnf-6703"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": false
+   },
+   {
+    "food": "glucose biscuit",
+    "ok": [
+     "f-cnf-7865",
+     "f-usda-sr-171867",
+     "f-cofid-11-797",
+     "f-cnf-7864",
+     "f-fsvo-14074"
+    ],
+    "grams": [
+     8,
+     14
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "4 egg whites, 2 brown bread toast, black coffee",
+  "kind": "several",
+  "items": [
+   {
+    "food": "egg white",
+    "ok": [
+     "f-cofid-12-941",
+     "f-cnf-6605",
+     "f-cofid-12-938",
+     "f-usda-sr-172183",
+     "f-bls-e113182"
+    ],
+    "grams": [
+     120,
+     145
+    ],
+    "said": true
+   },
+   {
+    "food": "brown bread",
+    "ok": [
+     "f-cofid-11-971",
+     "f-cofid-11-1136",
+     "f-fsvo-821",
+     "f-cofid-11-981",
+     "f-cofid-11-982",
+     "f-bls-b111000",
+     "f-bls-b111272",
+     "f-usda-sr-172686",
+     "f-usda-sr-172687",
+     "f-usda-sr-172688",
+     "f-usda-sr-172689",
+     "f-fsvo-825",
+     "f-bls-b291000",
+     "f-usda-sr-168013",
+     "f-in-bread-slice"
+    ],
+    "grams": [
+     50,
+     80
+    ],
+    "said": true
+   },
+   {
+    "food": "black coffee",
+    "ok": [
+     "f-cofid-17-159",
+     "f-cnf-2873",
+     "f-usda-sr-171890",
+     "f-usda-sr-174130"
+    ],
+    "grams": [
+     150,
+     250
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "ek plate chawal, ek katori rajma aur thoda dahi",
+  "kind": "several",
+  "items": [
+   {
+    "food": "white rice cooked",
+    "ok": [
+     "f-in-plain-rice",
+     "f-cofid-11-858",
+     "f-cofid-11-884",
+     "f-cofid-11-875",
+     "f-bls-c352032",
+     "f-cnf-4523",
+     "f-cnf-4473",
+     "f-cnf-4477",
+     "f-usda-sr-168878",
+     "f-usda-sr-168882",
+     "f-usda-sr-169759",
+     "f-usda-sr-169712"
+    ],
+    "grams": [
+     200,
+     320
+    ],
+    "said": true
+   },
+   {
+    "food": "rajma",
+    "ok": [
+     "f-in-rajma",
+     "f-cofid-15-146"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "dahi",
+    "ok": [
+     "f-in-plain-curd",
+     "f-cofid-12-184",
+     "f-cofid-12-379",
+     "f-fsvo-52",
+     "f-fsvo-587",
+     "f-usda-fdc-2647437"
+    ],
+    "grams": [
+     30,
+     100
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "Lunch: 2 chapati + palak paneer + 1 glass chaas",
+  "kind": "several",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "palak paneer",
+    "ok": [
+     "f-in-palak-paneer",
+     "f-in-palak-paneer-restaurant"
+    ],
+    "grams": [
+     130,
+     200
+    ],
+    "said": false
+   },
+   {
+    "food": "chaas",
+    "ok": [
+     "f-in-chaas",
+     "f-bls-m150000",
+     "f-usda-fdc-2259792",
+     "f-usda-sr-170874"
+    ],
+    "grams": [
+     200,
+     260
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "oats with milk and a banana",
+  "kind": "several",
+  "items": [
+   {
+    "food": "oats",
+    "ok": [
+     "f-in-oats-porridge",
+     "f-cofid-11-1106",
+     "f-cofid-11-1107",
+     "f-cofid-11-1108",
+     "f-cofid-11-789",
+     "f-cnf-1414",
+     "f-in-masala-oats"
+    ],
+    "grams": [
+     150,
+     260
+    ],
+    "said": false
+   },
+   {
+    "food": "milk",
+    "ok": [
+     "f-cofid-12-596",
+     "f-cofid-12-313",
+     "f-cofid-12-307",
+     "f-cofid-12-320",
+     "f-cofid-12-512",
+     "f-fsvo-62",
+     "f-fsvo-14126",
+     "f-usda-sr-171265",
+     "f-usda-sr-172217",
+     "f-usda-sr-171267",
+     "f-usda-sr-172205",
+     "f-usda-sr-170872",
+     "f-usda-sr-171269",
+     "f-usda-sr-171280",
+     "f-bls-m114200",
+     "f-bls-m1a7300"
+    ],
+    "grams": [
+     100,
+     260
+    ],
+    "said": false
+   },
+   {
+    "food": "banana",
+    "ok": [
+     "f-in-banana",
+     "f-usda-fdc-1105314",
+     "f-usda-sr-173944"
+    ],
+    "grams": [
+     90,
+     130
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "subah 2 aloo paratha dahi ke saath",
+  "kind": "several",
+  "items": [
+   {
+    "food": "aloo paratha",
+    "ok": [
+     "f-in-aloo-paratha"
+    ],
+    "grams": [
+     220,
+     300
+    ],
+    "said": true
+   },
+   {
+    "food": "dahi",
+    "ok": [
+     "f-in-plain-curd",
+     "f-cofid-12-184",
+     "f-cofid-12-379",
+     "f-fsvo-52",
+     "f-fsvo-587",
+     "f-usda-fdc-2647437"
+    ],
+    "grams": [
+     50,
+     160
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "150g chicken breast, 100g rice, broccoli",
+  "kind": "several",
+  "items": [
+   {
+    "food": "chicken breast",
+    "ok": [
+     "f-in-grilled-chicken",
+     "f-usda-sr-171477",
+     "f-usda-sr-171518",
+     "f-bls-v416132",
+     "f-bls-v416182",
+     "f-bls-v421072",
+     "f-bls-v4a6100",
+     "f-bls-y562032",
+     "f-cofid-19-538",
+     "f-cnf-5693"
+    ],
+    "grams": [
+     150,
+     150
+    ],
+    "said": true
+   },
+   {
+    "food": "white rice cooked",
+    "ok": [
+     "f-in-plain-rice",
+     "f-cofid-11-858",
+     "f-cofid-11-884",
+     "f-cofid-11-875",
+     "f-bls-c352032",
+     "f-cnf-4523",
+     "f-cnf-4473",
+     "f-cnf-4477",
+     "f-usda-sr-168878",
+     "f-usda-sr-168882",
+     "f-usda-sr-169759",
+     "f-usda-sr-169712"
+    ],
+    "grams": [
+     100,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "broccoli",
+    "ok": [
+     "f-usda-sr-169967",
+     "f-cofid-13-504",
+     "f-bls-g312162",
+     "f-bls-g312182",
+     "f-usda-sr-170379",
+     "f-usda-sr-169330"
+    ],
+    "grams": [
+     60,
+     150
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "1 masala dosa and filter coffee",
+  "kind": "several",
+  "items": [
+   {
+    "food": "masala dosa",
+    "ok": [
+     "f-in-masala-dosa-home",
+     "f-in-masala-dosa-restaurant"
+    ],
+    "grams": [
+     150,
+     240
+    ],
+    "said": true
+   },
+   {
+    "food": "filter coffee",
+    "ok": [
+     "f-in-filter-coffee",
+     "f-in-milk-coffee",
+     "f-bls-n410300",
+     "f-bls-n410200",
+     "f-cofid-17-157"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "teen roti, bhindi, aadhi katori dal aur ek papad",
+  "kind": "several",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     90,
+     150
+    ],
+    "said": true
+   },
+   {
+    "food": "bhindi sabzi",
+    "ok": [
+     "f-in-bhindi-fry",
+     "f-in-bhindi-masala",
+     "f-in-bhindi-do-pyaza",
+     "f-cofid-15-627",
+     "f-cofid-15-685",
+     "f-cofid-13-302"
+    ],
+    "grams": [
+     80,
+     160
+    ],
+    "said": false
+   },
+   {
+    "food": "dal",
+    "ok": [
+     "f-in-dal-fry",
+     "f-in-dal-tadka",
+     "f-in-dal-tadka-restaurant",
+     "f-in-toor-dal",
+     "f-in-moong-dal",
+     "f-in-masoor-dal",
+     "f-in-chana-dal",
+     "f-in-urad-dal",
+     "f-in-panchmel-dal",
+     "f-in-moong-masoor-dal",
+     "f-cofid-15-757",
+     "f-cofid-15-764",
+     "f-cofid-15-768",
+     "f-cofid-15-780",
+     "f-cofid-15-760",
+     "f-cofid-12-468",
+     "f-in-dal-baati-dal"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "papad",
+    "ok": [
+     "f-in-papad",
+     "f-cnf-5492",
+     "f-cofid-11-998",
+     "f-usda-sr-168106"
+    ],
+    "grams": [
+     8,
+     18
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "chole bhature aur ek glass lassi",
+  "kind": "several",
+  "items": [
+   {
+    "food": "chole bhature",
+    "ok": [
+     "f-in-chole-bhature-restaurant"
+    ],
+    "grams": [
+     350,
+     480
+    ],
+    "said": false
+   },
+   {
+    "food": "sweet lassi",
+    "ok": [
+     "f-in-sweet-lassi",
+     "f-cofid-12-373"
+    ],
+    "grams": [
+     200,
+     300
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "jeera rice 1 katori, dal makhani 1 katori, 1 butter naan",
+  "kind": "several",
+  "items": [
+   {
+    "food": "jeera rice",
+    "ok": [
+     "f-in-jeera-rice-home",
+     "f-in-jeera-rice-restaurant"
+    ],
+    "grams": [
+     120,
+     190
+    ],
+    "said": true
+   },
+   {
+    "food": "dal makhani",
+    "ok": [
+     "f-in-dal-makhani-home",
+     "f-in-dal-makhani-restaurant",
+     "f-cofid-15-735"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "butter naan",
+    "ok": [
+     "f-in-butter-naan-restaurant",
+     "f-in-naan-home"
+    ],
+    "grams": [
+     80,
+     120
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "whey 1 scoop in 300 ml milk, 5 badam",
+  "kind": "several",
+  "items": [
+   {
+    "food": "whey protein",
+    "ok": [
+     "f-supp-whey-protein-concentrate",
+     "f-supp-whey-protein-isolate",
+     "f-usda-sr-173177",
+     "f-usda-sr-173180"
+    ],
+    "grams": [
+     25,
+     40
+    ],
+    "said": true
+   },
+   {
+    "food": "milk",
+    "ok": [
+     "f-cofid-12-596",
+     "f-cofid-12-313",
+     "f-cofid-12-307",
+     "f-cofid-12-320",
+     "f-cofid-12-512",
+     "f-fsvo-62",
+     "f-fsvo-14126",
+     "f-usda-sr-171265",
+     "f-usda-sr-172217",
+     "f-usda-sr-171267",
+     "f-usda-sr-172205",
+     "f-usda-sr-170872",
+     "f-usda-sr-171269",
+     "f-usda-sr-171280",
+     "f-bls-m114200",
+     "f-bls-m1a7300"
+    ],
+    "grams": [
+     295,
+     315
+    ],
+    "said": true
+   },
+   {
+    "food": "almonds",
+    "ok": [
+     "f-bls-h210100",
+     "f-fsvo-273",
+     "f-usda-fdc-2346393",
+     "f-bls-h210600",
+     "f-usda-sr-170158",
+     "f-usda-sr-170568",
+     "f-bls-h210200",
+     "f-fsvo-269",
+     "f-cnf-2624",
+     "f-usda-sr-168596"
+    ],
+    "grams": [
+     5,
+     8
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 boiled eggs, 1 apple, 5 almonds, 2 walnuts, 1 glass milk",
+  "kind": "several",
+  "items": [
+   {
+    "food": "boiled egg",
+    "ok": [
+     "f-in-boiled-egg",
+     "f-usda-sr-173424"
+    ],
+    "grams": [
+     90,
+     120
+    ],
+    "said": true
+   },
+   {
+    "food": "apple",
+    "ok": [
+     "f-in-apple",
+     "f-usda-fdc-1750339",
+     "f-usda-fdc-1750340",
+     "f-usda-fdc-1750341",
+     "f-usda-fdc-1750342",
+     "f-usda-sr-168202",
+     "f-usda-sr-168203",
+     "f-usda-sr-168204",
+     "f-usda-sr-171688",
+     "f-usda-sr-171689"
+    ],
+    "grams": [
+     140,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "almonds",
+    "ok": [
+     "f-bls-h210100",
+     "f-fsvo-273",
+     "f-usda-fdc-2346393",
+     "f-bls-h210600",
+     "f-usda-sr-170158",
+     "f-usda-sr-170568",
+     "f-bls-h210200",
+     "f-fsvo-269",
+     "f-cnf-2624",
+     "f-usda-sr-168596"
+    ],
+    "grams": [
+     5,
+     8
+    ],
+    "said": true
+   },
+   {
+    "food": "walnuts",
+    "ok": [
+     "f-bls-h120100",
+     "f-cofid-14-879",
+     "f-usda-fdc-2346394"
+    ],
+    "grams": [
+     6,
+     14
+    ],
+    "said": true
+   },
+   {
+    "food": "milk",
+    "ok": [
+     "f-cofid-12-596",
+     "f-cofid-12-313",
+     "f-cofid-12-307",
+     "f-cofid-12-320",
+     "f-cofid-12-512",
+     "f-fsvo-62",
+     "f-fsvo-14126",
+     "f-usda-sr-171265",
+     "f-usda-sr-172217",
+     "f-usda-sr-171267",
+     "f-usda-sr-172205",
+     "f-usda-sr-170872",
+     "f-usda-sr-171269",
+     "f-usda-sr-171280",
+     "f-bls-m114200",
+     "f-bls-m1a7300"
+    ],
+    "grams": [
+     200,
+     260
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "half plate veg biryani with boondi raita",
+  "kind": "several",
+  "items": [
+   {
+    "food": "veg biryani",
+    "ok": [
+     "f-in-veg-biryani-home",
+     "f-in-veg-biryani-restaurant"
+    ],
+    "grams": [
+     140,
+     270
+    ],
+    "said": true
+   },
+   {
+    "food": "boondi raita",
+    "ok": [
+     "f-in-boondi-raita",
+     "f-cofid-17-832"
+    ],
+    "grams": [
+     70,
+     160
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "thali mein 3 roti, dal, aloo gobi, chawal, raita aur 1 gulab jamun",
+  "kind": "several",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     90,
+     150
+    ],
+    "said": true
+   },
+   {
+    "food": "dal",
+    "ok": [
+     "f-in-dal-fry",
+     "f-in-dal-tadka",
+     "f-in-dal-tadka-restaurant",
+     "f-in-toor-dal",
+     "f-in-moong-dal",
+     "f-in-masoor-dal",
+     "f-in-chana-dal",
+     "f-in-urad-dal",
+     "f-in-panchmel-dal",
+     "f-in-moong-masoor-dal",
+     "f-cofid-15-757",
+     "f-cofid-15-764",
+     "f-cofid-15-768",
+     "f-cofid-15-780",
+     "f-cofid-15-760",
+     "f-cofid-12-468",
+     "f-in-dal-baati-dal"
+    ],
+    "grams": [
+     100,
+     200
+    ],
+    "said": false
+   },
+   {
+    "food": "aloo gobi",
+    "ok": [
+     "f-in-aloo-gobi",
+     "f-cofid-15-679",
+     "f-cofid-15-741",
+     "f-cofid-15-022"
+    ],
+    "grams": [
+     60,
+     160
+    ],
+    "said": false
+   },
+   {
+    "food": "white rice cooked",
+    "ok": [
+     "f-in-plain-rice",
+     "f-cofid-11-858",
+     "f-cofid-11-884",
+     "f-cofid-11-875",
+     "f-bls-c352032",
+     "f-cnf-4523",
+     "f-cnf-4473",
+     "f-cnf-4477",
+     "f-usda-sr-168878",
+     "f-usda-sr-168882",
+     "f-usda-sr-169759",
+     "f-usda-sr-169712"
+    ],
+    "grams": [
+     80,
+     200
+    ],
+    "said": false
+   },
+   {
+    "food": "boondi raita",
+    "ok": [
+     "f-in-boondi-raita",
+     "f-cofid-17-832"
+    ],
+    "grams": [
+     60,
+     160
+    ],
+    "said": false
+   },
+   {
+    "food": "gulab jamun",
+    "ok": [
+     "f-in-gulab-jamun-home",
+     "f-cofid-11-1081"
+    ],
+    "grams": [
+     35,
+     60
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "chawal 1 katori, sambar 1 katori, beans nahi, papad 2, dahi, thoda nimbu achar",
+  "kind": "several",
+  "items": [
+   {
+    "food": "white rice cooked",
+    "ok": [
+     "f-in-plain-rice",
+     "f-cofid-11-858",
+     "f-cofid-11-884",
+     "f-cofid-11-875",
+     "f-bls-c352032",
+     "f-cnf-4523",
+     "f-cnf-4473",
+     "f-cnf-4477",
+     "f-usda-sr-168878",
+     "f-usda-sr-168882",
+     "f-usda-sr-169759",
+     "f-usda-sr-169712"
+    ],
+    "grams": [
+     120,
+     190
+    ],
+    "said": true
+   },
+   {
+    "food": "sambar",
+    "ok": [
+     "f-in-sambar",
+     "f-cofid-12-467"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "papad",
+    "ok": [
+     "f-in-papad",
+     "f-cnf-5492",
+     "f-cofid-11-998",
+     "f-usda-sr-168106"
+    ],
+    "grams": [
+     16,
+     36
+    ],
+    "said": true
+   },
+   {
+    "food": "dahi",
+    "ok": [
+     "f-in-plain-curd",
+     "f-cofid-12-184",
+     "f-cofid-12-379",
+     "f-fsvo-52",
+     "f-fsvo-587",
+     "f-usda-fdc-2647437"
+    ],
+    "grams": [
+     50,
+     160
+    ],
+    "said": false
+   },
+   {
+    "food": "nimbu achar",
+    "ok": [
+     "f-in-nimbu-achar"
+    ],
+    "grams": [
+     5,
+     20
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "chicken curry 1 bowl, 2 roti, kheera",
+  "kind": "several",
+  "items": [
+   {
+    "food": "chicken curry",
+    "ok": [
+     "f-in-chicken-curry",
+     "f-in-chicken-masala",
+     "f-cofid-19-322"
+    ],
+    "grams": [
+     180,
+     300
+    ],
+    "said": true
+   },
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "cucumber",
+    "ok": [
+     "f-cnf-2363",
+     "f-cofid-13-523",
+     "f-usda-sr-168409",
+     "f-usda-sr-169225"
+    ],
+    "grams": [
+     50,
+     150
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "pizza 2 slices and coke 1 glass",
+  "kind": "several",
+  "items": [
+   {
+    "food": "cheese pizza",
+    "ok": [
+     "f-fsvo-1535",
+     "f-cofid-11-936",
+     "f-cnf-7974",
+     "f-usda-sr-170317",
+     "f-usda-sr-170373",
+     "f-usda-sr-172040",
+     "f-usda-sr-172041",
+     "f-usda-sr-173282",
+     "f-usda-sr-173284",
+     "f-usda-sr-173292",
+     "f-usda-sr-173293",
+     "f-usda-sr-173294"
+    ],
+    "grams": [
+     160,
+     280
+    ],
+    "said": true
+   },
+   {
+    "food": "cola",
+    "ok": [
+     "f-cnf-5288",
+     "f-usda-sr-174852"
+    ],
+    "grams": [
+     200,
+     270
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 chicken burger, medium fries",
+  "kind": "several",
+  "items": [
+   {
+    "food": "chicken burger",
+    "ok": [
+     "f-bls-y9a1000",
+     "f-cofid-19-315",
+     "f-usda-sr-173305",
+     "f-usda-sr-170318",
+     "f-usda-sr-170770",
+     "f-usda-sr-170790",
+     "f-usda-sr-170368",
+     "f-usda-sr-170295"
+    ],
+    "grams": [
+     140,
+     260
+    ],
+    "said": true
+   },
+   {
+    "food": "french fries",
+    "ok": [
+     "f-fsvo-10449",
+     "f-fsvo-10450",
+     "f-cofid-13-486",
+     "f-cofid-13-555",
+     "f-cofid-13-614",
+     "f-usda-sr-169836",
+     "f-usda-sr-170698",
+     "f-usda-sr-170721",
+     "f-usda-sr-170327",
+     "f-usda-sr-170726",
+     "f-usda-sr-170437",
+     "f-cofid-13-487"
+    ],
+    "grams": [
+     90,
+     140
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "kal raat ko mutton curry ke saath 2 naan khaye",
+  "kind": "several",
+  "items": [
+   {
+    "food": "mutton curry",
+    "ok": [
+     "f-in-mutton-curry",
+     "f-in-rogan-josh-home",
+     "f-in-mutton-rogan-josh-restaurant",
+     "f-cofid-19-595",
+     "f-bls-y446123"
+    ],
+    "grams": [
+     130,
+     220
+    ],
+    "said": false
+   },
+   {
+    "food": "naan",
+    "ok": [
+     "f-in-naan-home",
+     "f-in-butter-naan-restaurant",
+     "f-cofid-11-973",
+     "f-cnf-6606"
+    ],
+    "grams": [
+     170,
+     240
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "bread butter 2 slice aur ek cup coffee",
+  "kind": "several",
+  "items": [
+   {
+    "food": "bread",
+    "ok": [
+     "f-in-bread-slice",
+     "f-fsvo-823",
+     "f-fsvo-821",
+     "f-fsvo-826",
+     "f-cofid-11-971",
+     "f-cofid-11-981",
+     "f-bls-b111000",
+     "f-cofid-11-1001",
+     "f-usda-sr-172686",
+     "f-usda-sr-172688",
+     "f-usda-sr-172687",
+     "f-usda-sr-172689",
+     "f-fsvo-825",
+     "f-cofid-11-982",
+     "f-cofid-11-1136",
+     "f-cnf-7291"
+    ],
+    "grams": [
+     50,
+     80
+    ],
+    "said": true
+   },
+   {
+    "food": "butter",
+    "ok": [
+     "f-bls-q630000",
+     "f-cofid-17-661",
+     "f-cofid-17-685",
+     "f-cofid-17-655"
+    ],
+    "grams": [
+     5,
+     20
+    ],
+    "said": false
+   },
+   {
+    "food": "coffee",
+    "ok": [
+     "f-in-milk-coffee",
+     "f-in-filter-coffee",
+     "f-bls-n410200",
+     "f-bls-n410300",
+     "f-cofid-17-157",
+     "f-cofid-17-160",
+     "f-cofid-17-632",
+     "f-cofid-17-159",
+     "f-cnf-2873",
+     "f-usda-sr-171890",
+     "f-usda-sr-174130",
+     "f-bls-n410600",
+     "f-cnf-6704"
+    ],
+    "grams": [
+     120,
+     250
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "ek seb, ek kela, 10 kaju",
+  "kind": "several",
+  "items": [
+   {
+    "food": "apple",
+    "ok": [
+     "f-in-apple",
+     "f-usda-fdc-1750339",
+     "f-usda-fdc-1750340",
+     "f-usda-fdc-1750341",
+     "f-usda-fdc-1750342",
+     "f-usda-sr-168202",
+     "f-usda-sr-168203",
+     "f-usda-sr-168204",
+     "f-usda-sr-171688",
+     "f-usda-sr-171689"
+    ],
+    "grams": [
+     140,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "banana",
+    "ok": [
+     "f-in-banana",
+     "f-usda-fdc-1105314",
+     "f-usda-sr-173944"
+    ],
+    "grams": [
+     90,
+     130
+    ],
+    "said": true
+   },
+   {
+    "food": "cashews",
+    "ok": [
+     "f-bls-h170100",
+     "f-usda-sr-170162",
+     "f-bls-h170610",
+     "f-cnf-2546",
+     "f-cnf-2627",
+     "f-cofid-14-812"
+    ],
+    "grams": [
+     12,
+     20
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 thepla, 1 cup chai, thodi si dahi",
+  "kind": "several",
+  "items": [
+   {
+    "food": "thepla",
+    "ok": [
+     "f-in-thepla"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "chai with milk",
+    "ok": [
+     "f-in-chai",
+     "f-in-chai-no-sugar",
+     "f-bls-n630300",
+     "f-bls-n630200",
+     "f-cofid-17-168",
+     "f-cofid-17-169",
+     "f-cnf-6703"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "dahi",
+    "ok": [
+     "f-in-plain-curd",
+     "f-cofid-12-184",
+     "f-cofid-12-379",
+     "f-fsvo-52",
+     "f-fsvo-587",
+     "f-usda-fdc-2647437"
+    ],
+    "grams": [
+     30,
+     100
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "khichdi with 1 tsp ghee and papad",
+  "kind": "several",
+  "items": [
+   {
+    "food": "khichdi",
+    "ok": [
+     "f-in-khichdi",
+     "f-in-masala-khichdi",
+     "f-cofid-15-528",
+     "f-cofid-15-529"
+    ],
+    "grams": [
+     180,
+     300
+    ],
+    "said": false
+   },
+   {
+    "food": "ghee",
+    "ok": [
+     "f-cofid-17-640",
+     "f-usda-sr-171314",
+     "f-bls-q683000",
+     "f-usda-sr-173412"
+    ],
+    "grams": [
+     4,
+     6
+    ],
+    "said": true
+   },
+   {
+    "food": "papad",
+    "ok": [
+     "f-in-papad",
+     "f-cnf-5492",
+     "f-cofid-11-998",
+     "f-usda-sr-168106"
+    ],
+    "grams": [
+     8,
+     18
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "fish curry and rice, 1 rasgulla after",
+  "kind": "several",
+  "items": [
+   {
+    "food": "fish curry",
+    "ok": [
+     "f-in-fish-curry",
+     "f-in-fish-curry-restaurant",
+     "f-cofid-16-364",
+     "f-cofid-16-446",
+     "f-in-mustard-fish"
+    ],
+    "grams": [
+     130,
+     220
+    ],
+    "said": false
+   },
+   {
+    "food": "white rice cooked",
+    "ok": [
+     "f-in-plain-rice",
+     "f-cofid-11-858",
+     "f-cofid-11-884",
+     "f-cofid-11-875",
+     "f-bls-c352032",
+     "f-cnf-4523",
+     "f-cnf-4473",
+     "f-cnf-4477",
+     "f-usda-sr-168878",
+     "f-usda-sr-168882",
+     "f-usda-sr-169759",
+     "f-usda-sr-169712"
+    ],
+    "grams": [
+     150,
+     300
+    ],
+    "said": false
+   },
+   {
+    "food": "rasgulla",
+    "ok": [
+     "f-in-rasgulla"
+    ],
+    "grams": [
+     35,
+     60
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "paneer bhurji 100g, 3 multigrain.. no sorry normal roti",
+  "kind": "several",
+  "items": [
+   {
+    "food": "paneer bhurji",
+    "ok": [
+     "f-in-paneer-bhurji"
+    ],
+    "grams": [
+     100,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     90,
+     150
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "do anda bhurji aur do roti",
+  "kind": "several",
+  "items": [
+   {
+    "food": "egg bhurji",
+    "ok": [
+     "f-in-egg-bhurji",
+     "f-cofid-12-963",
+     "f-cofid-12-945",
+     "f-fsvo-1602",
+     "f-usda-sr-173272",
+     "f-bls-y720163",
+     "f-bls-y725512",
+     "f-bls-y722243"
+    ],
+    "grams": [
+     90,
+     160
+    ],
+    "said": true
+   },
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 bowl curd, 1 tbsp honey, 4 walnuts",
+  "kind": "several",
+  "items": [
+   {
+    "food": "dahi",
+    "ok": [
+     "f-in-plain-curd",
+     "f-cofid-12-184",
+     "f-cofid-12-379",
+     "f-fsvo-52",
+     "f-fsvo-587",
+     "f-usda-fdc-2647437"
+    ],
+    "grams": [
+     150,
+     280
+    ],
+    "said": true
+   },
+   {
+    "food": "honey",
+    "ok": [
+     "f-cofid-17-050",
+     "f-fsvo-472",
+     "f-cnf-4294"
+    ],
+    "grams": [
+     18,
+     25
+    ],
+    "said": true
+   },
+   {
+    "food": "walnuts",
+    "ok": [
+     "f-bls-h120100",
+     "f-cofid-14-879",
+     "f-usda-fdc-2346394"
+    ],
+    "grams": [
+     14,
+     28
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "greek yogurt 150g, 20g peanut butter, 1 banana",
+  "kind": "several",
+  "items": [
+   {
+    "food": "greek yogurt",
+    "ok": [
+     "f-cofid-12-555",
+     "f-cnf-6982",
+     "f-usda-fdc-330137",
+     "f-usda-sr-170903",
+     "f-usda-sr-171304",
+     "f-usda-sr-171312"
+    ],
+    "grams": [
+     150,
+     150
+    ],
+    "said": true
+   },
+   {
+    "food": "peanut butter",
+    "ok": [
+     "f-bls-h880200",
+     "f-cnf-6289",
+     "f-cofid-14-892",
+     "f-usda-fdc-2262072",
+     "f-usda-sr-172458",
+     "f-usda-sr-174265"
+    ],
+    "grams": [
+     20,
+     20
+    ],
+    "said": true
+   },
+   {
+    "food": "banana",
+    "ok": [
+     "f-in-banana",
+     "f-usda-fdc-1105314",
+     "f-usda-sr-173944"
+    ],
+    "grams": [
+     90,
+     130
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "makki ki roti 2, sarson ka saag, gajar ka halwa thoda sa",
+  "kind": "several",
+  "items": [
+   {
+    "food": "makki roti",
+    "ok": [
+     "f-in-makki-roti"
+    ],
+    "grams": [
+     110,
+     160
+    ],
+    "said": true
+   },
+   {
+    "food": "sarson ka saag",
+    "ok": [
+     "f-in-sarson-ka-saag",
+     "f-cofid-15-683",
+     "f-cofid-15-629"
+    ],
+    "grams": [
+     130,
+     220
+    ],
+    "said": false
+   },
+   {
+    "food": "gajar ka halwa",
+    "ok": [
+     "f-in-gajar-halwa",
+     "f-cofid-17-798",
+     "f-cofid-11-913"
+    ],
+    "grams": [
+     40,
+     110
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "veg pulao 1 plate, raita nahi liya, 1 glass chaas",
+  "kind": "several",
+  "items": [
+   {
+    "food": "veg pulao",
+    "ok": [
+     "f-in-veg-pulao-home",
+     "f-in-veg-pulao-restaurant",
+     "f-cofid-12-472",
+     "f-in-matar-pulao"
+    ],
+    "grams": [
+     250,
+     370
+    ],
+    "said": true
+   },
+   {
+    "food": "chaas",
+    "ok": [
+     "f-in-chaas",
+     "f-bls-m150000",
+     "f-usda-fdc-2259792",
+     "f-usda-sr-170874"
+    ],
+    "grams": [
+     200,
+     260
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "6 veg momos and a plate of chowmein",
+  "kind": "several",
+  "items": [
+   {
+    "food": "veg momos",
+    "ok": [
+     "f-in-veg-momos-home",
+     "f-in-veg-momos-restaurant"
+    ],
+    "grams": [
+     130,
+     220
+    ],
+    "said": true
+   },
+   {
+    "food": "veg chowmein",
+    "ok": [
+     "f-in-hakka-noodles-restaurant",
+     "f-cnf-7278",
+     "f-usda-sr-167677"
+    ],
+    "grams": [
+     280,
+     420
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "do bajra roti, baingan bharta ek katori, green chutney 1 chamach",
+  "kind": "several",
+  "items": [
+   {
+    "food": "bajra roti",
+    "ok": [
+     "f-in-bajra-roti"
+    ],
+    "grams": [
+     100,
+     150
+    ],
+    "said": true
+   },
+   {
+    "food": "baingan bharta",
+    "ok": [
+     "f-in-baingan-bharta"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "green chutney",
+    "ok": [
+     "f-in-green-chutney"
+    ],
+    "grams": [
+     5,
+     20
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 pegs whisky, masala peanuts ek katori",
+  "kind": "several",
+  "items": [
+   {
+    "food": "whisky",
+    "ok": [
+     "f-bls-p733000",
+     "f-cnf-2844",
+     "f-fsvo-646"
+    ],
+    "grams": [
+     54,
+     125
+    ],
+    "said": true
+   },
+   {
+    "food": "peanuts",
+    "ok": [
+     "f-usda-sr-173806",
+     "f-usda-sr-174262",
+     "f-cofid-14-834",
+     "f-usda-fdc-2515376",
+     "f-usda-sr-172430",
+     "f-usda-sr-174263",
+     "f-in-masala-peanuts"
+    ],
+    "grams": [
+     25,
+     80
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "puri 4, aloo sabzi 1 katori, halwa",
+  "kind": "several",
+  "items": [
+   {
+    "food": "puri",
+    "ok": [
+     "f-in-puri",
+     "f-cofid-11-911"
+    ],
+    "grams": [
+     90,
+     130
+    ],
+    "said": true
+   },
+   {
+    "food": "aloo ki sabzi",
+    "ok": [
+     "f-in-aloo-bhujia",
+     "f-in-aloo-jeera",
+     "f-in-aloo-rasila",
+     "f-in-aloo-tamatar",
+     "f-cofid-15-693",
+     "f-cofid-15-690",
+     "f-cofid-15-782",
+     "f-cofid-15-783",
+     "f-cofid-15-739"
+    ],
+    "grams": [
+     100,
+     180
+    ],
+    "said": true
+   },
+   {
+    "food": "sooji halwa",
+    "ok": [
+     "f-in-sooji-halwa",
+     "f-cofid-17-799"
+    ],
+    "grams": [
+     70,
+     130
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "60g whey isolate, 3 khajoor, 1 coconut water",
+  "kind": "several",
+  "items": [
+   {
+    "food": "whey protein",
+    "ok": [
+     "f-supp-whey-protein-concentrate",
+     "f-supp-whey-protein-isolate",
+     "f-usda-sr-173177",
+     "f-usda-sr-173180"
+    ],
+    "grams": [
+     60,
+     60
+    ],
+    "said": true
+   },
+   {
+    "food": "dates",
+    "ok": [
+     "f-bls-f504400",
+     "f-bls-f504100",
+     "f-cofid-14-394",
+     "f-usda-sr-168191"
+    ],
+    "grams": [
+     20,
+     75
+    ],
+    "said": true
+   },
+   {
+    "food": "coconut water",
+    "ok": [
+     "f-in-coconut-water",
+     "f-cnf-2566",
+     "f-usda-sr-170174",
+     "f-usda-sr-174831"
+    ],
+    "grams": [
+     200,
+     350
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "200 gm tofu, mix veg aur ek roti",
+  "kind": "several",
+  "items": [
+   {
+    "food": "tofu",
+    "ok": [
+     "f-fsvo-13437",
+     "f-usda-sr-173788",
+     "f-bls-h861082",
+     "f-fsvo-14167",
+     "f-usda-sr-173787"
+    ],
+    "grams": [
+     200,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "mix veg",
+    "ok": [
+     "f-in-mix-veg",
+     "f-in-mix-veg-dry",
+     "f-in-mix-veg-restaurant",
+     "f-cofid-15-621",
+     "f-cofid-15-048",
+     "f-cofid-15-789"
+    ],
+    "grams": [
+     90,
+     200
+    ],
+    "said": false
+   },
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     30,
+     50
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 chapatti",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "panner tikka",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "paneer tikka",
+    "ok": [
+     "f-in-paneer-tikka-home",
+     "f-in-paneer-tikka-restaurant"
+    ],
+    "grams": [
+     150,
+     260
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "1 plate biriyani",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "biryani",
+    "ok": [
+     "f-in-chicken-biryani-home",
+     "f-in-chicken-biryani-restaurant",
+     "f-cofid-19-454",
+     "f-in-veg-biryani-home",
+     "f-in-veg-biryani-restaurant",
+     "f-in-mutton-biryani-home",
+     "f-in-hyderabadi-mutton-biryani-restaurant",
+     "f-in-egg-biryani-home",
+     "f-in-egg-biryani-restaurant",
+     "f-cofid-19-591"
+    ],
+    "grams": [
+     280,
+     470
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "briyani chiken",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "chicken biryani",
+    "ok": [
+     "f-in-chicken-biryani-home",
+     "f-in-chicken-biryani-restaurant",
+     "f-cofid-19-454"
+    ],
+    "grams": [
+     250,
+     450
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "omlet 2 eggs",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "omelette",
+    "ok": [
+     "f-in-omelette",
+     "f-in-masala-omelette",
+     "f-cofid-12-946",
+     "f-usda-sr-172185",
+     "f-cofid-12-956"
+    ],
+    "grams": [
+     90,
+     150
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "1 glass buttermlik",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "chaas",
+    "ok": [
+     "f-in-chaas",
+     "f-bls-m150000",
+     "f-usda-fdc-2259792",
+     "f-usda-sr-170874"
+    ],
+    "grams": [
+     200,
+     260
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "3 idly and sambhar",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "idli",
+    "ok": [
+     "f-in-idli",
+     "f-in-rava-idli"
+    ],
+    "grams": [
+     110,
+     145
+    ],
+    "said": true
+   },
+   {
+    "food": "sambar",
+    "ok": [
+     "f-in-sambar",
+     "f-cofid-12-467"
+    ],
+    "grams": [
+     100,
+     250
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "gulabjamoon 1",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "gulab jamun",
+    "ok": [
+     "f-in-gulab-jamun-home",
+     "f-cofid-11-1081"
+    ],
+    "grams": [
+     35,
+     60
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "2 parantha wit dahii",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "plain paratha",
+    "ok": [
+     "f-in-tawa-paratha",
+     "f-cofid-11-1104",
+     "f-usda-sr-174076",
+     "f-in-lachha-paratha-home",
+     "f-in-lachha-paratha-restaurant"
+    ],
+    "grams": [
+     140,
+     210
+    ],
+    "said": true
+   },
+   {
+    "food": "dahi",
+    "ok": [
+     "f-in-plain-curd",
+     "f-cofid-12-184",
+     "f-cofid-12-379",
+     "f-fsvo-52",
+     "f-fsvo-587",
+     "f-usda-fdc-2647437"
+    ],
+    "grams": [
+     50,
+     160
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "brocoli 100 g",
+  "kind": "slips",
+  "items": [
+   {
+    "food": "broccoli",
+    "ok": [
+     "f-usda-sr-169967",
+     "f-cofid-13-504",
+     "f-bls-g312162",
+     "f-bls-g312182",
+     "f-usda-sr-170379",
+     "f-usda-sr-169330"
+    ],
+    "grams": [
+     100,
+     100
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "okay so today morning I had like two slices of bread with peanut butter and then one cup of coffee",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "bread",
+    "ok": [
+     "f-in-bread-slice",
+     "f-fsvo-823",
+     "f-fsvo-821",
+     "f-fsvo-826",
+     "f-cofid-11-971",
+     "f-cofid-11-981",
+     "f-bls-b111000",
+     "f-cofid-11-1001",
+     "f-usda-sr-172686",
+     "f-usda-sr-172688",
+     "f-usda-sr-172687",
+     "f-usda-sr-172689",
+     "f-fsvo-825",
+     "f-cofid-11-982",
+     "f-cofid-11-1136",
+     "f-cnf-7291"
+    ],
+    "grams": [
+     50,
+     80
+    ],
+    "said": true
+   },
+   {
+    "food": "peanut butter",
+    "ok": [
+     "f-bls-h880200",
+     "f-cnf-6289",
+     "f-cofid-14-892",
+     "f-usda-fdc-2262072",
+     "f-usda-sr-172458",
+     "f-usda-sr-174265"
+    ],
+    "grams": [
+     10,
+     35
+    ],
+    "said": false
+   },
+   {
+    "food": "coffee",
+    "ok": [
+     "f-in-milk-coffee",
+     "f-in-filter-coffee",
+     "f-bls-n410200",
+     "f-bls-n410300",
+     "f-cofid-17-157",
+     "f-cofid-17-160",
+     "f-cofid-17-632",
+     "f-cofid-17-159",
+     "f-cnf-2873",
+     "f-usda-sr-171890",
+     "f-usda-sr-174130",
+     "f-bls-n410600",
+     "f-cnf-6704"
+    ],
+    "grams": [
+     120,
+     250
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "haan toh aaj lunch mein maine na do roti khayi aur ek katori bhindi ki sabzi aur haan thoda sa chawal bhi tha",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "bhindi sabzi",
+    "ok": [
+     "f-in-bhindi-fry",
+     "f-in-bhindi-masala",
+     "f-in-bhindi-do-pyaza",
+     "f-cofid-15-627",
+     "f-cofid-15-685",
+     "f-cofid-13-302"
+    ],
+    "grams": [
+     90,
+     160
+    ],
+    "said": true
+   },
+   {
+    "food": "white rice cooked",
+    "ok": [
+     "f-in-plain-rice",
+     "f-cofid-11-858",
+     "f-cofid-11-884",
+     "f-cofid-11-875",
+     "f-bls-c352032",
+     "f-cnf-4523",
+     "f-cnf-4473",
+     "f-cnf-4477",
+     "f-usda-sr-168878",
+     "f-usda-sr-168882",
+     "f-usda-sr-169759",
+     "f-usda-sr-169712"
+    ],
+    "grams": [
+     40,
+     130
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "um let me think for breakfast it was three idlis I think and some sambar and that's it and then a banana around eleven",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "idli",
+    "ok": [
+     "f-in-idli",
+     "f-in-rava-idli"
+    ],
+    "grams": [
+     110,
+     145
+    ],
+    "said": true
+   },
+   {
+    "food": "sambar",
+    "ok": [
+     "f-in-sambar",
+     "f-cofid-12-467"
+    ],
+    "grams": [
+     100,
+     250
+    ],
+    "said": false
+   },
+   {
+    "food": "banana",
+    "ok": [
+     "f-in-banana",
+     "f-usda-fdc-1105314",
+     "f-usda-sr-173944"
+    ],
+    "grams": [
+     90,
+     130
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "so after gym I had my protein shake one scoop with water and then I ate four boiled eggs and like one apple on the way to office",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "whey protein",
+    "ok": [
+     "f-supp-whey-protein-concentrate",
+     "f-supp-whey-protein-isolate",
+     "f-usda-sr-173177",
+     "f-usda-sr-173180"
+    ],
+    "grams": [
+     25,
+     40
+    ],
+    "said": true
+   },
+   {
+    "food": "boiled egg",
+    "ok": [
+     "f-in-boiled-egg",
+     "f-usda-sr-173424"
+    ],
+    "grams": [
+     180,
+     230
+    ],
+    "said": true
+   },
+   {
+    "food": "apple",
+    "ok": [
+     "f-in-apple",
+     "f-usda-fdc-1750339",
+     "f-usda-fdc-1750340",
+     "f-usda-fdc-1750341",
+     "f-usda-fdc-1750342",
+     "f-usda-sr-168202",
+     "f-usda-sr-168203",
+     "f-usda-sr-168204",
+     "f-usda-sr-171688",
+     "f-usda-sr-171689"
+    ],
+    "grams": [
+     140,
+     200
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "aaj subah toh bas chai pi thi aur uske saath do teen rusk khaye the phir office mein ek samosa kha liya",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "chai with milk",
+    "ok": [
+     "f-in-chai",
+     "f-in-chai-no-sugar",
+     "f-bls-n630300",
+     "f-bls-n630200",
+     "f-cofid-17-168",
+     "f-cofid-17-169",
+     "f-cnf-6703"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": false
+   },
+   {
+    "food": "rusk",
+    "ok": [
+     "f-cofid-11-940",
+     "f-bls-d038000",
+     "f-bls-d026000",
+     "f-usda-sr-174981",
+     "f-cofid-11-916"
+    ],
+    "grams": [
+     16,
+     75
+    ],
+    "said": true
+   },
+   {
+    "food": "samosa",
+    "ok": [
+     "f-in-samosa-home",
+     "f-in-samosa-restaurant",
+     "f-cofid-15-305",
+     "f-cnf-6751",
+     "f-fsvo-10562"
+    ],
+    "grams": [
+     70,
+     110
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "actually dinner was pretty light yaar just one bowl of khichdi with a little ghee on top and some curd on the side",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "khichdi",
+    "ok": [
+     "f-in-khichdi",
+     "f-in-masala-khichdi",
+     "f-cofid-15-528",
+     "f-cofid-15-529"
+    ],
+    "grams": [
+     200,
+     320
+    ],
+    "said": true
+   },
+   {
+    "food": "ghee",
+    "ok": [
+     "f-cofid-17-640",
+     "f-usda-sr-171314",
+     "f-bls-q683000",
+     "f-usda-sr-173412"
+    ],
+    "grams": [
+     3,
+     15
+    ],
+    "said": false
+   },
+   {
+    "food": "dahi",
+    "ok": [
+     "f-in-plain-curd",
+     "f-cofid-12-184",
+     "f-cofid-12-379",
+     "f-fsvo-52",
+     "f-fsvo-587",
+     "f-usda-fdc-2647437"
+    ],
+    "grams": [
+     50,
+     160
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "we went out for dinner so I had I guess two butter naans and butter chicken maybe one katori and then one scoop of ice cream at the end",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "butter naan",
+    "ok": [
+     "f-in-butter-naan-restaurant",
+     "f-in-naan-home"
+    ],
+    "grams": [
+     170,
+     240
+    ],
+    "said": true
+   },
+   {
+    "food": "butter chicken",
+    "ok": [
+     "f-in-butter-chicken-home",
+     "f-in-butter-chicken-restaurant"
+    ],
+    "grams": [
+     120,
+     200
+    ],
+    "said": true
+   },
+   {
+    "food": "ice cream",
+    "ok": [
+     "f-bls-s242400",
+     "f-bls-y991143",
+     "f-bls-y993440",
+     "f-bls-y996340",
+     "f-cnf-4163",
+     "f-cnf-4158",
+     "f-cnf-4288",
+     "f-cnf-4289",
+     "f-cofid-12-509",
+     "f-cofid-12-511",
+     "f-usda-sr-167575",
+     "f-usda-sr-168809",
+     "f-usda-sr-168810",
+     "f-fsvo-694",
+     "f-cnf-4156",
+     "f-usda-sr-173465"
+    ],
+    "grams": [
+     45,
+     90
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "matlab shaam ko bhook lagi thi toh maine ek plate maggi bana li aur uske baad thode se chips bhi kha liye",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "maggi",
+    "ok": [
+     "f-in-maggi"
+    ],
+    "grams": [
+     180,
+     400
+    ],
+    "said": true
+   },
+   {
+    "food": "potato chips",
+    "ok": [
+     "f-usda-sr-169677",
+     "f-usda-sr-167962",
+     "f-usda-sr-167963",
+     "f-usda-sr-169682",
+     "f-usda-sr-169683",
+     "f-cofid-17-642"
+    ],
+    "grams": [
+     10,
+     40
+    ],
+    "said": false
+   }
+  ]
+ },
+ {
+  "text": "so I skipped breakfast and then at lunch I had rajma chawal one full plate and a glass of chaas and after that one gulab jamun because it was someone's birthday",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "rajma chawal",
+    "ok": [
+     "f-in-rajma-chawal"
+    ],
+    "grams": [
+     280,
+     450
+    ],
+    "said": true
+   },
+   {
+    "food": "chaas",
+    "ok": [
+     "f-in-chaas",
+     "f-bls-m150000",
+     "f-usda-fdc-2259792",
+     "f-usda-sr-170874"
+    ],
+    "grams": [
+     200,
+     260
+    ],
+    "said": true
+   },
+   {
+    "food": "gulab jamun",
+    "ok": [
+     "f-in-gulab-jamun-home",
+     "f-cofid-11-1081"
+    ],
+    "grams": [
+     35,
+     60
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "hmm raat ko maine dedh sau gram paneer ki bhurji banayi aur do roti ke saath khayi aur sone se pehle ek glass doodh piya",
+  "kind": "spoken",
+  "items": [
+   {
+    "food": "paneer bhurji",
+    "ok": [
+     "f-in-paneer-bhurji"
+    ],
+    "grams": [
+     130,
+     230
+    ],
+    "said": true
+   },
+   {
+    "food": "roti",
+    "ok": [
+     "f-in-roti",
+     "f-cofid-11-459",
+     "f-cofid-11-987",
+     "f-cnf-7250",
+     "f-cnf-7253",
+     "f-usda-sr-171844",
+     "f-in-ghee-roti"
+    ],
+    "grams": [
+     60,
+     100
+    ],
+    "said": true
+   },
+   {
+    "food": "milk",
+    "ok": [
+     "f-cofid-12-596",
+     "f-cofid-12-313",
+     "f-cofid-12-307",
+     "f-cofid-12-320",
+     "f-cofid-12-512",
+     "f-fsvo-62",
+     "f-fsvo-14126",
+     "f-usda-sr-171265",
+     "f-usda-sr-172217",
+     "f-usda-sr-171267",
+     "f-usda-sr-172205",
+     "f-usda-sr-170872",
+     "f-usda-sr-171269",
+     "f-usda-sr-171280",
+     "f-bls-m114200",
+     "f-bls-m1a7300"
+    ],
+    "grams": [
+     200,
+     260
+    ],
+    "said": true
+   }
+  ]
+ },
+ {
+  "text": "aaj kuch nahi khaya, fast tha",
+  "kind": "nothing",
+  "items": []
+ },
+ {
+  "text": "skipped lunch today",
+  "kind": "nothing",
+  "items": []
+ },
+ {
+  "text": "samosa dekha par khaya nahi",
+  "kind": "nothing",
+  "items": []
+ },
+ {
+  "text": "went for a 5 km run in the morning",
+  "kind": "nothing",
+  "items": []
+ },
+ {
+  "text": "didnt have the gulab jamun they offered, just slept",
+  "kind": "nothing",
+  "items": []
+ }
+]

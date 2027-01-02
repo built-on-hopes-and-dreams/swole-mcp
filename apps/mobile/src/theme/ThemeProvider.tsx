@@ -7,8 +7,10 @@ import { useChosenTheme } from './chosen';
 import { orchid } from './orchid';
 import { ronin } from './ronin';
 import { atlas } from './atlas';
+import { matcha } from './matcha';
 import { obsidian } from './obsidian';
 import { restingBody } from './restingBody';
+import { riptide } from './riptide';
 import { slate } from './slate';
 import { volt } from './volt';
 import { voltGlyphs, type GlyphProps, type GlyphSet } from './glyphs';
@@ -30,6 +32,8 @@ export const THEMES: readonly [Theme, ...Theme[]] = [
   { ...ronin, glyphs: voltGlyphs, art: bodyArt },
   { ...obsidian, glyphs: voltGlyphs, art: bodyArt },
   { ...atlas, glyphs: voltGlyphs, art: bodyArt, ground: require('../../assets/themes/atlas-ground.webp') },
+  { ...riptide, glyphs: voltGlyphs, art: bodyArt, ground: require('../../assets/themes/riptide-ground.webp') },
+  { ...matcha, glyphs: voltGlyphs, art: bodyArt, ground: require('../../assets/themes/matcha-ground.webp') },
 ];
 const ThemeContext = createContext<Theme>(THEMES[0]);
 

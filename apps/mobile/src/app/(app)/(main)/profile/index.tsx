@@ -49,7 +49,7 @@ export default function ProfileHub() {
           { key: 'training', glyph: 'dumbbell', title: 'Training', onPress: () => router.push('/profile/training') },
           { key: 'lifestyle', glyph: 'tab.lifestyle', title: 'Lifestyle', onPress: () => router.push('/profile/lifestyle') },
           ...(store ? [{ key: 'health', glyph: 'heart' as const, title: store.label, onPress: () => router.push('/profile/health') }] : []),
-          { key: 'search', glyph: 'search', title: 'Search', onPress: () => router.push('/profile/search') },
+          { key: 'assistant', glyph: 'edit', title: 'Assistant', onPress: () => router.push('/profile/assistant') },
           { key: 'privacy', glyph: 'shield', title: 'Privacy', onPress: () => router.push('/social/privacy') },
           { key: 'public', glyph: 'globe', title: 'Public profile', onPress: () => profile.username && router.push({ pathname: '/social/u/[username]', params: { username: profile.username } }) },
           { key: 'agents', glyph: 'agent', title: 'Connected agents', onPress: () => router.push('/profile/agents') },

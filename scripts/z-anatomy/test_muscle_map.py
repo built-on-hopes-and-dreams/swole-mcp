@@ -24,8 +24,11 @@ def test_design_muscles() -> None:
     assert slug_for("Subtendinous bursa of trapezius muscle.l") is None
     assert slug_for("Pectoralis major muscle.ol") is None
     assert slug_for("Zygomaticus major muscle.l") is None
+    assert slug_for("Psoas major.l") == "psoas-major"
+    assert slug_for("Iliacus muscle.r") == "iliacus"
+    assert slug_for("Sternocleidomastoid muscle.l") == "sternocleidomastoid"
     assert "upper-chest" in SLUGS
-    assert len(SLUGS) == 96
+    assert len(SLUGS) == 103
 
 
 def test_atlas_audit() -> None:

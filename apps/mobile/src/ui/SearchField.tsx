@@ -31,6 +31,7 @@ export function SearchField({
       placeholder={placeholder}
       accessibilityLabel={accessibilityLabel}
       autoFocus={autoFocus}
+      maxLength={200}
       autoCorrect={false}
       autoCapitalize="none"
       returnKeyType="search"

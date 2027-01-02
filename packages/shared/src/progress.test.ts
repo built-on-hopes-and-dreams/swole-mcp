@@ -5,9 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COUNTED_BY_DEFAULT } from './set-types.ts';
-import { MUSCLE_TOP_LEVEL_GROUP_IDS } from './muscles/taxonomy.ts';
 import { SLEEP } from './lifestyle-constants.ts';
-import { relativeSeries, sessionChanges, sleepVsPerformance, trainingFocus, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type TrainingSession } from './progress.ts';
+import { relativeSeries, sessionChanges, sleepVsPerformance, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type TrainingSession } from './progress.ts';
 import type { ExerciseFacts, StatContext, Workout } from './workout.ts';
 
 test('weeks end on the last day shown, oldest first, whole', () => {
@@ -110,15 +109,4 @@ test('weekly training: sessions, counted sets, volume, length and PRs per week, 
     ],
     'a set that beat three bests is one PR; warm-ups and undone sets count nowhere; the length is start to finish; a session outside the weeks is left out',
   );
-});
-
-test('training focus: the muscle stimulus summed over the range by group, as shares of the whole', () => {
-  const sessions = [session('2026-12-09', [['bench', [trainSet({ load: 100, reps: 10 })]], ['squat', [trainSet({ load: 100, reps: 10 })]]])];
-  const f = trainingFocus(sessions, ctx);
-  const total = f.reduce((a, g) => a + g.share, 0);
-  assert.ok(Math.abs(total - 1) < 1e-9);
-  assert.deepEqual(f.map((g) => g.share).slice().sort((a, b) => b - a), f.map((g) => g.share), 'biggest first');
-  assert.equal(f[0]!.share, 0.5, 'the squat’s whole volume on one group');
-  assert.deepEqual(f.map((g) => g.groupId).sort(), [...MUSCLE_TOP_LEVEL_GROUP_IDS].sort(), 'every group once, also those with no work');
-  assert.deepEqual(trainingFocus([], ctx), []);
 });

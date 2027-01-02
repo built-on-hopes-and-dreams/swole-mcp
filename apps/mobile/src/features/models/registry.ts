@@ -6,9 +6,9 @@ import { createModelDownload, type DownloadState, type ModelDownload, type Model
 import { nativeDownloader } from './native';
 
 /**
- * The two on-device search models (ADR 0027). Files are per phone, not per user. The meaning model
- * downloads on Wi-Fi from the first search (the user's choice, Dec 14); the assistant only when the
- * user turns it on in Profile > Search, and is off by default until measured on a mid-tier phone.
+ * The two on-device models that fill in new exercises (ADR 0027); searching and described meals need neither
+ * (ADR 0118, 0121). Files are per phone, not per user. Both download on Wi-Fi once the user turns the assistant on in Profile >
+ * Assistant, and go with it.
  * Sizes are rough and only weight the progress bar.
  */
 export type ModelKind = 'meaning' | 'assistant';
@@ -27,15 +27,17 @@ const FILES: Record<ModelKind, ModelFile[]> = {
 
 export const MODEL_SIZE_MB: Record<ModelKind, number> = {
   meaning: Math.round(FILES.meaning.reduce((s, f) => s + f.bytes, 0) / 1e6),
-  assistant: Math.round(FILES.assistant.reduce((s, f) => s + f.bytes, 0) / 1e6),
+  assistant: Math.round([...FILES.assistant, ...FILES.meaning].reduce((s, f) => s + f.bytes, 0) / 1e6),
 };
 
 /** Remembers that a download was asked for, so it carries on after the app restarts. */
 const wantedKey = (kind: ModelKind) => `models.${kind}.wanted`;
-/** The user removed it: searching doesn't download it again until they ask. */
-const removedKey = (kind: ModelKind) => `models.${kind}.removed`;
+/** The assistant picks muscles and foods with the meaning model's help: one comes and goes with the other. */
+const TOGETHER: Record<ModelKind, readonly ModelKind[]> = { assistant: ['assistant', 'meaning'], meaning: ['meaning'] };
 
 const downloads = new Map<ModelKind, ModelDownload>();
+/** Whether the files on the phone could be looked at, once they were. */
+const checked = new Map<ModelKind, Promise<boolean>>();
 function downloadOf(kind: ModelKind): ModelDownload | null {
   if (!nativeDownloader) return null;
   let d = downloads.get(kind);
@@ -47,13 +49,34 @@ function downloadOf(kind: ModelKind): ModelDownload | null {
     };
     // If the disk check fails, still resume a wanted download: it checks each file again and
     // shows a failure the settings line can retry.
-    void made.refresh().then(resume, resume);
+    checked.set(
+      kind,
+      made.refresh().then(
+        () => (kind === 'assistant' && resume(), true),
+        () => (resume(), false),
+      ),
+    );
+    // Each comes with the other: the assistant says whether the meaning model is wanted, once the phone's disk has answered for both.
+    if (kind === 'assistant') {
+      downloadOf('meaning');
+      void Promise.all(checked.values()).then((ok) => ok.every(Boolean) && settle(made));
+    } else downloadOf('assistant');
     made.subscribe((s) => {
       if (s.status === 'ready') Storage.removeItemSync(wantedKey(kind));
     });
     d = made;
   }
   return d;
+}
+
+/**
+ * The meaning model comes and goes with the assistant. It used to download by itself on the first search, and could be removed
+ * alone: a phone left either way is put right here, once the assistant's own files are known.
+ */
+function settle(assistant: ModelDownload): void {
+  const wanted = assistant.getState().status === 'ready' || Storage.getItemSync(wantedKey('assistant')) === '1';
+  if (!wanted) void remove('meaning');
+  else if (downloadOf('meaning')?.getState().status !== 'ready') start('meaning');
 }
 
 const NONE: DownloadState = { status: 'absent' };
@@ -92,6 +115,21 @@ function stateOf(kind: ModelKind, d: ModelDownload | null): ModelState {
   return state;
 }
 
+const wholes = new Map<ModelKind, ModelState>();
+/** Where the models that come together stand as one: the first that isn't ready says how, and how far is counted over all of them. */
+function wholeOf(kind: ModelKind): ModelState {
+  const parts = TOGETHER[kind].map((k) => ({ bytes: FILES[k].reduce((s, f) => s + f.bytes, 0), state: stateOf(k, downloadOf(k)) }));
+  const first = parts.find((p) => p.state.status !== 'ready')?.state ?? parts[0]!.state;
+  if (!('progress' in first) || parts.length === 1) return first;
+  const there = (s: ModelState) => (s.status === 'ready' ? 1 : 'progress' in s ? s.progress : 0);
+  const state = { ...first, progress: parts.reduce((s, p) => s + p.bytes * there(p.state), 0) / parts.reduce((s, p) => s + p.bytes, 0) };
+  const last = wholes.get(kind);
+  // The same object while nothing changed, as React asks.
+  if (last && 'progress' in last && last.status === state.status && last.progress === state.progress) return last;
+  wholes.set(kind, state);
+  return state;
+}
+
 /** Whether a model's files are on the phone, for `loaded.ts`; null when this build has no models. */
 export function modelFiles(kind: ModelKind): { isReady: () => boolean; subscribe: (fn: () => void) => () => void } | null {
   const d = downloadOf(kind);
@@ -103,54 +141,49 @@ export interface ModelControl {
   available: boolean;
   state: ModelState;
   start: () => void;
-  /** The meaning model's first-search download: skipped once the user has removed it. */
-  startUnlessRemoved: () => void;
   remove: () => Promise<void>;
+}
+
+function start(kind: ModelKind): void {
+  const d = downloadOf(kind);
+  if (!d) return;
+  Storage.setItemSync(wantedKey(kind), '1');
+  // Files on the phone that failed to load: load them again first (the failure may have been
+  // memory), and download them anew only after a second failure (once, however often tapped).
+  if (stateOf(kind, d).status === 'unusable') {
+    const retry = loadRetries.get(kind);
+    if ((loadFailures.get(kind)?.count ?? 0) < 2 && retry) return retry();
+    if (redownloading.has(kind)) return;
+    redownloading.add(kind);
+    const again = () => {
+      redownloading.delete(kind);
+      d.start();
+    };
+    void d.remove().then(again, again);
+  } else d.start();
+}
+async function remove(kind: ModelKind): Promise<void> {
+  Storage.removeItemSync(wantedKey(kind));
+  await downloadOf(kind)?.remove();
 }
 
 export function useModel(kind: ModelKind): ModelControl {
   const d = downloadOf(kind);
   const state = useSyncExternalStore(
     (fn) => {
-      const off = d?.subscribe(fn);
+      const off = TOGETHER[kind].map((k) => downloadOf(k)?.subscribe(fn));
       failureListeners.add(fn);
       return () => {
-        off?.();
+        off.forEach((stop) => stop?.());
         failureListeners.delete(fn);
       };
     },
-    () => stateOf(kind, d),
+    () => wholeOf(kind),
   );
   return {
     available: d !== null,
     state,
-    start: () => {
-      if (!d) return;
-      Storage.removeItemSync(removedKey(kind));
-      Storage.setItemSync(wantedKey(kind), '1');
-      // Files on the phone that failed to load: load them again first (the failure may have been
-      // memory), and download them anew only after a second failure (once, however often tapped).
-      if (stateOf(kind, d).status === 'unusable') {
-        const retry = loadRetries.get(kind);
-        if ((loadFailures.get(kind)?.count ?? 0) < 2 && retry) return retry();
-        if (redownloading.has(kind)) return;
-        redownloading.add(kind);
-        const again = () => {
-          redownloading.delete(kind);
-          d.start();
-        };
-        void d.remove().then(again, again);
-      } else d.start();
-    },
-    startUnlessRemoved: () => {
-      if (!d || Storage.getItemSync(removedKey(kind)) === '1') return;
-      Storage.setItemSync(wantedKey(kind), '1');
-      d.start();
-    },
-    remove: async () => {
-      Storage.removeItemSync(wantedKey(kind));
-      Storage.setItemSync(removedKey(kind), '1');
-      await d?.remove();
-    },
+    start: () => TOGETHER[kind].forEach(start),
+    remove: async () => void (await Promise.all(TOGETHER[kind].map(remove))),
   };
 }

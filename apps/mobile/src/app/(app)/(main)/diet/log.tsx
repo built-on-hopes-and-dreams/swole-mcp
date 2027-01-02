@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
 import { DIET, addDays, nearestSlot, scaled, type EntryOrigin } from '@swole/shared';
@@ -10,7 +10,7 @@ import { FoodRow, rowAmount } from '../../../../features/diet/FoodRow';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers, useSavedMeals } from '../../../../features/diet/hooks';
 import { frequentForSlot, myFoods, recentFoods, supplements, type FoodBrief, type LastUse } from '../../../../features/diet/lists';
 import { findFoods } from '../../../../features/diet/search';
-import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
+import { readyFoodSearch } from '../../../../data/foodSearch';
 import { stackLine, useStacks } from '../../../../features/diet/StackPicker';
 import { TrayBar } from '../../../../features/diet/TrayBar';
 import { tray } from '../../../../features/diet/tray';
@@ -66,8 +66,8 @@ export default function LogFood() {
   );
   const meals = useSavedMeals();
   const { stacks, logged } = useStacks(engine, day);
-  const meaning = useFoodMeaning(q);
-  const results = useMemo(() => (q ? findFoods(engine, q, day, DIET.searchResults, meaning) : null), [engine, q, day, meaning]);
+  useEffect(() => readyFoodSearch(engine.sql, engine.owner), [engine]);
+  const results = useMemo(() => (q ? findFoods(engine, q, day, DIET.searchResults) : null), [engine, q, day]);
 
   const waiting = useStore(tray, (s) => s.items.length > 0);
   const at = () => atOnDay(day, engine.now(), slot?.usualTime);
@@ -202,6 +202,7 @@ export default function LogFood() {
         )}
         <PageList
           style={{ flex: 1 }}
+          of={q}
           data={items}
           keyExtractor={(i) => i.key}
           contentContainerStyle={{ gap: t.space.lg }}

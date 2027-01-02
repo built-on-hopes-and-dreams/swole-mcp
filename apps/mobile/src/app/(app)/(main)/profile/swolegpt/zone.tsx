@@ -29,6 +29,7 @@ export default function ZonePage() {
       <PageList
         style={{ marginTop: t.space.md }}
         contentContainerStyle={{ paddingHorizontal: t.space.md }}
+        of={words}
         data={found}
         keyExtractor={(z) => z}
         renderItem={({ item: z }) => <NavRow plain="choice" title={zoneWords(z)} end={<Radio on={z === zone} />} onPress={() => router.dismissTo({ pathname: '/profile/swolegpt', params: { zone: z } })} />}

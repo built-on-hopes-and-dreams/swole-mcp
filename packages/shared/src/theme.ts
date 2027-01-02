@@ -437,6 +437,15 @@ export function turnHue(hex: string, degrees: number): string {
   return '#' + turned.map((v) => Math.round(v * 255).toString(16).padStart(2, '0').toUpperCase()).join('');
 }
 
+/**
+ * Strength going down, staying and going up (ADR 0122): red, amber and green in every theme, where a theme's own warning or medal colour
+ * may be orange or tan. They fill muscles and marks, never words; a mark's shape says the same.
+ */
+export const TREND_COLORS = {
+  light: { down: '#9E0F28', level: '#B57A00', up: '#329B4C' },
+  dark: { down: '#F0434E', level: '#F5C542', up: '#3DDC84' },
+} as const;
+
 /** `from` moved `amount` (0–1) of the way to `to`, per channel. Both must be #RRGGBB. */
 export function mixColor(from: string, to: string, amount: number): string {
   const a = rgb(from);

@@ -338,8 +338,9 @@ const stillOpen = (ports = SERVERS) =>
     .filter((c) => ports.includes(Number(c[3].split(':').at(-1))))
     .map((c) => c[2].split(':').at(-1));
 /** Whether the phone can reach one of this machine's servers, with its network up. */
-export const reached = (port, on) => {
-  adb(on ? ['reverse', `tcp:${port}`, `tcp:${port}`] : ['reverse', '--remove', `tcp:${port}`]);
+/** `to`: another port of this machine that answers in its place. */
+export const reached = (port, on, to = port) => {
+  adb(on ? ['reverse', `tcp:${port}`, `tcp:${to}`] : ['reverse', '--remove', `tcp:${port}`]);
   if (!on) for (const from of stillOpen([port])) execFileSync('sudo', ['ss', '-K', 'sport', '=', `:${from}`]);
 };
 /** The phone's connections, all of them: the way to this machine's own servers does not go through its network. */

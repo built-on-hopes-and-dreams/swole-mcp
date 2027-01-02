@@ -5,14 +5,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MUSCLE_SLUGS, isMuscleSlug, topLevelGroupIdOf } from '@swole/shared';
+import { MUSCLE_SLUGS, MUSCLE_TOP_LEVEL_GROUP_IDS, isMuscleSlug, topLevelGroupIdOf } from '@swole/shared';
 import { readBody } from './bodyFile';
 import { FRONT, closeUp, viewMatrix, turned, rayAt, type BodyView } from './camera';
+import { sideOf } from './facing';
 import { createFirstStart } from './firstStart';
-import { bodyLooks, heatOf } from './looks';
+import { bodyLooks, heatOf, trendHeat } from './looks';
 import { musclesAt, musclesUnderFinger } from './pick';
 import { createScene } from './scene';
-import { tapped, type Selection } from './selection';
+import { tapped, type Chosen, type Selection } from './selection';
 import { createStage } from './stage';
 
 const bytes = new Uint8Array(readFileSync(join(import.meta.dirname, '../../../assets/body/body.bin')));
@@ -97,6 +98,33 @@ test('the abs are the first thing a tap on the belly meets, not the sheets of th
   assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, 160, 155, W, H, FRONT)[0]!)), 'obliques');
 });
 
+test('the hip flexors are met at the top of the thigh and the neck above the collarbones, though most of both lies deep', () => {
+  assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, 172, 180, W, H, FRONT)[0]!)), 'hip-flexors');
+  for (const [x, y] of [[184, 28], [196, 38]] as const) assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, x, y, W, H, FRONT)[0]!)), 'neck');
+});
+
+test('what is chosen by its name is shown from the side it is seen best from', () => {
+  const count = (yaw: number) => {
+    const first = new Map<string, number>();
+    for (let x = 90; x < 290; x += 4) for (let y = 10; y < 390; y += 4) {
+      const hit = musclesAt(mesh, x, y, W, H, { ...FRONT, yaw })[0];
+      if (hit) for (const k of new Set([slug(hit), topLevelGroupIdOf(slug(hit))])) first.set(k, (first.get(k) ?? 0) + 1);
+    }
+    return first;
+  };
+  const [front, back] = [count(0.35), count(Math.PI + 0.35)];
+  // Seen through others from the wrong side (lower back, back of the neck), or with a part on each (shoulders: presses and raises train the front and side).
+  const judged = new Set(['lower-back', 'neck', 'shoulders']);
+  const check = (k: string, c: Chosen) => {
+    const [f, b] = [front.get(k) ?? 0, back.get(k) ?? 0];
+    const [here, there] = sideOf(c) > Math.PI ? [b, f] : [f, b];
+    // A sliver either way says nothing.
+    assert.ok(Math.max(f, b) < 12 || here >= there * 0.5, `${k}: ${f} in front, ${b} behind`);
+  };
+  for (const g of MUSCLE_TOP_LEVEL_GROUP_IDS) if (!judged.has(g)) check(g, { kind: 'group', id: g });
+  for (const m of MUSCLE_SLUGS) if (!judged.has(topLevelGroupIdOf(m)) || topLevelGroupIdOf(m) === 'shoulders') check(m, { kind: 'muscle', slug: m });
+});
+
 test('a fingertip that lands just beside an arm still takes it; one well beside the body takes nothing', () => {
   let x = 0;
   while (!musclesAt(mesh, x, 200, W, H, FRONT).length) x++;
@@ -144,7 +172,28 @@ test('colours: rest is grey, more work is stronger, a choice is lit and the rest
   assert.ok(picked[6]! < 0.5 && picked[7] === 0);
 });
 
-function scene(o: { still?: boolean; draw?: () => void } = {}) {
+test('a trend is a place from red to green, apart from grey', () => {
+  assert.deepEqual([null, 0, 0.5, 1].map(trendHeat), [0, 1, 1.5, 2]);
+  assert.deepEqual([...bodyLooks(['soleus', 'mid-chest'], new Map([['mid-chest', { left: 1.25, right: 2 }]]), null, 'trend')], [0, 0, 1, 0, 1.25, 2, 1, 0]);
+  assert.deepEqual([...bodyLooks(['mid-chest'], new Map([['mid-chest', { left: 2, right: 2 }]]), { kind: 'group', id: 'chest' }, 'trend')], [2, 2, 1, 0], 'chosen, it keeps its colour');
+});
+
+test('a muscle that gets a trend, or loses it, never passes through the colours between', () => {
+  const seen: number[] = [];
+  const b = scene({ looks: (l) => seen.push(l[0]!) });
+  b.run();
+  b.s.paint(Float32Array.of(2, 2, 1, 0));
+  b.run();
+  b.s.paint(Float32Array.of(0, 0, 1, 0));
+  b.run();
+  assert.deepEqual([...new Set(seen)], [0, 2]);
+  b.s.paint(Float32Array.of(1.2, 1.2, 1, 0));
+  b.run();
+  b.s.paint(Float32Array.of(1.8, 1.8, 1, 0));
+  assert.ok(b.run() > 3, 'between two trends it glides');
+});
+
+function scene(o: { still?: boolean; draw?: () => void; looks?: (l: Float32Array) => void } = {}) {
   let next: ((now: number) => void) | null = null;
   let frames = 0;
   const failures: unknown[] = [];
@@ -152,7 +201,7 @@ function scene(o: { still?: boolean; draw?: () => void } = {}) {
   const s = createScene(
     {
       mesh,
-      renderer: { draw: (v) => ((shown = { ...v }), o.draw?.()) },
+      renderer: { draw: (v, l) => ((shown = { ...v }), o.looks?.(l), o.draw?.()) },
       present: () => frames++,
       frame: (fn) => {
         next = fn;
@@ -192,6 +241,14 @@ test('a body at rest draws nothing: frames come only while something moves', () 
   b.s.flip();
   b.run();
   assert.ok(Math.abs(Math.cos(b.shown().yaw)) > 0.999);
+});
+
+test('a muscle chosen by name turns the body to it, the shorter way', () => {
+  const b = scene();
+  b.run();
+  b.s.face(Math.PI + 0.35);
+  b.run();
+  assert.ok(Math.abs(Math.sin((b.shown().yaw - Math.PI - 0.35) / 2)) < 0.01 && Math.abs(b.shown().yaw) < Math.PI + 0.01, `${b.shown().yaw}`);
 });
 
 test('with reduced motion every change is there in one frame', () => {

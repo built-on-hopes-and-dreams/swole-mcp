@@ -14,10 +14,10 @@ import { Body } from '../../../../ui/Text';
 /** Progress > a lift (lifestyle B-5): its estimated 1-rep max over the range, against your body weight on the same days. */
 export default function LiftPage() {
   const t = useTheme();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, days } = useLocalSearchParams<{ id?: string; days?: string }>();
   const { units } = useProfile();
   const hide = useHideNumbers();
-  const { range, rangeSwitch } = useTrendRange();
+  const { range, rangeSwitch } = useTrendRange(Number(days));
   const lift = useLift(id);
   const body = useHeld(useBody(range.to, range.days).data);
   if (!lift) {

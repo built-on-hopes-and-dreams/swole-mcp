@@ -1,6 +1,6 @@
 // The diet screens' logic on a phone's engine over the food pack: the empty-box lists of Log food, the
-// multi-add tray and its one Undo, move, copy and delete with Undo, stacks that log themselves, the
-// Describe drafts, Open Food Facts and the label reader's rows. Handlers run through the engine
+// multi-add tray and its one Undo, move, copy and delete with Undo, stacks that log themselves,
+// Open Food Facts and the label reader's rows. Handlers run through the engine
 // exactly as on the phone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,6 @@ import { autoLogStacks } from './autoStacks';
 import { endLifestyleSession } from '../lifestyle/session';
 import { lifestyleDay, pickDay } from './days';
 import { tray as trayStore } from './tray';
-import { amountFor, draftsFor, describeOffered, readyDrafts } from './describe';
 import { copyEntries, deleteEntries, moveEntry } from './entryActions';
 import { labelToDraft } from './foodDraft';
 import { labelRows } from './labelRows';
@@ -176,82 +175,6 @@ test('without the health-data consent no stack logs itself, and it does once con
   assert.equal(await autoLogStacks(engine, DAY), 0);
   await engine.run('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version });
   assert.equal(await autoLogStacks(engine, DAY), 1, 'not marked as done while it could not log');
-});
-
-test('Describe drafts: each food searched on the phone, with the portion the sentence named', async () => {
-  const { engine } = lifestyleEngine({ now: () => NOW });
-  const drafts = await draftsFor(engine, { items: [{ query: 'roti', amount: 2, unit: 'roti' }, { query: 'chicken curry', amount: 150, unit: 'g' }, { query: 'zzqx', amount: 1, unit: 'piece' }] }, DAY, null);
-  assert.equal(drafts.length, 3);
-  assert.match(drafts[0]!.matches[drafts[0]!.pick!]!.name.toLowerCase(), /roti|chapati/);
-  assert.equal(drafts[0]!.quantity, 2);
-  assert.ok(drafts[0]!.portion, 'two rotis by the roti portion');
-  assert.equal(drafts[1]!.portion, null);
-  assert.equal(drafts[1]!.quantity, 150);
-  assert.equal(drafts[2]!.pick, null, 'nothing matched');
-  const dal = findFoods(engine, 'dal', DAY, 1)[0]!;
-  const a = amountFor(engine, dal, { amount: 1, unit: 'katori' });
-  assert.ok(a.portion && /katori/i.test(a.portion.label));
-  assert.equal(describeOffered(2 * 1024 ** 3), false, 'below the memory floor');
-  assert.equal(describeOffered(null), false);
-  assert.equal(describeOffered(6 * 1024 ** 3), true);
-});
-
-test('Describe matches by meaning as well as words, through the same meaning source as Log food', async () => {
-  const { engine } = lifestyleEngine({ now: () => NOW });
-  await engine.run('create_food', { kind: 'food', name: 'Mum’s ladoo', values: { energy_j: 1.8e6 } });
-  const ladoo = String(engine.read('foods', { archived_at: null })[0]!.id);
-  const asked: string[] = [];
-  // A stand-in meaning source: the description (no word of it in any food) is near the user's ladoo.
-  const meaning = { nearest: async (q: string) => (asked.push(q), /zzqx/.test(q) ? new Map([[ladoo, 0.8]]) : null) };
-  const said = { items: [{ query: 'zzqx vvkw', amount: 1, unit: 'piece' as const }, { query: 'roti', amount: 2, unit: 'roti' as const }] };
-  const words = await draftsFor(engine, said, DAY, null);
-  assert.equal(words[0]!.pick, null, 'words alone find nothing for it');
-  const drafts = await draftsFor(engine, said, DAY, meaning);
-  assert.deepEqual(asked, ['zzqx vvkw', 'roti'], 'each item asked by meaning');
-  assert.equal(drafts[0]!.matches[drafts[0]!.pick!]!.id, ladoo, 'matched by meaning');
-  assert.match(drafts[1]!.matches[drafts[1]!.pick!]!.name.toLowerCase(), /roti|chapati/, 'words still lead where they match');
-});
-
-test('Describe keeps the answer when a meaning lookup fails: that item is searched by words alone, as Log food does', async (t) => {
-  const { EMBEDDING_MODEL } = await import('@swole/shared');
-  const { embedOwnFoods, foodMeaningSource } = await import('../../data/foodMeaning');
-  const { engine } = lifestyleEngine({ now: () => NOW });
-  await engine.run('create_food', { kind: 'food', name: 'Mum’s ladoo', values: { energy_j: 1.8e6 } });
-  let down = false;
-  const embedder = {
-    model: EMBEDDING_MODEL.id,
-    embed: async () => {
-      if (down) throw new Error('model unloaded');
-      return Float32Array.from({ length: EMBEDDING_MODEL.dims }, (_, j) => (j === 0 ? 1 : 0));
-    },
-  };
-  assert.equal(await embedOwnFoods(engine.sql, engine.owner, embedder), 1, 'the index has a vector, so the query is embedded');
-  down = true;
-  const warn = t.mock.method(console, 'warn', () => {});
-  const meaning = foodMeaningSource(engine.sql, engine.owner, () => engine.catalogRev('foods'), embedder);
-  const said = { items: [{ query: 'roti', amount: 2, unit: 'roti' as const }] };
-  const drafts = await draftsFor(engine, said, DAY, meaning);
-  assert.deepEqual(
-    drafts.map((d) => d.matches.map((m) => m.id)),
-    (await draftsFor(engine, said, DAY, null)).map((d) => d.matches.map((m) => m.id)),
-    'the same drafts as words alone',
-  );
-  assert.ok(drafts[0]!.pick != null);
-  assert.equal(warn.mock.callCount(), 1, 'logged, as Log food logs it');
-});
-
-test('Describe: grams or millilitres said against a food of another basis start at one portion, to be checked, and stay out of Add all', async () => {
-  const { engine } = lifestyleEngine({ now: () => NOW });
-  const dal = foodBriefs(engine.sql, engine.owner, ['f-in-dal-tadka'])[0]!; // per 100 g, a katori of 150 g
-  const ml = amountFor(engine, dal, { amount: 200, unit: 'ml' });
-  assert.deepEqual([ml.portion?.label, ml.quantity, ml.check], ['Katori', 1, true], 'not 200 katori (30 kg)');
-  const unitFood = supplements(engine.sql, engine.owner).find((f) => f.basisUnit === 'unit')!;
-  const g = amountFor(engine, unitFood, { amount: 150, unit: 'g' });
-  assert.equal(g.check, true);
-  assert.equal((g.portion ? g.quantity * g.portion.basisAmount : g.quantity) <= unitFood.basisAmount * (g.portion ? g.portion.basisAmount : 1), true, 'one portion or the basis amount, never 150 of them');
-  const drafts = await draftsFor(engine, { items: [{ query: 'dal tadka', amount: 200, unit: 'ml' }, { query: 'roti', amount: 2, unit: 'roti' }] }, DAY, null);
-  assert.deepEqual(readyDrafts(drafts).map((d) => d.key), ['d1'], 'the one to check waits until its amount is set');
-  assert.equal(readyDrafts(drafts.map((d) => ({ ...d, check: false }))).length, 2);
 });
 
 test('Open Food Facts: a product becomes the user’s own food per 100 g, with its attribution', async () => {

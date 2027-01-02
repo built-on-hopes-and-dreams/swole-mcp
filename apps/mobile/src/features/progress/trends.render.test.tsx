@@ -6,7 +6,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { CONSENT_NOTICES, COUNTED_BY_DEFAULT, resolveUnits, trainingFocus, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type CommandOutput, type SummaryDay, type TrainingWeek } from '@swole/shared';
+import { CONSENT_NOTICES, TREND_COLORS, COUNTED_BY_DEFAULT, resolveUnits, muscleStrength, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type CommandOutput, type SummaryDay, type TrainingWeek } from '@swole/shared';
 import { scope } from '../../../test/stubs/user-scope';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
@@ -16,9 +16,15 @@ import { SleepAndLifts, SleepWeeks } from '../sleep/SleepTrends';
 import { TimeChart } from '../../ui/TimeChart';
 import { nightsOf } from '../sleep/types';
 import { statContextOf } from '../workout/format';
+import { trendColor } from '../muscles/looks';
+import { atlas } from '../../theme/atlas';
+import { matcha } from '../../theme/matcha';
+import { ronin } from '../../theme/ronin';
 import { LiftOverTime } from './LiftOverTime';
 import type { LiftView } from './lifts';
-import { MuscleShares, Strength, TrainingWeeks } from './Training';
+import { liftView } from './lifts';
+import { MuscleTrends } from './MuscleTrends';
+import { Strength, TrainingWeeks } from './Training';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -120,11 +126,10 @@ test('Training counts a workout as its card does: a bodyweight set at the latest
   const ctx = statContextOf({ facts: (id: string) => (facts as never as Record<string, never>)[id], counted: COUNTED_BY_DEFAULT }, 80);
   const [w] = weeklyTraining([{ day: '2026-12-18', workout }], weeksEnding(DAY, 1), ctx);
   assert.deepEqual([w!.volumeKg, w!.prs], [400, 1]);
-  assert.equal(trainingFocus([{ day: '2026-12-18', workout }], ctx)[0]!.share, 1);
 });
 
 const at = (d: number) => `${dayBefore(d)}T10:00:00.000Z`;
-const bench: LiftView = { id: 'cat-bench', name: 'Bench', glyph: 'barbell', display: {}, points: [{ workoutId: 'z', at: at(40), value: 80 }, { workoutId: 'a', at: at(8), value: 100 }, { workoutId: 'b', at: at(1), value: 104 }], relative: [{ workoutId: 'a', at: at(8), value: 1.25 }, { workoutId: 'b', at: at(1), value: 1.3 }] };
+const bench: LiftView = { id: 'cat-bench', name: 'Bench', glyph: 'barbell', display: {}, best: [], points: [{ workoutId: 'z', at: at(40), value: 80 }, { workoutId: 'a', at: at(8), value: 100 }, { workoutId: 'b', at: at(1), value: 104 }], relative: [{ workoutId: 'a', at: at(8), value: 1.25 }, { workoutId: 'b', at: at(1), value: 1.3 }] };
 
 test('Strength: one row a lift, now and how far it moved in the range; body weight only when numbers show', async (t) => {
   let opened = '';
@@ -141,7 +146,7 @@ test('Strength: one row a lift, now and how far it moved in the range; body weig
 
 test('A lift: its 1-rep max over the range, then against body weight unless numbers are hidden', async (t) => {
   const props = { lift: bench, trend: [{ day: dayBefore(8), massKg: 80, trendKg: 80 }, { day: dayBefore(1), massKg: 79, trendKg: 79.9 }], weeks: weeksEnding(DAY, 4), units };
-  assert.match(words(await render(t, <LiftOverTime {...props} hide={false} />)), /104 \|  kg \| \+4 kg in these weeks.*Against your body weight.*1\.30 × body weight.*Weight trend/s);
+  assert.match(words(await render(t, <LiftOverTime {...props} hide={false} />)), /104 \|  kg \| \+4 kg \|.*Against your body weight.*1\.30 × body weight.*Weight trend/s);
   assert.doesNotMatch(words(await render(t, <LiftOverTime {...props} hide />)), /body weight|Weight trend/);
 });
 
@@ -179,11 +184,46 @@ test('a line is one curve through its readings, dashed where nothing was measure
   assert.deepEqual(await chart(40, 41), [[1, false]]);
 });
 
-test('Muscles: every one trained, the most worked first, with nothing to open', async (t) => {
-  const focus = [30, 20, 15, 14, 12, 9].map((n, i) => ({ groupId: `g${i}`, label: `Group ${i}`, share: n / 100 }));
-  const r = await render(t, <MuscleShares focus={focus} />);
-  assert.match(words(r), /Group 0 \| 30%.*Group 5 \| 9%/);
-  assert.doesNotMatch(words(r), /Show/);
+const LIFTS: Record<string, { name: string; slug: string }> = { press: { name: 'Press', slug: 'mid-chest' }, curl: { name: 'Curl', slug: 'biceps' }, row: { name: 'Row', slug: 'lats' } };
+const muscleCtx = statContextOf({ facts: (id: string) => (LIFTS[id] ? { muscles: [{ slug: LIFTS[id].slug, share: 1 }], bodyFraction: 0 } : undefined) as never, counted: COUNTED_BY_DEFAULT }, 80);
+const library = { get: (id: string) => ({ id, name: LIFTS[id]!.name, metrics: ['load', 'reps'], muscles: [{ slug: LIFTS[id]!.slug, share: 1 }], bodyFraction: 0, equipment: [] }), counted: () => COUNTED_BY_DEFAULT } as never;
+/** A workout `d` days ago with one set of 1 rep a lift, so its estimate is its weight. */
+const did = (d: number, lifts: Record<string, number>) => ({
+  day: dayBefore(d),
+  workout: {
+    id: `w${d}`, startedAt: at(d), endedAt: at(d), bodyMassKg: 80, records: [],
+    exercises: Object.entries(lifts).map(([id, load]) => ({ id: `${id}${d}`, exerciseId: id, name: id, metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: '', sets: [{ id: `${id}${d}s`, type: 'main', values: { load, reps: 1 }, doneAt: at(d) }] })),
+  } as never,
+});
+const trends = (sessions: ReturnType<typeof did>[], onOpen: (id: string) => void = noop) => {
+  const liftOf = (id: string) => liftView(id, sessions.map((s) => s.workout as never).filter((w: { exercises: { exerciseId: string }[] }) => w.exercises.some((e) => e.exerciseId === id)), library, 80);
+  return { liftOf, el: <MuscleTrends strength={muscleStrength(sessions, muscleCtx, { from: FROM, to: DAY })} days={28} units={units} liftOf={liftOf} onOpen={onOpen} /> };
+};
+
+test('Strength by muscle: up first, each told by a mark and in words, and a muscle shows the lifts behind it as Strength has them', async (t) => {
+  const sessions = [27, 24, 20, 17, 13, 10, 6, 3, 0].map((d, i) => did(d, { press: 40 + i, curl: 24 - i, ...(i > 7 ? { row: 60 } : {}) }));
+  let opened = '';
+  const { el, liftOf } = trends(sessions, (id) => (opened = id));
+  const r = await render(t, el);
+  assert.match(words(r), /Strength by muscle.*Last 4 weeks.*Weaker \| Stronger \| No trend yet \| Chest \| Biceps \| No trend yet: lats$/);
+  assert.ok(says(r, /^Chest, Stronger, \+2\d%$/) && says(r, /^Biceps, Weaker, −2\d%$/));
+  await press(says(r, /^Chest/));
+  assert.match(words(r), /Stronger, \+2\d%.*Press \| 23 Nov to 20 Dec, 9 workouts \| \+7\.9 kg \| 40\.1 kg to 48 kg/);
+  await press(says(r, /^Press/));
+  assert.equal(opened, 'press');
+  // The Strength card says the same of the lift.
+  const card = await render(t, <Strength lifts={[liftOf('press'), liftOf('curl')]} weeks={weeksEnding(DAY, 4)} units={units} hide onOpen={noop} onChoose={noop} />);
+  assert.match(words(card), /Press \| 48 kg \| \+7\.9 kg \| Curl \| 16 kg \| −/);
+});
+
+test('a mark has the colours of the body: red, amber and green in every theme', () => {
+  for (const t of [atlas, matcha, ronin]) assert.deepEqual([0, 0.5, 1].map((up) => trendColor(t, up)), Object.values(TREND_COLORS[t.scheme]).map((x) => x.toLowerCase()), t.id);
+});
+
+test('Strength by muscle on day one: nothing coloured, and the day the first colours can come', async (t) => {
+  const r = await render(t, trends([did(0, { press: 40 })]).el);
+  assert.match(words(r), /First colours from 4 Jan/);
+  assert.doesNotMatch(words(r), /%|No trend yet:/);
 });
 
 test('Food: the average of the complete days, never of a day logged in part; hidden energy stays hidden', async (t) => {

@@ -79,7 +79,7 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
           <QuickValues values={form.quick as NutrientValues} units={units} group="entry-quick" onChange={(v) => set('quick', v)} />
         </>
       ) : (
-        <CellField label={entry.portion ? `How many ${entry.portion.label.toLowerCase()}` : 'How much'}>
+        <CellField label={entry.portion ? 'How many' : 'How much'}>
           <NumberCell
             si={entry.portion ? form.quantity : basisUnit ? basisToSI(form.quantity, basisUnit) : form.quantity}
             unit={entry.portion || !basisUnit ? null : basisCellUnit(basisUnit, units)}

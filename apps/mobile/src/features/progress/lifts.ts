@@ -4,8 +4,9 @@
  * Each has its estimated 1-rep max per session from the same performance series the exercise page draws, in the unit
  * that exercise shows, and the body weight each workout used.
  */
-import { addDays, compareInstants, dayNumber, exerciseSeries, progressKind, relativeSeries, type GlyphSlot, type LiftPoint, type ResolvedUnits, type Week, type Workout, type WorkoutExercise } from '@swole/shared';
+import { ONE_BY_ONE, addDays, compareInstants, dayNumber, exerciseSeries, isLine, liftLine, progressKind, relativeSeries, strengthSides, type GlyphSlot, type LiftLine, type LiftPoint, type NoLine, type ResolvedUnits, type BodySide, type StrengthPoint, type Week, type Workout, type WorkoutExercise } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { shortDate } from '../../lib/dates';
 import { dayOfAt } from '../body/format';
 import type { ExerciseLibrary } from '../exercises/library';
 import { exerciseGlyph } from '../exercises/present';
@@ -71,6 +72,8 @@ export interface LiftView {
   points: LiftPoint[];
   /** The same divided by the body weight that workout used (sessions without one left out). */
   relative: LiftPoint[];
+  /** Each day's best set that a trend may count, oldest first, or each side's where it was logged by side (`strengthSides`). */
+  best: { side: BodySide | null; points: StrengthPoint[] }[];
 }
 
 /** One lift's series from the whole log (at least one workout), named as the library names it now, or as it was last logged if the library no longer has it. `massKg`: the body weight for a workout that has none of its own, as on the exercise page. */
@@ -79,7 +82,13 @@ export function liftView(id: string, workouts: readonly Workout[], library: Fact
   const points = (e1rm?.points ?? []).map((p) => ({ workoutId: p.workoutId, at: p.at, value: p.value }));
   const mass = new Map(workouts.map((w) => [w.id, w.bodyMassKg ?? null]));
   const logged = [...workouts].sort((a, b) => compareInstants(b.startedAt, a.startedAt))[0]!.exercises.find((e) => e.exerciseId === id)!;
-  return { id, name: library.get(id)?.name ?? logged.name, glyph: exerciseGlyph(library.get(id)), display: logged.display, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
+  const facts = lookupFacts(library);
+  const best = strengthSides(
+    workouts.map((w) => ({ day: dayOfAt(w.startedAt), workout: w })),
+    id,
+    (w) => ({ facts: (x) => ({ muscles: [], bodyFraction: facts(x)?.bodyFraction ?? 0 }), bodyMassKg: w.bodyMassKg ?? massKg, counted: library.counted() }),
+  );
+  return { best, id, name: library.get(id)?.name ?? logged.name, glyph: exerciseGlyph(library.get(id)), display: logged.display, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
 }
 
 /** The views of the lifts that have a finished workout, and every session that had one of them (its day for the night before). */
@@ -111,9 +120,6 @@ export const weekBests = (points: readonly LiftPoint[], weeks: readonly Week[]):
     return own.length ? [own.reduce((a, b) => (b.value > a.value ? b : a))] : [];
   });
 
-/** How many workouts of a lift are drawn one by one: more than this and the ups and downs between them hide where it goes. */
-const ONE_BY_ONE = 12;
-
 /** What a lift's line runs through over the range, and its number and move are read from: each workout's best, so there is a line from the second one on, or each week's once there are many. The same choice for its share of body weight. */
 export function liftTrend(l: Pick<LiftView, 'points' | 'relative'>, weeks: readonly Week[]): { points: LiftPoint[]; relative: LiftPoint[] } {
   const [from, to] = [weeks[0]!.from, weeks[weeks.length - 1]!.to];
@@ -128,13 +134,39 @@ export const onDays = (points: readonly LiftPoint[]) => points.map((p) => ({ x: 
 /** A lift's estimated 1-rep max in the unit its exercise shows. */
 export const liftText = (l: Pick<LiftView, 'display'>, kg: number, units: ResolvedUnits) => perfValueText('e1rm', kg, units, l);
 
-/** How far it moved from the first to the last of these ("+6 kg"), or null with fewer than two. */
-export function movedLift(l: Pick<LiftView, 'display'>, points: readonly LiftPoint[], units: ResolvedUnits): string | null {
-  if (points.length < 2) return null;
-  const by = points[points.length - 1]!.value - points[0]!.value;
-  const text = liftText(l, Math.abs(by), units);
-  return text === liftText(l, 0, units) ? 'No change' : `${by > 0 ? '+' : '−'}${text}`;
+export type SideLine = { side: BodySide | null; line: LiftLine | NoLine };
+
+/** The lift's own lines over the range (ADR 0122), which the muscles on the body are coloured by too, or why it has none: one, or one a side. */
+export function linesOf(l: Pick<LiftView, 'best'>, weeks: readonly Week[]): SideLine[] {
+  const [from, to] = [weeks[0]!.from, weeks[weeks.length - 1]!.to];
+  return l.best.flatMap(({ side, points }) => {
+    const line = liftLine(points.filter((p) => p.day >= from && p.day <= to), to);
+    return line ? [{ side, line }] : [];
+  });
 }
+
+const by = (l: Pick<LiftView, 'display'>, kg: number, units: ResolvedUnits) => {
+  const text = liftText(l, Math.abs(kg), units);
+  return text === liftText(l, 0, units) ? 'No change' : `${kg > 0 ? '+' : '−'}${text}`;
+};
+
+/** How far a lift went along its line ("+6 kg"). */
+export const lineText = (l: Pick<LiftView, 'display'>, line: LiftLine, units: ResolvedUnits) => by(l, line.endKg - line.startKg, units);
+
+/**
+ * How far it went along its lines, so that it never says other than the body does: "+6 kg"; "+6 kg to 19 Dec" when the last workouts
+ * were lower for less than a week, which the line leaves out; "Left +6 kg, right −2 kg". Until it has a line, from the first to the last
+ * of these; null with fewer than two, and where only the last workouts were lower, which is no trend yet.
+ */
+export function movedLift(l: Pick<LiftView, 'display'>, points: readonly LiftPoint[], units: ResolvedUnits, lines: readonly SideLine[] = []): string | null {
+  const said = lines.flatMap(({ side, line }) => (isLine(line) ? [{ side, text: line.held ? `${lineText(l, line, units)} to ${shortDate(line.to)}` : lineText(l, line, units) }] : []));
+  if (said.length) return said.map(({ side, text }, i) => (!side ? text : `${i ? side : side === 'left' ? 'Left' : 'Right'} ${text === 'No change' ? 'no change' : text}`)).join(', ');
+  if (points.length < 2 || lines.some(({ line }) => !isLine(line) && line.why === 'light')) return null;
+  return by(l, points[points.length - 1]!.value - points[0]!.value, units);
+}
+
+/** The largest text size at which a lift's row has room for its line. */
+export const LINES_UP_TO = 1.3;
 
 /** Strength against body weight (B-5). */
 export const relativeText = (r: number) => `${(Math.round(r * 100) / 100).toFixed(2)} × body weight`;

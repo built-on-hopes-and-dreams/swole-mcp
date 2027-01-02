@@ -147,6 +147,11 @@ await use(async () => {
   if (words() === cards) faults.push('Library did not scroll from a card');
   await sized(density(), '1.0');
   await show('progress', '/progress');
+  // Their squats stay at one weight: a muscle chosen by name says so, and by which lift.
+  tap(await scrollTo(/^Quads, No clear change$/, 0.3, 0.8));
+  await scrollTo(/^Barbell Squat, .*workouts/, 0.3, 0.8);
+  await wait(1000);
+  picture('strength-by-muscle');
   await show('lift', '/progress/lift?id=cat-bench');
   await show('food-trends', '/diet/trends');
   await show('sleep-trends', '/sleep/trends');

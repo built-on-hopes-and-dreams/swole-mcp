@@ -3,7 +3,7 @@ import { topLevelGroupIdOf, type MuscleSlug } from './slugs.ts';
 
 /**
  * The corners of the muscle radar, clockwise from the top: every top-level group is in exactly one, so
- * nothing trained is left out, and few enough to read on a phone (eighteen groups are not). Neighbours
+ * nothing trained is left out, and few enough to read on a phone (twenty groups are not). Neighbours
  * on the chart are neighbours on the body.
  */
 export const RADAR_AXES = [
@@ -14,8 +14,8 @@ export const RADAR_AXES = [
   { id: 'quads', label: 'Quads', groups: ['quads'] },
   { id: 'calves', label: 'Lower legs', groups: ['calves', 'shin'] },
   { id: 'hamstrings', label: 'Hamstrings', groups: ['hamstrings'] },
-  { id: 'hips', label: 'Hips', groups: ['glutes', 'abductors', 'adductors'] },
-  { id: 'back', label: 'Back', groups: ['lats', 'upper-back', 'traps', 'lower-back'] },
+  { id: 'hips', label: 'Hips', groups: ['glutes', 'abductors', 'adductors', 'hip-flexors'] },
+  { id: 'back', label: 'Back', groups: ['lats', 'upper-back', 'traps', 'neck', 'lower-back'] },
 ] as const;
 export type RadarAxisId = (typeof RADAR_AXES)[number]['id'];
 

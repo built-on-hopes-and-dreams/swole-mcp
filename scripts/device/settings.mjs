@@ -151,7 +151,7 @@ await use(async () => {
     await hold(await find(/^Working is locked/), 'training-held');
     await show('lifts', '/progress/lifts', /^Lifts to follow$/i);
     await show('health', '/profile/health', /Health Connect/i);
-    await show('search-settings', '/profile/search', /^Meaning search$/i);
+    await show('assistant', '/profile/assistant', /^On-device assistant$/i);
     await show('your-data', '/profile/data', /Export my data/i);
     await show('privacy', '/social/privacy', /^Private$/);
     // Turned on and off again by its row, and it says which it is.

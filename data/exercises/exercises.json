@@ -5,7 +5,7 @@
     "research": "data/exercises/research/researched-allocations.json",
     "importedFrom": "das-codes03/swole-gpt swole-gpt-api/src/seed/catalog/exercises-seed.json"
   },
-  "exerciseCount": 868,
+  "exerciseCount": 876,
   "exercises": [
     {
       "id": "cat-3-4-sit-up",
@@ -16,19 +16,31 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.62
+          "share": 0.46
         },
         {
           "slug": "external-oblique",
-          "share": 0.18
+          "share": 0.13
         },
         {
-          "slug": "internal-oblique",
+          "slug": "psoas-major",
           "share": 0.12
         },
         {
+          "slug": "internal-oblique",
+          "share": 0.09
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.09
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.06
+        },
+        {
           "slug": "transversus-abdominis",
-          "share": 0.08
+          "share": 0.05
         }
       ],
       "loadFraction": 1,
@@ -61,7 +73,9 @@
       "sources": [
         "https://air.unimi.it/handle/2434/1047997",
         "https://cdnsciencepub.com/doi/10.1139/H08-061",
-        "https://pubmed.ncbi.nlm.nih.gov/32408092/"
+        "https://pubmed.ncbi.nlm.nih.gov/32408092/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -131,19 +145,27 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.52
+          "share": 0.46
         },
         {
           "slug": "external-oblique",
-          "share": 0.22
+          "share": 0.19
         },
         {
           "slug": "internal-oblique",
-          "share": 0.14
+          "share": 0.12
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.08
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.12
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
         }
       ],
       "categories": [
@@ -178,7 +200,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Ab_Crunch_Machine/0.jpg",
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC3414069/",
-        "https://pubmed.ncbi.nlm.nih.gov/16494072/"
+        "https://pubmed.ncbi.nlm.nih.gov/16494072/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -187,27 +211,35 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.38
+          "share": 0.36
         },
         {
           "slug": "external-oblique",
-          "share": 0.22
+          "share": 0.2
         },
         {
           "slug": "internal-oblique",
-          "share": 0.15
+          "share": 0.13
         },
         {
           "slug": "latissimus-dorsi",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "mid-chest",
-          "share": 0.08
+          "share": 0.07
         },
         {
           "slug": "transversus-abdominis",
           "share": 0.05
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         }
       ],
       "categories": [
@@ -243,7 +275,9 @@
       "sources": [
         "https://www.jospt.org/doi/10.2519/jospt.2010.3073",
         "https://doi.org/10.1111/j.1600-0838.2006.00572_3.x",
-        "https://doi.org/10.5935/medicalexpress.2015.04.04"
+        "https://doi.org/10.5935/medicalexpress.2015.04.04",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -434,19 +468,27 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.45
+          "share": 0.39
         },
         {
           "slug": "external-oblique",
-          "share": 0.3
+          "share": 0.26
         },
         {
           "slug": "internal-oblique",
-          "share": 0.18
+          "share": 0.15
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.07
+          "share": 0.06
         }
       ],
       "loadFraction": 1,
@@ -478,7 +520,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Air_Bike/0.jpg",
       "sources": [
         "https://www.acefitness.org/getfit/studies/BestWorstAbExercises.pdf",
-        "https://www.acefitness.org/about-ace/press-room/in-the-news/246/american-council-on-exercise-ace-sponsored-study-reveals-best-and-worst-abdominal-exercises/"
+        "https://www.acefitness.org/about-ace/press-room/in-the-news/246/american-council-on-exercise-ace-sponsored-study-reveals-best-and-worst-abdominal-exercises/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -487,23 +531,31 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.5
+          "share": 0.4
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.15
+          "share": 0.13
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.15
+          "share": 0.13
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.12
+          "share": 0.11
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.09
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.09
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.08
+          "share": 0.05
         }
       ],
       "categories": [
@@ -533,7 +585,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/All_Fours_Quad_Stretch/0.jpg",
       "sources": [
         "https://doi.org/10.1111/sms.70031",
-        "https://my.clevelandclinic.org/health/body/22816-quad-muscles"
+        "https://my.clevelandclinic.org/health/body/22816-quad-muscles",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -718,22 +772,18 @@
       "muscles": [
         {
           "slug": "gluteus-maximus",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.16
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.14
+          "share": 0.15
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.12
+          "share": 0.11
         },
         {
-          "slug": "biceps-femoris-long-head",
+          "slug": "rectus-femoris",
           "share": 0.1
         },
         {
@@ -741,8 +791,12 @@
           "share": 0.1
         },
         {
+          "slug": "biceps-femoris-long-head",
+          "share": 0.09
+        },
+        {
           "slug": "semitendinosus",
-          "share": 0.08
+          "share": 0.07
         },
         {
           "slug": "gastrocnemius-lateral",
@@ -751,6 +805,14 @@
         {
           "slug": "gastrocnemius-medial",
           "share": 0.06
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.05
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         }
       ],
       "loadFraction": 1,
@@ -784,7 +846,9 @@
       "sources": [
         "https://www.dvidshub.net/video/551034/diagonal-bound",
         "https://doi.org/10.17615/kvkw-nc81",
-        "https://physioquart.awf.wroc.pl/pdf-132391-103798?filename=Comparison-of-gluteus-med.pdf"
+        "https://physioquart.awf.wroc.pl/pdf-132391-103798?filename=Comparison-of-gluteus-med.pdf",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -2818,35 +2882,43 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.45
+          "share": 0.42
         },
         {
           "slug": "external-oblique",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "internal-oblique",
-          "share": 0.1
-        },
-        {
-          "slug": "transversus-abdominis",
-          "share": 0.08
+          "share": 0.09
         },
         {
           "slug": "latissimus-dorsi",
           "share": 0.08
         },
         {
-          "slug": "mid-chest",
-          "share": 0.06
+          "slug": "transversus-abdominis",
+          "share": 0.07
         },
         {
-          "slug": "iliocostalis-lumborum",
-          "share": 0.04
+          "slug": "mid-chest",
+          "share": 0.05
         },
         {
           "slug": "front-delt",
           "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
+        },
+        {
+          "slug": "iliocostalis-lumborum",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -2882,7 +2954,9 @@
       "sources": [
         "http://freefitnessguru.com/Downloads/powerwheel2.pdf",
         "https://www.scielo.br/j/medical/a/BK4tJ3s4p95tKh86MKPTy4P/",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC5384053/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC5384053/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -2894,19 +2968,19 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.5
+          "share": 0.47
         },
         {
           "slug": "external-oblique",
-          "share": 0.14
+          "share": 0.13
         },
         {
           "slug": "internal-oblique",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.1
+          "share": 0.08
         },
         {
           "slug": "latissimus-dorsi",
@@ -2917,12 +2991,20 @@
           "share": 0.05
         },
         {
-          "slug": "iliocostalis-lumborum",
-          "share": 0.03
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         },
         {
           "slug": "mid-chest",
           "share": 0.03
+        },
+        {
+          "slug": "iliocostalis-lumborum",
+          "share": 0.02
         }
       ],
       "categories": [
@@ -2958,7 +3040,9 @@
       "sources": [
         "http://freefitnessguru.com/Downloads/powerwheel2.pdf",
         "https://www.scielo.br/j/medical/a/BK4tJ3s4p95tKh86MKPTy4P/",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC5384053/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC5384053/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -3933,19 +4017,19 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.55
+          "share": 0.51
         },
         {
           "slug": "external-oblique",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "internal-oblique",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "latissimus-dorsi",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "front-delt",
@@ -3953,7 +4037,15 @@
         },
         {
           "slug": "mid-chest",
-          "share": 0.05
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         }
       ],
       "categories": [
@@ -3988,7 +4080,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Barbell_Rollout_from_Bench/0.jpg",
       "sources": [
         "https://doi.org/10.5935/medicalexpress.2015.04.04",
-        "https://research.poin-t-go.com/en/exercises/ab-wheel-rollout-progressive-method"
+        "https://research.poin-t-go.com/en/exercises/ab-wheel-rollout-progressive-method",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -5212,52 +5306,60 @@
       "name": "Bench Sprint",
       "muscles": [
         {
-          "slug": "rectus-femoris",
-          "share": 0.125
+          "slug": "gluteus-maximus",
+          "share": 0.17
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.125
+          "share": 0.11
         },
         {
-          "slug": "gluteus-maximus",
-          "share": 0.1665
+          "slug": "rectus-femoris",
+          "share": 0.09
         },
         {
           "slug": "soleus",
-          "share": 0.0833
+          "share": 0.08
         },
         {
           "slug": "gastrocnemius-lateral",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "biceps-femoris-short-head",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "semitendinosus",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "semimembranosus",
-          "share": 0.0416
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -5294,7 +5396,9 @@
       "sources": [
         "https://doi.org/10.1519/jsc.0000000000002617",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC7706671/",
-        "https://plainexercise.com/exercise/bench-sprint/"
+        "https://plainexercise.com/exercise/bench-sprint/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -5450,15 +5554,23 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.75
+          "share": 0.58
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.11
         },
         {
           "slug": "external-oblique",
-          "share": 0.1
+          "share": 0.09
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.09
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.1
+          "share": 0.08
         },
         {
           "slug": "internal-oblique",
@@ -5495,7 +5607,9 @@
       "sources": [
         "https://doi.org/10.1111/j.1600-0838.2006.00572_3.x",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC1317695/",
-        "https://pubmed.ncbi.nlm.nih.gov/18923563/"
+        "https://pubmed.ncbi.nlm.nih.gov/18923563/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -6060,24 +6174,24 @@
       "name": "Bicycling",
       "muscles": [
         {
-          "slug": "rectus-femoris",
-          "share": 0.125
+          "slug": "gluteus-maximus",
+          "share": 0.15
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.125
+          "share": 0.12
         },
         {
-          "slug": "gluteus-maximus",
-          "share": 0.15
+          "slug": "rectus-femoris",
+          "share": 0.1
         },
         {
           "slug": "biceps-femoris-long-head",
@@ -6085,11 +6199,11 @@
         },
         {
           "slug": "semitendinosus",
-          "share": 0.075
+          "share": 0.07
         },
         {
           "slug": "semimembranosus",
-          "share": 0.075
+          "share": 0.07
         },
         {
           "slug": "gastrocnemius-lateral",
@@ -6097,7 +6211,15 @@
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.05
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -6132,7 +6254,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4983295/",
         "https://pubmed.ncbi.nlm.nih.gov/20719600/",
-        "https://doi.org/10.1556/aphysiol.101.2014.4.12"
+        "https://doi.org/10.1556/aphysiol.101.2014.4.12",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -6143,24 +6267,24 @@
       ],
       "muscles": [
         {
-          "slug": "rectus-femoris",
-          "share": 0.125
+          "slug": "gluteus-maximus",
+          "share": 0.15
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.125
+          "share": 0.12
         },
         {
-          "slug": "gluteus-maximus",
-          "share": 0.15
+          "slug": "rectus-femoris",
+          "share": 0.1
         },
         {
           "slug": "biceps-femoris-long-head",
@@ -6168,19 +6292,27 @@
         },
         {
           "slug": "semitendinosus",
-          "share": 0.075
+          "share": 0.07
         },
         {
           "slug": "semimembranosus",
-          "share": 0.075
-        },
-        {
-          "slug": "soleus",
-          "share": 0.05
+          "share": 0.07
         },
         {
           "slug": "gastrocnemius-medial",
           "share": 0.05
+        },
+        {
+          "slug": "soleus",
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -6215,7 +6347,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4983295/",
         "https://pubmed.ncbi.nlm.nih.gov/20719600/",
-        "https://www.clinicalbikefit.com/wp-content/uploads/2017/10/Muscle-Recruitment-Patterns-Review.pdf"
+        "https://www.clinicalbikefit.com/wp-content/uploads/2017/10/Muscle-Recruitment-Patterns-Review.pdf",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -6838,19 +6972,27 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.7
+          "share": 0.56
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.13
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.1
         },
         {
           "slug": "external-oblique",
-          "share": 0.1
-        },
-        {
-          "slug": "gluteus-maximus",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.1
+          "share": 0.08
+        },
+        {
+          "slug": "gluteus-maximus",
+          "share": 0.04
         }
       ],
       "loadFraction": 1,
@@ -6883,7 +7025,9 @@
       "sources": [
         "https://doi.org/10.1111/j.1600-0838.2006.00572_3.x",
         "https://tigerfitness.com/blogs/exercise-database/bottoms-up",
-        "https://doi.org/10.1097/00005768-200305001-00690"
+        "https://doi.org/10.1097/00005768-200305001-00690",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -6976,19 +7120,19 @@
       "muscles": [
         {
           "slug": "vastus-lateralis",
-          "share": 0.22
-        },
-        {
-          "slug": "vastus-medialis",
-          "share": 0.18
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.12
+          "share": 0.2
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.2
+          "share": 0.19
+        },
+        {
+          "slug": "vastus-medialis",
+          "share": 0.17
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.1
         },
         {
           "slug": "gastrocnemius-lateral",
@@ -7003,6 +7147,14 @@
           "share": 0.05
         },
         {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
+        },
+        {
           "slug": "biceps-femoris-long-head",
           "share": 0.03
         },
@@ -7013,10 +7165,6 @@
         {
           "slug": "gluteus-medius",
           "share": 0.02
-        },
-        {
-          "slug": "tensor-fasciae-latae",
-          "share": 0.01
         }
       ],
       "categories": [
@@ -7051,7 +7199,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Box_Skip/0.jpg",
       "sources": [
         "https://journals.lww.com/nsca-jscr/fulltext/2008/05000/evaluation_of_plyometric_intensity_using.30.aspx",
-        "https://www.nasm.org/resource-center/exercise-library/box-jumps"
+        "https://www.nasm.org/resource-center/exercise-library/box-jumps",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -7456,7 +7606,7 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.35
+          "share": 0.34
         },
         {
           "slug": "external-oblique",
@@ -7468,15 +7618,23 @@
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.15
-        },
-        {
-          "slug": "vastus-lateralis",
           "share": 0.12
         },
         {
+          "slug": "vastus-lateralis",
+          "share": 0.08
+        },
+        {
           "slug": "vastus-medialis",
-          "share": 0.11
+          "share": 0.07
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.07
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.05
         }
       ],
       "loadFraction": 1,
@@ -7508,7 +7666,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Butt-Ups/0.jpg",
       "sources": [
         "https://doi.org/10.5103/kjsb.2017.27.4.247",
-        "https://e-kjab.org/archive/detail/86"
+        "https://e-kjab.org/archive/detail/86",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -8639,27 +8799,35 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.5
+          "share": 0.46
         },
         {
           "slug": "external-oblique",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "internal-oblique",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.1
-        },
-        {
-          "slug": "rectus-femoris",
           "share": 0.08
         },
         {
-          "slug": "sartorius",
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.06
+        },
+        {
+          "slug": "iliacus",
           "share": 0.05
+        },
+        {
+          "slug": "sartorius",
+          "share": 0.02
         }
       ],
       "categories": [
@@ -8694,7 +8862,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Cable_Reverse_Crunch/0.jpg",
       "sources": [
         "https://journals.lww.com/nsca-jscr/2003/08000/electromyographic_comparison_of_the_upper_and.30.aspx",
-        "https://www.setforset.com/blogs/news/cable-ab-exercises"
+        "https://www.setforset.com/blogs/news/cable-ab-exercises",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -9836,63 +10006,63 @@
       "muscles": [
         {
           "slug": "adductor-magnus",
-          "share": 0.3331
+          "share": 0.3
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.1111
+          "share": 0.11
         },
         {
           "slug": "gluteus-medius",
-          "share": 0.1111
+          "share": 0.11
         },
         {
           "slug": "rectus-abdominis",
-          "share": 0.1111
+          "share": 0.09
         },
         {
           "slug": "soleus",
-          "share": 0.0556
+          "share": 0.05
         },
         {
-          "slug": "biceps-femoris-long-head",
-          "share": 0.0278
+          "slug": "psoas-major",
+          "share": 0.05
         },
         {
-          "slug": "biceps-femoris-short-head",
-          "share": 0.0278
-        },
-        {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.0278
-        },
-        {
-          "slug": "gastrocnemius-medial",
-          "share": 0.0278
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.0278
-        },
-        {
-          "slug": "semimembranosus",
-          "share": 0.0278
-        },
-        {
-          "slug": "semitendinosus",
-          "share": 0.0278
-        },
-        {
-          "slug": "vastus-intermedius",
-          "share": 0.0278
+          "slug": "iliacus",
+          "share": 0.04
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.0278
+          "share": 0.04
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.03
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.0278
+          "share": 0.03
+        },
+        {
+          "slug": "biceps-femoris-long-head",
+          "share": 0.03
+        },
+        {
+          "slug": "semitendinosus",
+          "share": 0.03
+        },
+        {
+          "slug": "semimembranosus",
+          "share": 0.03
+        },
+        {
+          "slug": "gastrocnemius-lateral",
+          "share": 0.03
+        },
+        {
+          "slug": "gastrocnemius-medial",
+          "share": 0.03
         }
       ],
       "loadFraction": 1,
@@ -9923,7 +10093,9 @@
       "sources": [
         "https://rep-stack.com/exercises/carioca-quick-step/",
         "https://cooltivo.io/exercises/carioca-quick-step/",
-        "https://marathonhandbook.com/carioca-exercise/"
+        "https://marathonhandbook.com/carioca-exercise/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -9932,11 +10104,7 @@
       "muscles": [
         {
           "slug": "rhomboid-major",
-          "share": 0.2
-        },
-        {
-          "slug": "upper-traps",
-          "share": 0.2
+          "share": 0.19
         },
         {
           "slug": "iliocostalis-lumborum",
@@ -9952,7 +10120,19 @@
         },
         {
           "slug": "spinalis-thoracis",
-          "share": 0.15
+          "share": 0.14
+        },
+        {
+          "slug": "upper-traps",
+          "share": 0.12
+        },
+        {
+          "slug": "splenius",
+          "share": 0.05
+        },
+        {
+          "slug": "deep-neck-extensors",
+          "share": 0.05
         }
       ],
       "categories": [
@@ -10169,24 +10349,32 @@
       "name": "Chair Leg Extended Stretch",
       "muscles": [
         {
+          "slug": "adductor-magnus",
+          "share": 0.18
+        },
+        {
           "slug": "biceps-femoris-long-head",
-          "share": 0.1875
+          "share": 0.17
         },
         {
           "slug": "biceps-femoris-short-head",
-          "share": 0.1875
+          "share": 0.17
         },
         {
           "slug": "semimembranosus",
-          "share": 0.1875
+          "share": 0.17
         },
         {
           "slug": "semitendinosus",
-          "share": 0.1875
+          "share": 0.17
         },
         {
-          "slug": "adductor-magnus",
-          "share": 0.25
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
         }
       ],
       "categories": [
@@ -10219,7 +10407,9 @@
         "https://raw.githubusercontent.com/yuhonas/free-exercise-db/master/exercises/Chair_Leg_Extended_Stretch/",
         "https://www.hingehealth.com/resources/articles/seated-hamstring-stretch/",
         "https://www.inspireusafoundation.org/seated-hamstring-stretch/",
-        "https://liftmanual.com/chair-leg-extended-stretch/"
+        "https://liftmanual.com/chair-leg-extended-stretch/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -12730,19 +12920,31 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.7
+          "share": 0.5
         },
         {
-          "slug": "transversus-abdominis",
+          "slug": "psoas-major",
           "share": 0.12
         },
         {
           "slug": "external-oblique",
-          "share": 0.1
+          "share": 0.09
+        },
+        {
+          "slug": "transversus-abdominis",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.08
         },
         {
           "slug": "internal-oblique",
-          "share": 0.08
+          "share": 0.07
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.06
         }
       ],
       "loadFraction": 1,
@@ -12775,7 +12977,9 @@
       "sources": [
         "https://www.exercises.com.au/cocoons/",
         "https://www.fitnessai.com/exercise/cocoon",
-        "https://grabgains.com/exercises/cocoons"
+        "https://grabgains.com/exercises/cocoons",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -12964,23 +13168,35 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.3
+          "share": 0.27
         },
         {
           "slug": "external-oblique",
-          "share": 0.28
+          "share": 0.26
         },
         {
           "slug": "internal-oblique",
-          "share": 0.25
+          "share": 0.22
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.12
+          "share": 0.09
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.06
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         },
         {
           "slug": "pyramidalis",
-          "share": 0.05
+          "share": 0.03
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.03
         }
       ],
       "loadFraction": 1,
@@ -13013,7 +13229,9 @@
       "sources": [
         "https://exrx.net/WeightExercises/Obliques/BWTwistingCrunchX",
         "https://doi.org/10.1097/01.jsc.0000395755.18793.e6",
-        "https://doi.org/10.1123/jsr.6.1.11"
+        "https://doi.org/10.1123/jsr.6.1.11",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -13163,11 +13381,11 @@
         },
         {
           "slug": "longissimus-thoracis",
-          "share": 0.16
+          "share": 0.15
         },
         {
           "slug": "iliocostalis-thoracis",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "spinalis-thoracis",
@@ -13194,7 +13412,15 @@
           "share": 0.04
         },
         {
-          "slug": "gluteus-minimus",
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
+        },
+        {
+          "slug": "rectus-femoris",
           "share": 0.02
         },
         {
@@ -13204,26 +13430,6 @@
         {
           "slug": "gluteus-maximus",
           "share": 0.02
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.015
-        },
-        {
-          "slug": "vastus-lateralis",
-          "share": 0.01
-        },
-        {
-          "slug": "vastus-medialis",
-          "share": 0.01
-        },
-        {
-          "slug": "semitendinosus",
-          "share": 0.003
-        },
-        {
-          "slug": "biceps-femoris-long-head",
-          "share": 0.002
         }
       ],
       "categories": [
@@ -13255,7 +13461,9 @@
       "sources": [
         "https://doi.org/10.3390/app142411480",
         "https://www.healthline.com/health/fitness-exercise/curtsy-lunge",
-        "https://liftmanual.com/crossover-reverse-lunge/"
+        "https://liftmanual.com/crossover-reverse-lunge/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -13662,27 +13870,39 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.38
-        },
-        {
-          "slug": "transversus-abdominis",
           "share": 0.32
         },
         {
+          "slug": "transversus-abdominis",
+          "share": 0.27
+        },
+        {
           "slug": "external-oblique",
-          "share": 0.15
+          "share": 0.13
         },
         {
           "slug": "internal-oblique",
-          "share": 0.1
+          "share": 0.08
         },
         {
-          "slug": "multifidus-lumborum",
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
+        },
+        {
+          "slug": "rectus-femoris",
           "share": 0.03
         },
         {
-          "slug": "iliocostalis-lumborum",
+          "slug": "multifidus-lumborum",
           "share": 0.02
+        },
+        {
+          "slug": "iliocostalis-lumborum",
+          "share": 0.01
         }
       ],
       "loadFraction": 1,
@@ -13715,7 +13935,9 @@
       "sources": [
         "https://www.nasm.org/resource-center/exercise-library/dead-bug",
         "https://musclesworked.com/exercises/dead-bug",
-        "https://ironstreak.com/exercises/dead-bug"
+        "https://ironstreak.com/exercises/dead-bug",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -14485,19 +14707,27 @@
       "muscles": [
         {
           "slug": "external-oblique",
-          "share": 0.42
-        },
-        {
-          "slug": "internal-oblique",
           "share": 0.36
         },
         {
+          "slug": "internal-oblique",
+          "share": 0.31
+        },
+        {
           "slug": "rectus-abdominis",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.1
+          "share": 0.08
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
         }
       ],
       "loadFraction": 1,
@@ -14530,7 +14760,9 @@
       "sources": [
         "https://www.exerciselibrary.com/exercise/decline-bench-oblique-crunch/",
         "https://www.drfitology.com/exercises/obliques/decline-oblique-crunch",
-        "https://www.shapefit.com/exercise-guides/abs-exercises-decline-oblique-crunches.html"
+        "https://www.shapefit.com/exercise-guides/abs-exercises-decline-oblique-crunches.html",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -14604,15 +14836,23 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.72
+          "share": 0.56
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.1
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.08
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.075
+          "share": 0.07
         },
         {
           "slug": "internal-oblique",
-          "share": 0.0625
+          "share": 0.06
         },
         {
           "slug": "external-oblique",
@@ -14620,7 +14860,7 @@
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.04
+          "share": 0.05
         },
         {
           "slug": "pyramidalis",
@@ -14628,14 +14868,6 @@
         },
         {
           "slug": "sartorius",
-          "share": 0.015
-        },
-        {
-          "slug": "tensor-fasciae-latae",
-          "share": 0.0075
-        },
-        {
-          "slug": "multifidus-lumborum",
           "share": 0.01
         }
       ],
@@ -14669,7 +14901,9 @@
       "sources": [
         "https://maniacmuscle.com/decline-bent-leg-reverse-crunch/",
         "https://www.boxrox.com/is-the-reverse-crunch-the-perfect-six-pack-abs-exercise-for-you/",
-        "https://getfitcraft.com/exercises/reverse-crunches"
+        "https://getfitcraft.com/exercises/reverse-crunches",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -18968,23 +19202,31 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.35
+          "share": 0.3
         },
         {
           "slug": "external-oblique",
-          "share": 0.25
+          "share": 0.18
         },
         {
           "slug": "internal-oblique",
-          "share": 0.25
+          "share": 0.18
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.11
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.1
+          "share": 0.09
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.08
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.05
+          "share": 0.06
         }
       ],
       "categories": [
@@ -19020,7 +19262,9 @@
       "sources": [
         "https://doi.org/10.2519/jospt.2010.3073",
         "https://pubmed.ncbi.nlm.nih.gov/20436242/",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC8915105/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC8915105/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -19443,15 +19687,15 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.25
-        },
-        {
-          "slug": "vastus-lateralis",
           "share": 0.2
         },
         {
+          "slug": "vastus-lateralis",
+          "share": 0.19
+        },
+        {
           "slug": "vastus-medialis",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "vastus-intermedius",
@@ -19462,16 +19706,24 @@
           "share": 0.1
         },
         {
-          "slug": "soleus",
-          "share": 0.05
-        },
-        {
           "slug": "gluteus-maximus",
           "share": 0.06
         },
         {
+          "slug": "soleus",
+          "share": 0.05
+        },
+        {
           "slug": "gluteus-medius",
           "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         },
         {
           "slug": "tensor-fasciae-latae",
@@ -19507,7 +19759,9 @@
       "sources": [
         "https://karolinum.cz/data/clanek/781/Kinan_1_2011_11_parik.pdf",
         "https://orthoarchives.com/en/orthoscience/article/W7128430490",
-        "https://www.liftlookup.com/exercises/fast-skipping"
+        "https://www.liftlookup.com/exercises/fast-skipping",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -19649,18 +19903,18 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.4
+          "share": 0.34
         },
         {
           "slug": "external-oblique",
-          "share": 0.2
+          "share": 0.14
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.13
         },
         {
           "slug": "internal-oblique",
-          "share": 0.15
-        },
-        {
-          "slug": "transversus-abdominis",
           "share": 0.1
         },
         {
@@ -19668,8 +19922,16 @@
           "share": 0.1
         },
         {
+          "slug": "iliacus",
+          "share": 0.09
+        },
+        {
+          "slug": "transversus-abdominis",
+          "share": 0.07
+        },
+        {
           "slug": "sartorius",
-          "share": 0.05
+          "share": 0.03
         }
       ],
       "loadFraction": 1,
@@ -19702,7 +19964,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395661/",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC3761871/",
-        "https://doi.org/10.1097/00005768-200305001-01063"
+        "https://doi.org/10.1097/00005768-200305001-01063",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -19711,23 +19975,31 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.35
-        },
-        {
-          "slug": "external-oblique",
-          "share": 0.2
-        },
-        {
-          "slug": "internal-oblique",
-          "share": 0.15
+          "share": 0.32
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.2
+          "share": 0.17
+        },
+        {
+          "slug": "external-oblique",
+          "share": 0.16
+        },
+        {
+          "slug": "internal-oblique",
+          "share": 0.11
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.11
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.09
         },
         {
           "slug": "sartorius",
-          "share": 0.1
+          "share": 0.04
         }
       ],
       "loadFraction": 1,
@@ -19760,7 +20032,9 @@
       "sources": [
         "https://www.jstage.jst.go.jp/article/jjpehss/advpub/0/advpub_a540108/_article/-char/en",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4792997/",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395661/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395661/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -21097,23 +21371,31 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.45
-        },
-        {
-          "slug": "sartorius",
-          "share": 0.12
+          "share": 0.33
         },
         {
           "slug": "rectus-abdominis",
-          "share": 0.2
+          "share": 0.15
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.14
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.12
         },
         {
           "slug": "external-oblique",
-          "share": 0.1
+          "share": 0.08
+        },
+        {
+          "slug": "sartorius",
+          "share": 0.07
         },
         {
           "slug": "internal-oblique",
-          "share": 0.08
+          "share": 0.06
         },
         {
           "slug": "pectineus",
@@ -21147,7 +21429,9 @@
       "sources": [
         "https://exrx.net/WeightExercises/HipFlexors/BWLyingLegRaiseFloor",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395661/",
-        "https://exrx.net/WeightTraining/Myths"
+        "https://exrx.net/WeightTraining/Myths",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -22070,7 +22354,7 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.45
+          "share": 0.38
         },
         {
           "slug": "latissimus-dorsi",
@@ -22078,19 +22362,27 @@
         },
         {
           "slug": "biceps-long-head",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "biceps-short-head",
           "share": 0.08
         },
         {
-          "slug": "brachialis",
+          "slug": "psoas-major",
           "share": 0.06
         },
         {
-          "slug": "brachioradialis",
+          "slug": "brachialis",
           "share": 0.05
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.05
+        },
+        {
+          "slug": "brachioradialis",
+          "share": 0.04
         },
         {
           "slug": "rectus-femoris",
@@ -22098,7 +22390,7 @@
         },
         {
           "slug": "sartorius",
-          "share": 0.03
+          "share": 0.02
         },
         {
           "slug": "external-oblique",
@@ -22136,7 +22428,9 @@
       "sources": [
         "https://weighttraining.guide/exercises/gorilla-chin-crunch/",
         "https://liftmanual.com/gorilla-chin/",
-        "https://plainexercise.com/exercise/gorilla-chin-crunch/"
+        "https://plainexercise.com/exercise/gorilla-chin-crunch/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -22145,27 +22439,27 @@
       "muscles": [
         {
           "slug": "adductor-longus",
-          "share": 0.22
+          "share": 0.2
         },
         {
           "slug": "adductor-brevis",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "adductor-magnus",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "gracilis",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "pectineus",
-          "share": 0.08
+          "share": 0.07
         },
         {
           "slug": "semitendinosus",
-          "share": 0.08
+          "share": 0.07
         },
         {
           "slug": "biceps-femoris-long-head",
@@ -22176,8 +22470,16 @@
           "share": 0.06
         },
         {
-          "slug": "rectus-femoris",
+          "slug": "splenius",
           "share": 0.04
+        },
+        {
+          "slug": "deep-neck-extensors",
+          "share": 0.04
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -22218,43 +22520,51 @@
       "muscles": [
         {
           "slug": "adductor-longus",
-          "share": 0.2
+          "share": 0.18
         },
         {
           "slug": "adductor-brevis",
-          "share": 0.16
-        },
-        {
-          "slug": "adductor-magnus",
           "share": 0.14
         },
         {
-          "slug": "gracilis",
-          "share": 0.1
-        },
-        {
-          "slug": "pectineus",
-          "share": 0.08
+          "slug": "adductor-magnus",
+          "share": 0.13
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.12
+          "share": 0.1
         },
         {
-          "slug": "sartorius",
+          "slug": "gracilis",
+          "share": 0.09
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.07
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
+        },
+        {
+          "slug": "pectineus",
           "share": 0.06
         },
         {
           "slug": "gluteus-medius",
-          "share": 0.06
+          "share": 0.05
         },
         {
-          "slug": "tensor-fasciae-latae",
-          "share": 0.04
+          "slug": "sartorius",
+          "share": 0.05
         },
         {
           "slug": "rectus-abdominis",
           "share": 0.04
+        },
+        {
+          "slug": "tensor-fasciae-latae",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -22285,7 +22595,9 @@
       "sources": [
         "https://hortonbarbell.com/groiners/",
         "https://fitnessapie.com/groiners-stretch/",
-        "https://www.physio-pedia.com/Hip_Adductors"
+        "https://www.physio-pedia.com/Hip_Adductors",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -23206,43 +23518,51 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.4
+          "share": 0.36
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.18
+          "share": 0.15
         },
         {
-          "slug": "sartorius",
+          "slug": "psoas-major",
+          "share": 0.13
+        },
+        {
+          "slug": "iliacus",
           "share": 0.1
         },
         {
           "slug": "external-oblique",
-          "share": 0.08
+          "share": 0.07
         },
         {
-          "slug": "pectineus",
-          "share": 0.06
+          "slug": "sartorius",
+          "share": 0.05
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.05
-        },
-        {
-          "slug": "latissimus-dorsi",
-          "share": 0.05
-        },
-        {
-          "slug": "brachioradialis",
           "share": 0.04
         },
         {
-          "slug": "flexor-digitorum-superficialis-humero-ulnar",
+          "slug": "pectineus",
+          "share": 0.03
+        },
+        {
+          "slug": "latissimus-dorsi",
+          "share": 0.03
+        },
+        {
+          "slug": "brachioradialis",
           "share": 0.02
         },
         {
+          "slug": "flexor-digitorum-superficialis-humero-ulnar",
+          "share": 0.01
+        },
+        {
           "slug": "flexor-carpi-radialis",
-          "share": 0.02
+          "share": 0.01
         }
       ],
       "loadFraction": 1,
@@ -23276,7 +23596,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4792997/",
         "https://doi.org/10.1249/01.mss.0000322416.45839.ea",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC11546833/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC11546833/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -23285,27 +23607,27 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.5
-        },
-        {
-          "slug": "external-oblique",
-          "share": 0.1
-        },
-        {
-          "slug": "internal-oblique",
-          "share": 0.06
+          "share": 0.4
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.12
+          "share": 0.15
         },
         {
-          "slug": "sartorius",
-          "share": 0.06
+          "slug": "psoas-major",
+          "share": 0.09
         },
         {
-          "slug": "pectineus",
-          "share": 0.04
+          "slug": "external-oblique",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
+        },
+        {
+          "slug": "internal-oblique",
+          "share": 0.05
         },
         {
           "slug": "latissimus-dorsi",
@@ -23316,8 +23638,16 @@
           "share": 0.04
         },
         {
-          "slug": "transversus-abdominis",
+          "slug": "sartorius",
           "share": 0.03
+        },
+        {
+          "slug": "pectineus",
+          "share": 0.02
+        },
+        {
+          "slug": "transversus-abdominis",
+          "share": 0.02
         }
       ],
       "loadFraction": 1,
@@ -23351,7 +23681,9 @@
       "sources": [
         "https://maniacmuscle.com/hanging-pike/",
         "https://www.fitnessmag.co.za/master-the-move-hanging-pike/",
-        "https://learn.athleanx.com/articles/abs-for-men/hanging-leg-raise-how-to"
+        "https://learn.athleanx.com/articles/abs-for-men/hanging-leg-raise-how-to",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -23602,15 +23934,15 @@
       "muscles": [
         {
           "slug": "gluteus-medius",
-          "share": 0.28
+          "share": 0.27
         },
         {
           "slug": "gluteus-minimus",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "tensor-fasciae-latae",
-          "share": 0.14
+          "share": 0.12
         },
         {
           "slug": "gluteus-maximus",
@@ -23618,19 +23950,27 @@
         },
         {
           "slug": "adductor-longus",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "adductor-brevis",
-          "share": 0.08
+          "share": 0.07
         },
         {
           "slug": "adductor-magnus",
-          "share": 0.05
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         },
         {
           "slug": "iliocostalis-lumborum",
-          "share": 0.03
+          "share": 0.02
         },
         {
           "slug": "rectus-abdominis",
@@ -23665,7 +24005,9 @@
       "sources": [
         "https://rep-stack.com/exercises/hip-circles-prone/",
         "https://plainexercise.com/exercise/hip-circles-prone/",
-        "https://iridium.fit/exercises/core/prone-hip-circle"
+        "https://iridium.fit/exercises/core/prone-hip-circle",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -23747,34 +24089,42 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.35
+          "share": 0.24
         },
         {
-          "slug": "sartorius",
+          "slug": "psoas-major",
+          "share": 0.22
+        },
+        {
+          "slug": "iliacus",
           "share": 0.2
         },
         {
-          "slug": "vastus-lateralis",
-          "share": 0.15
-        },
-        {
-          "slug": "vastus-medialis",
-          "share": 0.12
-        },
-        {
-          "slug": "pectineus",
+          "slug": "sartorius",
           "share": 0.1
         },
         {
-          "slug": "iliocostalis-lumborum",
-          "share": 0.04
-        },
-        {
-          "slug": "rectus-abdominis",
-          "share": 0.02
+          "slug": "pectineus",
+          "share": 0.07
         },
         {
           "slug": "tensor-fasciae-latae",
+          "share": 0.05
+        },
+        {
+          "slug": "vastus-lateralis",
+          "share": 0.04
+        },
+        {
+          "slug": "vastus-medialis",
+          "share": 0.03
+        },
+        {
+          "slug": "rectus-abdominis",
+          "share": 0.03
+        },
+        {
+          "slug": "iliocostalis-lumborum",
           "share": 0.02
         }
       ],
@@ -23811,7 +24161,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC11250012/",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC11546833/",
-        "https://loadmuscle.com/exercises/band-hip-flexion"
+        "https://loadmuscle.com/exercises/band-hip-flexion",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -25566,23 +25918,31 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.45
+          "share": 0.33
         },
         {
-          "slug": "sartorius",
-          "share": 0.2
+          "slug": "psoas-major",
+          "share": 0.19
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.17
         },
         {
           "slug": "tensor-fasciae-latae",
-          "share": 0.15
+          "share": 0.07
+        },
+        {
+          "slug": "sartorius",
+          "share": 0.07
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.08
+          "share": 0.06
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.07
+          "share": 0.06
         },
         {
           "slug": "vastus-intermedius",
@@ -25618,7 +25978,9 @@
       "sources": [
         "https://theprehabguys.com/hip-flexor-stretch-basics/",
         "https://www.ncbi.nlm.nih.gov/books/NBK531508/",
-        "https://stretchtherapy.net/combination-quad-hip-flexors/"
+        "https://stretchtherapy.net/combination-quad-hip-flexors/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -25991,19 +26353,19 @@
       "muscles": [
         {
           "slug": "gluteus-medius",
-          "share": 0.25
+          "share": 0.21
         },
         {
           "slug": "external-oblique",
-          "share": 0.2
+          "share": 0.19
         },
         {
           "slug": "internal-oblique",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "tensor-fasciae-latae",
-          "share": 0.15
+          "share": 0.12
         },
         {
           "slug": "gluteus-maximus",
@@ -26011,14 +26373,22 @@
         },
         {
           "slug": "iliocostalis-lumborum",
-          "share": 0.08
+          "share": 0.07
         },
         {
-          "slug": "multifidus-lumborum",
-          "share": 0.04
+          "slug": "psoas-major",
+          "share": 0.05
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.05
         },
         {
           "slug": "rectus-femoris",
+          "share": 0.04
+        },
+        {
+          "slug": "multifidus-lumborum",
           "share": 0.03
         }
       ],
@@ -26050,7 +26420,9 @@
       "sources": [
         "http://ronjones.org/Coach%26Train/BodyXerciseLibrary/Flexibility/IronCross.html",
         "https://movewellacademy.com/a-move-you-should-do-monday-supine-iron-cross/",
-        "https://www.ellim.app/exercises/iron-cross-stretch"
+        "https://www.ellim.app/exercises/iron-cross-stretch",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -26279,31 +26651,39 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.35
+          "share": 0.34
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.17
         },
         {
           "slug": "external-oblique",
-          "share": 0.12
+          "share": 0.11
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.11
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.09
         },
         {
           "slug": "internal-oblique",
           "share": 0.08
         },
         {
-          "slug": "rectus-femoris",
-          "share": 0.25
+          "slug": "transversus-abdominis",
+          "share": 0.05
         },
         {
           "slug": "sartorius",
-          "share": 0.1
+          "share": 0.03
         },
         {
           "slug": "tensor-fasciae-latae",
-          "share": 0.05
-        },
-        {
-          "slug": "transversus-abdominis",
-          "share": 0.05
+          "share": 0.02
         }
       ],
       "loadFraction": 1,
@@ -26336,7 +26716,9 @@
       "sources": [
         "https://doi.org/10.1519/jsc.0b013e318234e886",
         "https://orthoarchives.com/en/orthoscience/article/W2111048892",
-        "https://doi.org/10.1519/jsc.0000000000001006"
+        "https://doi.org/10.1519/jsc.0000000000001006",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -26348,27 +26730,35 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.55
+          "share": 0.5
         },
         {
           "slug": "external-oblique",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "internal-oblique",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.08
+          "share": 0.07
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.08
+          "share": 0.07
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.06
         },
         {
           "slug": "semitendinosus",
-          "share": 0.05
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         },
         {
           "slug": "rectus-femoris",
@@ -26405,7 +26795,9 @@
       "sources": [
         "https://doi.org/10.1519/jsc.0b013e3181739981",
         "https://pubmed.ncbi.nlm.nih.gov/18714231/",
-        "https://breakingmuscle.com/save-your-spine-and-forget-the-ghd-enter-the-janda-sit-up/"
+        "https://breakingmuscle.com/save-your-spine-and-forget-the-ghd-enter-the-janda-sit-up/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -26668,19 +27060,23 @@
       "muscles": [
         {
           "slug": "vastus-lateralis",
-          "share": 0.18
-        },
-        {
-          "slug": "vastus-medialis",
           "share": 0.16
         },
         {
-          "slug": "rectus-femoris",
+          "slug": "vastus-medialis",
+          "share": 0.14
+        },
+        {
+          "slug": "gluteus-maximus",
           "share": 0.12
         },
         {
-          "slug": "vastus-intermedius",
+          "slug": "rectus-femoris",
           "share": 0.1
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.09
         },
         {
           "slug": "biceps-femoris-long-head",
@@ -26689,10 +27085,6 @@
         {
           "slug": "semitendinosus",
           "share": 0.08
-        },
-        {
-          "slug": "gluteus-maximus",
-          "share": 0.12
         },
         {
           "slug": "gluteus-medius",
@@ -26705,6 +27097,14 @@
         {
           "slug": "gastrocnemius-lateral",
           "share": 0.05
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -26744,7 +27144,9 @@
       "sources": [
         "https://doi.org/10.1002/mus.24901",
         "https://doi.org/10.1249/01.mss.0000477295.51731.6d",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC3011859/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC3011859/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -27643,31 +28045,39 @@
       "muscles": [
         {
           "slug": "vastus-lateralis",
-          "share": 0.22
+          "share": 0.21
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "gluteus-medius",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "semitendinosus",
-          "share": 0.08
+          "share": 0.06
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.04
+          "share": 0.03
         },
         {
           "slug": "front-delt",
@@ -27709,7 +28119,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC8876880/",
         "https://pubmed.ncbi.nlm.nih.gov/33887761/",
-        "https://pdfs.semanticscholar.org/81f0/d4a04712adb8e3d764037acb432afbcfa767.pdf"
+        "https://pdfs.semanticscholar.org/81f0/d4a04712adb8e3d764037acb432afbcfa767.pdf",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -28001,15 +28413,15 @@
       "muscles": [
         {
           "slug": "front-delt",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "serratus-anterior",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "upper-traps",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "rectus-abdominis",
@@ -28025,7 +28437,7 @@
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.1
+          "share": 0.08
         },
         {
           "slug": "triceps-long-head",
@@ -28033,7 +28445,15 @@
         },
         {
           "slug": "lower-traps",
-          "share": 0.07
+          "share": 0.06
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -28071,7 +28491,9 @@
       "sources": [
         "https://tguresearch.wordpress.com/the-study/",
         "https://doi.org/10.1016/j.jbmt.2018.01.013",
-        "https://www.airitilibrary.com/Article/Detail/U0011-2408201922190800"
+        "https://www.airitilibrary.com/Article/Detail/U0011-2408201922190800",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -28083,7 +28505,7 @@
       "muscles": [
         {
           "slug": "front-delt",
-          "share": 0.17
+          "share": 0.16
         },
         {
           "slug": "serratus-anterior",
@@ -28091,11 +28513,11 @@
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.14
+          "share": 0.11
         },
         {
           "slug": "upper-traps",
-          "share": 0.11
+          "share": 0.1
         },
         {
           "slug": "vastus-lateralis",
@@ -28115,10 +28537,18 @@
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.04
+          "share": 0.03
         },
         {
           "slug": "lower-traps",
+          "share": 0.03
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
           "share": 0.03
         }
       ],
@@ -28155,7 +28585,9 @@
       "sources": [
         "https://tguresearch.wordpress.com/the-study/",
         "https://doi.org/10.1016/j.jbmt.2018.01.013",
-        "https://clinicaltrials.gov/study/NCT05261789"
+        "https://clinicaltrials.gov/study/NCT05261789",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -28237,15 +28669,15 @@
       "muscles": [
         {
           "slug": "latissimus-dorsi",
-          "share": 0.28
+          "share": 0.27
         },
         {
           "slug": "triceps-long-head",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "biceps-long-head",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "triceps-lateral-head",
@@ -28260,20 +28692,28 @@
           "share": 0.05
         },
         {
-          "slug": "external-oblique",
-          "share": 0.05
-        },
-        {
           "slug": "lower-traps",
           "share": 0.05
         },
         {
+          "slug": "external-oblique",
+          "share": 0.04
+        },
+        {
           "slug": "serratus-anterior",
-          "share": 0.05
+          "share": 0.04
         },
         {
           "slug": "upper-traps",
-          "share": 0.05
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "loadFraction": 1,
@@ -28310,7 +28750,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC10824315/",
         "https://digitalcommons.wku.edu/cgi/viewcontent.cgi?article=3653&context=ijes",
-        "https://repko.app/exercises/muscle-up-tempo"
+        "https://repko.app/exercises/muscle-up-tempo",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -28446,27 +28888,35 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.35
+          "share": 0.32
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.25
+          "share": 0.17
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.14
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.11
         },
         {
           "slug": "external-oblique",
-          "share": 0.15
+          "share": 0.11
         },
         {
           "slug": "internal-oblique",
-          "share": 0.1
+          "share": 0.07
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.08
+          "share": 0.05
         },
         {
           "slug": "latissimus-dorsi",
-          "share": 0.07
+          "share": 0.03
         }
       ],
       "categories": [
@@ -28502,7 +28952,9 @@
       "sources": [
         "https://doi.org/10.1093/ptj/86.5.656",
         "https://doi.org/10.1249/01.mss.0000322416.45839.ea",
-        "https://doi.org/10.1111/j.1600-0838.2006.00572_3.x"
+        "https://doi.org/10.1111/j.1600-0838.2006.00572_3.x",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -28511,31 +28963,39 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.28
-        },
-        {
-          "slug": "vastus-lateralis",
           "share": 0.22
         },
         {
+          "slug": "vastus-lateralis",
+          "share": 0.19
+        },
+        {
           "slug": "vastus-medialis",
-          "share": 0.15
+          "share": 0.13
         },
         {
           "slug": "gastrocnemius-lateral",
-          "share": 0.12
+          "share": 0.1
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.1
+          "share": 0.09
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.09
         },
         {
           "slug": "gluteus-maximus",
           "share": 0.08
         },
         {
+          "slug": "iliacus",
+          "share": 0.06
+        },
+        {
           "slug": "semitendinosus",
-          "share": 0.05
+          "share": 0.04
         }
       ],
       "loadFraction": 1,
@@ -28567,7 +29027,9 @@
       "sources": [
         "https://journals.lww.com/nsca-jscr/fulltext/2008/05000/evaluation_of_plyometric_intensity_using.30.aspx",
         "https://ptj.uswr.ac.ir/article-1-161-en.pdf",
-        "https://www.bisp-surf.de/Record/PU201602000544"
+        "https://www.bisp-surf.de/Record/PU201602000544",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -28901,28 +29363,36 @@
       "name": "Kneeling Hip Flexor",
       "muscles": [
         {
-          "slug": "rectus-femoris",
-          "share": 0.4
+          "slug": "psoas-major",
+          "share": 0.27
         },
         {
-          "slug": "sartorius",
-          "share": 0.15
+          "slug": "iliacus",
+          "share": 0.25
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.23
         },
         {
           "slug": "tensor-fasciae-latae",
-          "share": 0.15
+          "share": 0.08
+        },
+        {
+          "slug": "sartorius",
+          "share": 0.07
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.12
+          "share": 0.04
         },
         {
           "slug": "rectus-abdominis",
-          "share": 0.1
+          "share": 0.03
         },
         {
           "slug": "gluteus-medius",
-          "share": 0.08
+          "share": 0.03
         }
       ],
       "categories": [
@@ -28954,7 +29424,9 @@
       "sources": [
         "https://mikereinold.com/true-hip-flexor-stretch/",
         "https://theprehabguys.com/hip-flexor-stretch-basics/",
-        "https://hipflexorstretches.com/stretches/kneeling-hip-flexor/"
+        "https://hipflexorstretches.com/stretches/kneeling-hip-flexor/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -28963,23 +29435,23 @@
       "muscles": [
         {
           "slug": "gluteus-maximus",
-          "share": 0.35
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.15
+          "share": 0.34
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.15
+          "share": 0.14
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.13
         },
         {
           "slug": "semitendinosus",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "gastrocnemius-lateral",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "gastrocnemius-medial",
@@ -28988,6 +29460,14 @@
         {
           "slug": "rectus-abdominis",
           "share": 0.05
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -29023,7 +29503,9 @@
       "sources": [
         "https://doi.org/10.14474/ptrs.2021.10.4.487",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC3396300/",
-        "https://doi.org/10.1155/2016/3846123"
+        "https://doi.org/10.1155/2016/3846123",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -30060,23 +30542,31 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.55
+          "share": 0.42
         },
         {
           "slug": "external-oblique",
-          "share": 0.15
+          "share": 0.12
         },
         {
-          "slug": "internal-oblique",
-          "share": 0.1
+          "slug": "psoas-major",
+          "share": 0.11
         },
         {
           "slug": "rectus-femoris",
           "share": 0.1
         },
         {
+          "slug": "iliacus",
+          "share": 0.09
+        },
+        {
+          "slug": "internal-oblique",
+          "share": 0.08
+        },
+        {
           "slug": "transversus-abdominis",
-          "share": 0.1
+          "share": 0.08
         }
       ],
       "loadFraction": 1,
@@ -30109,7 +30599,9 @@
       "sources": [
         "https://trulyfitlife.com/leg-pull-ins/",
         "https://myfitnesscoach.fit/blogs/workout/leg-pull-in-exercise",
-        "https://en.wikipedia.org/wiki/Leg_raise"
+        "https://en.wikipedia.org/wiki/Leg_raise",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -30681,15 +31173,15 @@
       "muscles": [
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.28
+          "share": 0.25
         },
         {
           "slug": "semitendinosus",
-          "share": 0.18
+          "share": 0.16
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.18
+          "share": 0.15
         },
         {
           "slug": "vastus-lateralis",
@@ -30702,6 +31194,14 @@
         {
           "slug": "gastrocnemius-lateral",
           "share": 0.12
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         }
       ],
       "loadFraction": 1,
@@ -30733,7 +31233,9 @@
       "sources": [
         "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2018.01138/full",
         "https://doi.org/10.5604/20831862.890160",
-        "https://commons.nmu.edu/cgi/viewcontent.cgi?article=2615&context=isbs"
+        "https://commons.nmu.edu/cgi/viewcontent.cgi?article=2615&context=isbs",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -30742,31 +31244,39 @@
       "muscles": [
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.25
+          "share": 0.22
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.2
+          "share": 0.19
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.1
+          "share": 0.08
         },
         {
           "slug": "gastrocnemius-lateral",
-          "share": 0.1
+          "share": 0.08
         },
         {
           "slug": "semitendinosus",
-          "share": 0.08
+          "share": 0.07
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.06
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.05
         }
       ],
       "loadFraction": 1,
@@ -30798,7 +31308,9 @@
       "sources": [
         "https://sportstrength.com/articles/how-to-preform-wall-drives-to-create-explosive-speed/",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4689850/",
-        "https://hortonbarbell.com/wall-drills-for-speed-improve-acceleration-technique/"
+        "https://hortonbarbell.com/wall-drills-for-speed-improve-acceleration-technique/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -31050,27 +31562,47 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.35
+          "share": 0.28
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.2
+          "share": 0.13
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.2
+          "share": 0.13
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.15
+          "share": 0.1
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.08
+        },
+        {
+          "slug": "sternocleidomastoid",
+          "share": 0.05
         },
         {
           "slug": "iliocostalis-lumborum",
-          "share": 0.05
+          "share": 0.04
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.05
+          "share": 0.04
+        },
+        {
+          "slug": "deep-neck-flexors",
+          "share": 0.04
+        },
+        {
+          "slug": "scalenes",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -31102,7 +31634,9 @@
       "sources": [
         "https://plainexercise.com/exercise/looking-at-ceiling/",
         "https://www.yogajournal.com/poses/library/camel-pose-the-complete-guide/",
-        "https://getfitcraft.com/exercises/camel"
+        "https://getfitcraft.com/exercises/camel",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -32435,23 +32969,31 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.4
+          "share": 0.34
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.2
+          "share": 0.17
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.2
+          "share": 0.17
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.15
+          "share": 0.14
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.07
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
         },
         {
           "slug": "sartorius",
-          "share": 0.05
+          "share": 0.04
         }
       ],
       "categories": [
@@ -32481,7 +33023,9 @@
       "sources": [
         "https://www.inspireusafoundation.org/prone-quad-stretch/",
         "https://maniacmuscle.com/prone-lying-quadriceps-stretch/",
-        "https://fitwill.app/exercise/1714/assisted-prone-rectus-femoris-stretch/"
+        "https://fitwill.app/exercise/1714/assisted-prone-rectus-femoris-stretch/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -33549,43 +34093,51 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.22
-        },
-        {
-          "slug": "vastus-lateralis",
           "share": 0.18
         },
         {
-          "slug": "vastus-medialis",
-          "share": 0.12
+          "slug": "vastus-lateralis",
+          "share": 0.13
         },
         {
-          "slug": "vastus-intermedius",
-          "share": 0.08
+          "slug": "psoas-major",
+          "share": 0.12
         },
         {
           "slug": "rectus-abdominis",
           "share": 0.1
         },
         {
+          "slug": "iliacus",
+          "share": 0.1
+        },
+        {
+          "slug": "vastus-medialis",
+          "share": 0.08
+        },
+        {
           "slug": "front-delt",
           "share": 0.07
         },
         {
-          "slug": "side-delt",
-          "share": 0.03
+          "slug": "mid-chest",
+          "share": 0.06
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.05
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.08
+          "share": 0.05
         },
         {
           "slug": "semitendinosus",
-          "share": 0.06
+          "share": 0.04
         },
         {
-          "slug": "mid-chest",
-          "share": 0.06
+          "slug": "side-delt",
+          "share": 0.02
         }
       ],
       "loadFraction": 1,
@@ -33617,7 +34169,9 @@
       "sources": [
         "https://scholarworks.calstate.edu/downloads/x346d607m",
         "https://www.healthline.com/health/fitness/what-do-mountain-climbers-work",
-        "https://www.sponet.de/sponet/Record/4070351"
+        "https://www.sponet.de/sponet/Record/4070351",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -33626,39 +34180,47 @@
       "muscles": [
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "semitendinosus",
-          "share": 0.16
+          "share": 0.15
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.11
+        },
+        {
+          "slug": "vastus-lateralis",
+          "share": 0.09
+        },
+        {
+          "slug": "gastrocnemius-lateral",
+          "share": 0.09
+        },
+        {
+          "slug": "gastrocnemius-medial",
+          "share": 0.09
         },
         {
           "slug": "biceps-femoris-short-head",
           "share": 0.08
         },
         {
-          "slug": "rectus-femoris",
-          "share": 0.14
-        },
-        {
-          "slug": "vastus-lateralis",
-          "share": 0.1
+          "slug": "soleus",
+          "share": 0.08
         },
         {
           "slug": "vastus-medialis",
           "share": 0.06
         },
         {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.1
+          "slug": "psoas-major",
+          "share": 0.04
         },
         {
-          "slug": "gastrocnemius-medial",
-          "share": 0.1
-        },
-        {
-          "slug": "soleus",
-          "share": 0.08
+          "slug": "iliacus",
+          "share": 0.04
         }
       ],
       "loadFraction": 1,
@@ -33690,7 +34252,9 @@
       "sources": [
         "http://loupinbodybuildingblog.blogspot.com/2012/02/nfl-combine-trainer-40-yard-dash-for.html",
         "https://simplifaster.com/articles/off-season-speed-high-school-football/",
-        "https://www.jacob-davis.com/resources/sprinting-part-3-sprint-technique-troubleshooting-identifying-and-correcting-common-sprinting-errors"
+        "https://www.jacob-davis.com/resources/sprinting-part-3-sprint-technique-troubleshooting-identifying-and-correcting-common-sprinting-errors",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -34471,19 +35035,27 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.35
+          "share": 0.3
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.2
+          "share": 0.17
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.2
+          "share": 0.17
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.2
+          "share": 0.17
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.07
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
         },
         {
           "slug": "sartorius",
@@ -34519,7 +35091,9 @@
       "sources": [
         "https://caronefitness.com/mastercourses/exlib/exerciselibrary/quad_lying_stretch.html",
         "https://www.yourhousefitness.com/blog/exercise-tutorial-lying-quadricep-stretch",
-        "https://www.daniwinksflexibility.com/bendy-blog/5-beginner-friendly-quad-stretches"
+        "https://www.daniwinksflexibility.com/bendy-blog/5-beginner-friendly-quad-stretches",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -34528,23 +35102,31 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.4
+          "share": 0.34
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.18
+          "share": 0.16
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.18
+          "share": 0.16
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.18
+          "share": 0.16
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.07
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
         },
         {
           "slug": "sartorius",
-          "share": 0.06
+          "share": 0.04
         }
       ],
       "categories": [
@@ -34576,7 +35158,9 @@
       "sources": [
         "https://www.g4physio.co.uk/blog/common-stretches-advice/quadriceps-stretch-side-lying/",
         "https://thecompleteathleteguide.com/side-lying-quad-stretch/",
-        "https://www.goodrx.com/well-being/movement-exercise/quad-stretches"
+        "https://www.goodrx.com/well-being/movement-exercise/quad-stretches",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -37170,23 +37754,19 @@
       "muscles": [
         {
           "slug": "gluteus-maximus",
-          "share": 0.2
+          "share": 0.18
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.12
+          "share": 0.1
         },
         {
           "slug": "semitendinosus",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "semimembranosus",
-          "share": 0.1
-        },
-        {
-          "slug": "iliocostalis-lumborum",
-          "share": 0.05
+          "share": 0.08
         },
         {
           "slug": "longissimus-thoracis",
@@ -37198,11 +37778,23 @@
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.07
+          "share": 0.06
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.07
+          "share": 0.06
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.06
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
+        },
+        {
+          "slug": "iliocostalis-lumborum",
+          "share": 0.05
         },
         {
           "slug": "vastus-intermedius",
@@ -37210,11 +37802,7 @@
         },
         {
           "slug": "external-oblique",
-          "share": 0.04
-        },
-        {
-          "slug": "internal-oblique",
-          "share": 0.02
+          "share": 0.03
         },
         {
           "slug": "rectus-abdominis",
@@ -37248,7 +37836,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/One_Half_Locust/0.jpg",
       "sources": [
         "https://www.ijtsrd.com/papers/ijtsrd30999.pdf",
-        "https://karunayoga.in/ardha-shalabhasana-2/"
+        "https://karunayoga.in/ardha-shalabhasana-2/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -37328,31 +37918,39 @@
       "muscles": [
         {
           "slug": "gluteus-maximus",
-          "share": 0.3
+          "share": 0.27
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.15
-        },
-        {
-          "slug": "semitendinosus",
-          "share": 0.12
+          "share": 0.13
         },
         {
           "slug": "iliocostalis-lumborum",
-          "share": 0.15
+          "share": 0.13
         },
         {
-          "slug": "quadratus-lumborum",
+          "slug": "semitendinosus",
           "share": 0.1
-        },
-        {
-          "slug": "gluteus-medius",
-          "share": 0.08
         },
         {
           "slug": "semimembranosus",
-          "share": 0.1
+          "share": 0.09
+        },
+        {
+          "slug": "quadratus-lumborum",
+          "share": 0.09
+        },
+        {
+          "slug": "gluteus-medius",
+          "share": 0.07
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.06
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
         }
       ],
       "categories": [
@@ -37383,7 +37981,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/One_Knee_To_Chest/0.jpg",
       "sources": [
         "https://acibademinternational.com/health-library/knee-to-chest-stretch-explained-by-medical-evidence-not-myths/",
-        "https://fitnessvolt.com/knee-to-chest-stretch/"
+        "https://fitnessvolt.com/knee-to-chest-stretch/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -37561,39 +38161,47 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.35
+          "share": 0.31
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.11
         },
         {
           "slug": "external-oblique",
-          "share": 0.12
+          "share": 0.1
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.08
+        },
+        {
+          "slug": "front-delt",
+          "share": 0.08
         },
         {
           "slug": "internal-oblique",
-          "share": 0.08
+          "share": 0.07
+        },
+        {
+          "slug": "triceps-long-head",
+          "share": 0.06
         },
         {
           "slug": "rectus-femoris",
           "share": 0.05
         },
         {
-          "slug": "front-delt",
-          "share": 0.1
-        },
-        {
-          "slug": "triceps-long-head",
-          "share": 0.1
-        },
-        {
           "slug": "triceps-lateral-head",
-          "share": 0.07
-        },
-        {
-          "slug": "mid-chest",
           "share": 0.05
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.08
+          "share": 0.05
+        },
+        {
+          "slug": "mid-chest",
+          "share": 0.04
         }
       ],
       "categories": [
@@ -37628,7 +38236,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Otis-Up/0.jpg",
       "sources": [
         "https://gym-diary.com/catalog/exercise/Otis-Up",
-        "https://fitwill.app/exercise/0641/otis-up/"
+        "https://fitwill.app/exercise/0641/otis-up/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -39002,19 +39612,31 @@
       "muscles": [
         {
           "slug": "external-oblique",
-          "share": 0.35
+          "share": 0.29
         },
         {
           "slug": "internal-oblique",
-          "share": 0.3
+          "share": 0.24
         },
         {
           "slug": "rectus-abdominis",
-          "share": 0.25
+          "share": 0.2
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.09
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.1
+          "share": 0.06
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.05
         }
       ],
       "categories": [
@@ -39050,7 +39672,9 @@
       "sources": [
         "https://www.nasm.org/resource-center/exercise-library/russian-twist",
         "https://journals.lww.com/nsca-jscr/fulltext/2021/02000/abdominal_muscle_activation_during_common.19.aspx",
-        "https://www.healthline.com/health/russian-twist"
+        "https://www.healthline.com/health/russian-twist",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -40039,35 +40663,43 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.3
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.15
+          "share": 0.26
         },
         {
           "slug": "front-delt",
-          "share": 0.15
+          "share": 0.14
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.1
         },
         {
           "slug": "external-oblique",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "triceps-lateral-head",
-          "share": 0.1
+          "share": 0.09
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.09
         },
         {
           "slug": "triceps-long-head",
-          "share": 0.08
-        },
-        {
-          "slug": "mid-chest",
           "share": 0.07
         },
         {
+          "slug": "mid-chest",
+          "share": 0.06
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
+        },
+        {
           "slug": "transversus-abdominis",
-          "share": 0.05
+          "share": 0.04
         }
       ],
       "categories": [
@@ -40103,7 +40735,9 @@
       "sources": [
         "https://doi.org/10.1249/01.mss.0000401114.83887.f0",
         "https://journals.lww.com/nsca-jscr/fulltext/2015/12000/effect_of_traditional_vs__modified_bent_knee.27.aspx",
-        "https://pubmed.ncbi.nlm.nih.gov/19376473/"
+        "https://pubmed.ncbi.nlm.nih.gov/19376473/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -40179,23 +40813,23 @@
       "muscles": [
         {
           "slug": "gluteus-maximus",
-          "share": 0.22
+          "share": 0.21
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.12
+          "share": 0.1
         },
         {
           "slug": "gastrocnemius-lateral",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "gastrocnemius-medial",
@@ -40212,6 +40846,14 @@
         {
           "slug": "mid-chest",
           "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -40247,7 +40889,9 @@
       "sources": [
         "https://doi.org/10.34256/ijpefs21310",
         "https://pubmed.ncbi.nlm.nih.gov/40020195/",
-        "https://journals.lww.com/nsca-jscr/fulltext/2014/12000/lower_limb_and_trunk_muscle_activation_with_back.5.aspx"
+        "https://journals.lww.com/nsca-jscr/fulltext/2014/12000/lower_limb_and_trunk_muscle_activation_with_back.5.aspx",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -41021,39 +41665,47 @@
       "muscles": [
         {
           "slug": "semitendinosus",
-          "share": 0.2
+          "share": 0.19
         },
         {
           "slug": "iliocostalis-lumborum",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.12
-        },
-        {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.1
+          "share": 0.11
         },
         {
           "slug": "longissimus-thoracis",
           "share": 0.1
         },
         {
-          "slug": "levator-scapulae",
-          "share": 0.08
+          "slug": "gastrocnemius-lateral",
+          "share": 0.09
         },
         {
-          "slug": "rear-delt",
+          "slug": "levator-scapulae",
           "share": 0.05
         },
         {
           "slug": "gluteus-maximus",
           "share": 0.05
+        },
+        {
+          "slug": "splenius",
+          "share": 0.05
+        },
+        {
+          "slug": "rear-delt",
+          "share": 0.04
+        },
+        {
+          "slug": "deep-neck-extensors",
+          "share": 0.04
         }
       ],
       "categories": [
@@ -41093,23 +41745,31 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.45
+          "share": 0.38
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.2
-        },
-        {
-          "slug": "vastus-medialis",
           "share": 0.18
         },
         {
+          "slug": "vastus-medialis",
+          "share": 0.15
+        },
+        {
           "slug": "vastus-intermedius",
-          "share": 0.12
+          "share": 0.11
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.07
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
         },
         {
           "slug": "sartorius",
-          "share": 0.05
+          "share": 0.04
         }
       ],
       "categories": [
@@ -41140,7 +41800,9 @@
       "sources": [
         "https://doi.org/10.5603/fm.97238",
         "https://gymimpulse.com/exercise/supported-one-leg-standing-hip-flexor-and-knee-extensor-stretch",
-        "https://www.kenhub.com/en/library/anatomy/the-quadriceps-femoris-muscle"
+        "https://www.kenhub.com/en/library/anatomy/the-quadriceps-femoris-muscle",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -42365,39 +43027,47 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.45
+          "share": 0.4
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.15
+          "share": 0.12
         },
         {
           "slug": "internal-oblique",
-          "share": 0.12
+          "share": 0.11
         },
         {
           "slug": "external-oblique",
           "share": 0.1
         },
         {
+          "slug": "psoas-major",
+          "share": 0.09
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
+        },
+        {
           "slug": "rectus-femoris",
-          "share": 0.08
-        },
-        {
-          "slug": "sartorius",
-          "share": 0.03
-        },
-        {
-          "slug": "tensor-fasciae-latae",
-          "share": 0.03
+          "share": 0.06
         },
         {
           "slug": "pyramidalis",
           "share": 0.02
         },
         {
+          "slug": "sartorius",
+          "share": 0.01
+        },
+        {
+          "slug": "tensor-fasciae-latae",
+          "share": 0.01
+        },
+        {
           "slug": "multifidus-lumborum",
-          "share": 0.02
+          "share": 0.01
         }
       ],
       "loadFraction": 1,
@@ -42430,7 +43100,9 @@
       "sources": [
         "https://doi.org/10.1249/00005768-200505001-02040",
         "https://doi.org/10.1111/j.1600-0838.2006.00572_3.x",
-        "https://www.sciencedirect.com/science/article/abs/pii/S1050641111001167"
+        "https://www.sciencedirect.com/science/article/abs/pii/S1050641111001167",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -43794,7 +44466,7 @@
       "muscles": [
         {
           "slug": "latissimus-dorsi",
-          "share": 0.38
+          "share": 0.35
         },
         {
           "slug": "brachioradialis",
@@ -43805,20 +44477,20 @@
           "share": 0.08
         },
         {
-          "slug": "flexor-digitorum-superficialis-radial",
-          "share": 0.06
-        },
-        {
           "slug": "biceps-long-head",
           "share": 0.08
         },
         {
-          "slug": "biceps-short-head",
+          "slug": "rhomboid-major",
+          "share": 0.07
+        },
+        {
+          "slug": "flexor-digitorum-superficialis-radial",
           "share": 0.06
         },
         {
-          "slug": "rhomboid-major",
-          "share": 0.08
+          "slug": "biceps-short-head",
+          "share": 0.06
         },
         {
           "slug": "lower-traps",
@@ -43826,11 +44498,19 @@
         },
         {
           "slug": "rear-delt",
-          "share": 0.05
+          "share": 0.04
         },
         {
           "slug": "rectus-abdominis",
           "share": 0.03
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.02
         }
       ],
       "categories": [
@@ -43866,7 +44546,9 @@
       "sources": [
         "https://journals.lww.com/nsca-scj/fulltext/2016/10000/the_rope_climb__scissor_method.10.aspx",
         "https://www.sportsrec.com/5201416/what-muscles-are-used-in-climbing-ropes/",
-        "https://www.bodybuilding.com/exercises/rope-climb"
+        "https://www.bodybuilding.com/exercises/rope-climb",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -44250,31 +44932,39 @@
       "muscles": [
         {
           "slug": "semitendinosus",
-          "share": 0.2
-        },
-        {
-          "slug": "semimembranosus",
-          "share": 0.18
-        },
-        {
-          "slug": "biceps-femoris-long-head",
           "share": 0.17
         },
         {
-          "slug": "biceps-femoris-short-head",
+          "slug": "semimembranosus",
           "share": 0.15
         },
         {
+          "slug": "biceps-femoris-long-head",
+          "share": 0.14
+        },
+        {
+          "slug": "biceps-femoris-short-head",
+          "share": 0.12
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.09
+        },
+        {
           "slug": "gastrocnemius-lateral",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "soleus",
-          "share": 0.1
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
         }
       ],
       "categories": [
@@ -44305,7 +44995,9 @@
       "sources": [
         "https://www.ncbi.nlm.nih.gov/books/NBK546688/",
         "https://www.ncbi.nlm.nih.gov/books/NBK532946/",
-        "https://fitwill.app/exercise/1585/runners-stretch/"
+        "https://fitwill.app/exercise/1585/runners-stretch/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -44317,31 +45009,31 @@
       "muscles": [
         {
           "slug": "vastus-lateralis",
-          "share": 0.14
-        },
-        {
-          "slug": "vastus-medialis",
           "share": 0.13
         },
         {
-          "slug": "rectus-femoris",
+          "slug": "vastus-medialis",
           "share": 0.12
-        },
-        {
-          "slug": "vastus-intermedius",
-          "share": 0.11
         },
         {
           "slug": "gluteus-maximus",
           "share": 0.12
         },
         {
+          "slug": "rectus-femoris",
+          "share": 0.1
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.1
+        },
+        {
           "slug": "gastrocnemius-lateral",
-          "share": 0.09
+          "share": 0.08
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.08
+          "share": 0.07
         },
         {
           "slug": "soleus",
@@ -44358,6 +45050,14 @@
         {
           "slug": "semimembranosus",
           "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -44397,7 +45097,9 @@
       "sources": [
         "https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0153307",
         "https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2024.1341772/full",
-        "https://dergipark.org.tr/en/pub/tsed/article/467735"
+        "https://dergipark.org.tr/en/pub/tsed/article/467735",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -44406,19 +45108,31 @@
       "muscles": [
         {
           "slug": "external-oblique",
-          "share": 0.35
-        },
-        {
-          "slug": "internal-oblique",
           "share": 0.3
         },
         {
-          "slug": "rectus-abdominis",
+          "slug": "internal-oblique",
           "share": 0.25
         },
         {
+          "slug": "rectus-abdominis",
+          "share": 0.21
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
           "slug": "transversus-abdominis",
-          "share": 0.1
+          "share": 0.07
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.03
         }
       ],
       "loadFraction": 1,
@@ -44451,7 +45165,9 @@
       "sources": [
         "https://www.nasm.org/resource-center/exercise-library/russian-twist",
         "https://journals.lww.com/nsca-jscr/fulltext/2021/02000/abdominal_muscle_activation_during_common.19.aspx",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727425/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727425/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -44643,19 +45359,27 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.65
+          "share": 0.46
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.15
+          "share": 0.16
         },
         {
-          "slug": "sartorius",
-          "share": 0.1
+          "slug": "psoas-major",
+          "share": 0.13
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.11
         },
         {
           "slug": "external-oblique",
           "share": 0.1
+        },
+        {
+          "slug": "sartorius",
+          "share": 0.04
         }
       ],
       "categories": [
@@ -44685,7 +45409,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Scissor_Kick/0.jpg",
       "sources": [
         "https://www.mdpi.com/2411-5142/7/3/67",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC9505236/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC9505236/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -44694,23 +45420,23 @@
       "muscles": [
         {
           "slug": "vastus-lateralis",
-          "share": 0.18
-        },
-        {
-          "slug": "vastus-medialis",
-          "share": 0.16
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.14
-        },
-        {
-          "slug": "vastus-intermedius",
-          "share": 0.12
+          "share": 0.17
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.18
+          "share": 0.17
+        },
+        {
+          "slug": "vastus-medialis",
+          "share": 0.15
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.12
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.11
         },
         {
           "slug": "biceps-femoris-long-head",
@@ -44727,6 +45453,14 @@
         {
           "slug": "gastrocnemius-medial",
           "share": 0.05
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "loadFraction": 1,
@@ -44758,7 +45492,9 @@
       "sources": [
         "https://www.nasm.org/resource-center/exercise-library/lunge-jump",
         "https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0230841",
-        "https://doi.org/10.3390/jfmk10010042"
+        "https://doi.org/10.3390/jfmk10010042",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -45798,15 +46534,23 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.7
+          "share": 0.5
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.14
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.15
+          "share": 0.12
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.11
         },
         {
           "slug": "external-oblique",
-          "share": 0.1
+          "share": 0.08
         },
         {
           "slug": "transversus-abdominis",
@@ -45843,7 +46587,9 @@
       "sources": [
         "https://exrx.net/WeightExercises/RectusAbdominis/WtLegHipRaise",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395661/",
-        "https://doi.org/10.1589/jpts.30.289"
+        "https://doi.org/10.1589/jpts.30.289",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -46242,11 +46988,19 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.7
+          "share": 0.46
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.13
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.15
+          "share": 0.12
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.1
         },
         {
           "slug": "external-oblique",
@@ -46254,7 +47008,11 @@
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.05
+          "share": 0.06
+        },
+        {
+          "slug": "sartorius",
+          "share": 0.03
         }
       ],
       "loadFraction": 1,
@@ -46287,7 +47045,9 @@
       "sources": [
         "https://exrx.net/WeightExercises/RectusAbdominis/WtLegHipRaise",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395661/",
-        "https://brookbushinstitute.com/articles/lower-ab-workouts-don-t-exist-research-confirmed"
+        "https://brookbushinstitute.com/articles/lower-ab-workouts-don-t-exist-research-confirmed",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -47277,55 +48037,59 @@
       "muscles": [
         {
           "slug": "adductor-magnus",
-          "share": 0.1431
+          "share": 0.14
         },
         {
           "slug": "gluteus-medius",
-          "share": 0.1429
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.1071
-        },
-        {
-          "slug": "vastus-intermedius",
-          "share": 0.1071
+          "share": 0.14
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.1071
+          "share": 0.11
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.1
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.1071
+          "share": 0.1
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.09
         },
         {
           "slug": "soleus",
-          "share": 0.0714
+          "share": 0.07
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.0357
-        },
-        {
-          "slug": "biceps-femoris-short-head",
-          "share": 0.0357
-        },
-        {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.0357
-        },
-        {
-          "slug": "gastrocnemius-medial",
-          "share": 0.0357
-        },
-        {
-          "slug": "semimembranosus",
-          "share": 0.0357
+          "share": 0.04
         },
         {
           "slug": "semitendinosus",
-          "share": 0.0357
+          "share": 0.04
+        },
+        {
+          "slug": "semimembranosus",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-lateral",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-medial",
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.02
         }
       ],
       "categories": [
@@ -47360,7 +48124,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Side_Hop-Sprint/0.jpg",
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC3396299/",
-        "https://physioquart.awf.wroc.pl/pdf-132391-103798?filename=Comparison-of-gluteus-med.pdf"
+        "https://physioquart.awf.wroc.pl/pdf-132391-103798?filename=Comparison-of-gluteus-med.pdf",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -48092,51 +48858,59 @@
       "muscles": [
         {
           "slug": "gluteus-maximus",
-          "share": 0.1665
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.125
-        },
-        {
-          "slug": "vastus-intermedius",
-          "share": 0.125
+          "share": 0.14
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.125
+          "share": 0.12
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.11
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.1
         },
         {
           "slug": "soleus",
-          "share": 0.0833
+          "share": 0.08
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.05
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "biceps-femoris-short-head",
-          "share": 0.0417
-        },
-        {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.0417
-        },
-        {
-          "slug": "gastrocnemius-medial",
-          "share": 0.0417
-        },
-        {
-          "slug": "semimembranosus",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "semitendinosus",
-          "share": 0.0417
+          "share": 0.04
+        },
+        {
+          "slug": "semimembranosus",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-lateral",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-medial",
+          "share": 0.04
         }
       ],
       "categories": [
@@ -48170,7 +48944,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Single-Cone_Sprint_Drill/0.jpg",
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC3396299/",
-        "https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2025.1733669/full"
+        "https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2025.1733669/full",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -48263,56 +49039,60 @@
       ],
       "muscles": [
         {
-          "slug": "adductor-magnus",
-          "share": 0.1431
-        },
-        {
           "slug": "gluteus-medius",
-          "share": 0.1429
+          "share": 0.14
         },
         {
-          "slug": "rectus-femoris",
-          "share": 0.1071
-        },
-        {
-          "slug": "vastus-intermedius",
-          "share": 0.1071
+          "slug": "adductor-magnus",
+          "share": 0.13
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.1071
+          "share": 0.11
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.1
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.1071
+          "share": 0.1
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.09
         },
         {
           "slug": "soleus",
-          "share": 0.0714
+          "share": 0.07
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.0357
-        },
-        {
-          "slug": "biceps-femoris-short-head",
-          "share": 0.0357
-        },
-        {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.0357
-        },
-        {
-          "slug": "gastrocnemius-medial",
-          "share": 0.0357
-        },
-        {
-          "slug": "semimembranosus",
-          "share": 0.0357
+          "share": 0.04
         },
         {
           "slug": "semitendinosus",
-          "share": 0.0357
+          "share": 0.04
+        },
+        {
+          "slug": "semimembranosus",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-lateral",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-medial",
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -48350,7 +49130,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC3396299/",
         "https://doi.org/10.17615/kvkw-nc81",
-        "https://physioquart.awf.wroc.pl/pdf-132391-103798?filename=Comparison-of-gluteus-med.pdf"
+        "https://physioquart.awf.wroc.pl/pdf-132391-103798?filename=Comparison-of-gluteus-med.pdf",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -48521,56 +49303,60 @@
       ],
       "muscles": [
         {
-          "slug": "adductor-magnus",
-          "share": 0.1431
-        },
-        {
           "slug": "gluteus-medius",
-          "share": 0.1429
+          "share": 0.14
         },
         {
-          "slug": "rectus-femoris",
-          "share": 0.1071
-        },
-        {
-          "slug": "vastus-intermedius",
-          "share": 0.1071
+          "slug": "adductor-magnus",
+          "share": 0.13
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.1071
+          "share": 0.11
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.1
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.1071
+          "share": 0.1
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.08
         },
         {
           "slug": "soleus",
-          "share": 0.0714
+          "share": 0.07
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.0357
-        },
-        {
-          "slug": "biceps-femoris-short-head",
-          "share": 0.0357
-        },
-        {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.0357
-        },
-        {
-          "slug": "gastrocnemius-medial",
-          "share": 0.0357
-        },
-        {
-          "slug": "semimembranosus",
-          "share": 0.0357
+          "share": 0.04
         },
         {
           "slug": "semitendinosus",
-          "share": 0.0357
+          "share": 0.04
+        },
+        {
+          "slug": "semimembranosus",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-lateral",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-medial",
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -48607,7 +49393,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Single-Leg_Stride_Jump/0.jpg",
       "sources": [
         "https://doi.org/10.34256/ijpefs2217",
-        "https://pubmed.ncbi.nlm.nih.gov/25226330/"
+        "https://pubmed.ncbi.nlm.nih.gov/25226330/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -48901,15 +49689,23 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.55
+          "share": 0.46
         },
         {
           "slug": "external-oblique",
           "share": 0.15
         },
         {
+          "slug": "psoas-major",
+          "share": 0.14
+        },
+        {
           "slug": "rectus-femoris",
-          "share": 0.3
+          "share": 0.14
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.11
         }
       ],
       "loadFraction": 1,
@@ -48941,7 +49737,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Sit-Up/0.jpg",
       "sources": [
         "https://journals.lww.com/nsca-jscr/fulltext/2015/12000/effect_of_traditional_vs__modified_bent_knee.27.aspx",
-        "https://doi.org/10.1249/01.mss.0000479046.46356.e4"
+        "https://doi.org/10.1249/01.mss.0000479046.46356.e4",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -50464,52 +51262,60 @@
       "name": "Smith Machine Pistol Squat",
       "muscles": [
         {
+          "slug": "gluteus-maximus",
+          "share": 0.15
+        },
+        {
           "slug": "rectus-femoris",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.125
-        },
-        {
-          "slug": "gluteus-maximus",
-          "share": 0.1667
-        },
-        {
-          "slug": "biceps-femoris-long-head",
-          "share": 0.0417
-        },
-        {
-          "slug": "biceps-femoris-short-head",
-          "share": 0.0417
-        },
-        {
-          "slug": "semitendinosus",
-          "share": 0.0417
-        },
-        {
-          "slug": "semimembranosus",
-          "share": 0.0417
-        },
-        {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.0417
-        },
-        {
-          "slug": "gastrocnemius-medial",
-          "share": 0.0417
+          "share": 0.11
         },
         {
           "slug": "soleus",
-          "share": 0.0833
+          "share": 0.08
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-lateral",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-medial",
+          "share": 0.04
+        },
+        {
+          "slug": "biceps-femoris-long-head",
+          "share": 0.04
+        },
+        {
+          "slug": "biceps-femoris-short-head",
+          "share": 0.04
+        },
+        {
+          "slug": "semitendinosus",
+          "share": 0.03
+        },
+        {
+          "slug": "semimembranosus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -50546,7 +51352,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Smith_Machine_Pistol_Squat/0.jpg",
       "sources": [
         "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0230841",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC8876880/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC8876880/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -51899,31 +52707,39 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.45
+          "share": 0.37
+        },
+        {
+          "slug": "mid-chest",
+          "share": 0.14
+        },
+        {
+          "slug": "side-delt",
+          "share": 0.14
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.07
         },
         {
           "slug": "external-oblique",
           "share": 0.05
         },
         {
-          "slug": "mid-chest",
-          "share": 0.1667
-        },
-        {
-          "slug": "side-delt",
-          "share": 0.1667
-        },
-        {
           "slug": "triceps-long-head",
-          "share": 0.0556
+          "share": 0.05
         },
         {
           "slug": "triceps-lateral-head",
-          "share": 0.0556
+          "share": 0.05
         },
         {
           "slug": "triceps-medial-head",
-          "share": 0.0554
+          "share": 0.05
         }
       ],
       "loadFraction": 1,
@@ -51955,7 +52771,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Spider_Crawl/0.jpg",
       "sources": [
         "https://gymnavigator.com/workout-center/exercise/610edfc1c74b1a001b66f4f9/spiderman-crawl/",
-        "https://flabfix.com/how-to-do-spiderman-crawl-properly/"
+        "https://flabfix.com/how-to-do-spiderman-crawl-properly/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -52015,35 +52833,43 @@
       "name": "Spinal Stretch",
       "muscles": [
         {
-          "slug": "iliocostalis-lumborum",
-          "share": 0.15
-        },
-        {
-          "slug": "longissimus-thoracis",
-          "share": 0.15
-        },
-        {
-          "slug": "iliocostalis-thoracis",
-          "share": 0.1
-        },
-        {
-          "slug": "spinalis-thoracis",
-          "share": 0.1
-        },
-        {
           "slug": "latissimus-dorsi",
-          "share": 0.2
+          "share": 0.18
+        },
+        {
+          "slug": "iliocostalis-lumborum",
+          "share": 0.14
         },
         {
           "slug": "rhomboid-major",
-          "share": 0.15
+          "share": 0.14
+        },
+        {
+          "slug": "longissimus-thoracis",
+          "share": 0.13
+        },
+        {
+          "slug": "iliocostalis-thoracis",
+          "share": 0.09
+        },
+        {
+          "slug": "spinalis-thoracis",
+          "share": 0.09
         },
         {
           "slug": "upper-traps",
-          "share": 0.1
+          "share": 0.08
         },
         {
           "slug": "levator-scapulae",
+          "share": 0.05
+        },
+        {
+          "slug": "splenius",
+          "share": 0.05
+        },
+        {
+          "slug": "deep-neck-extensors",
           "share": 0.05
         }
       ],
@@ -52602,52 +53428,60 @@
       "name": "Split Squats",
       "muscles": [
         {
+          "slug": "gluteus-maximus",
+          "share": 0.16
+        },
+        {
           "slug": "biceps-femoris-long-head",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "biceps-femoris-short-head",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "semitendinosus",
-          "share": 0.125
+          "share": 0.12
         },
         {
           "slug": "semimembranosus",
-          "share": 0.125
-        },
-        {
-          "slug": "gluteus-maximus",
-          "share": 0.1667
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.0417
-        },
-        {
-          "slug": "vastus-lateralis",
-          "share": 0.0417
-        },
-        {
-          "slug": "vastus-medialis",
-          "share": 0.0417
-        },
-        {
-          "slug": "vastus-intermedius",
-          "share": 0.0417
-        },
-        {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.0417
-        },
-        {
-          "slug": "gastrocnemius-medial",
-          "share": 0.0417
+          "share": 0.12
         },
         {
           "slug": "soleus",
-          "share": 0.0831
+          "share": 0.08
+        },
+        {
+          "slug": "vastus-lateralis",
+          "share": 0.04
+        },
+        {
+          "slug": "vastus-medialis",
+          "share": 0.04
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-lateral",
+          "share": 0.04
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.03
+        },
+        {
+          "slug": "gastrocnemius-medial",
+          "share": 0.03
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -52676,7 +53510,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Split_Squats/0.jpg",
       "sources": [
         "https://exrx.net/Plyometrics/SplitJump",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727409/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727409/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -54509,19 +55345,27 @@
       "muscles": [
         {
           "slug": "rectus-femoris",
-          "share": 0.5
+          "share": 0.43
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.17
+          "share": 0.15
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.17
+          "share": 0.15
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.14
+          "share": 0.13
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.06
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
         },
         {
           "slug": "sartorius",
@@ -54555,7 +55399,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Standing_Elevated_Quad_Stretch/0.jpg",
       "sources": [
         "https://www.ncbi.nlm.nih.gov/books/NBK539897/",
-        "https://themovementfix.com/basic-anatomy-of-stretching-the-quads/"
+        "https://themovementfix.com/basic-anatomy-of-stretching-the-quads/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -54738,34 +55584,42 @@
       "muscles": [
         {
           "slug": "gluteus-medius",
-          "share": 0.28
+          "share": 0.23
         },
         {
           "slug": "tensor-fasciae-latae",
-          "share": 0.22
+          "share": 0.17
         },
         {
-          "slug": "gluteus-minimus",
-          "share": 0.15
-        },
-        {
-          "slug": "gluteus-maximus",
+          "slug": "psoas-major",
           "share": 0.12
         },
         {
-          "slug": "adductor-magnus",
+          "slug": "gluteus-minimus",
+          "share": 0.12
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.1
+        },
+        {
+          "slug": "gluteus-maximus",
           "share": 0.08
         },
         {
-          "slug": "adductor-longus",
-          "share": 0.06
+          "slug": "adductor-magnus",
+          "share": 0.05
         },
         {
-          "slug": "adductor-brevis",
+          "slug": "adductor-longus",
           "share": 0.05
         },
         {
           "slug": "rectus-femoris",
+          "share": 0.04
+        },
+        {
+          "slug": "adductor-brevis",
           "share": 0.04
         }
       ],
@@ -54796,7 +55650,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Standing_Hip_Circles/0.jpg",
       "sources": [
         "https://doi.org/10.2519/jospt.2013.4116",
-        "https://pubmed.ncbi.nlm.nih.gov/23921296/"
+        "https://pubmed.ncbi.nlm.nih.gov/23921296/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -54804,28 +55660,32 @@
       "name": "Standing Hip Flexors",
       "muscles": [
         {
+          "slug": "psoas-major",
+          "share": 0.28
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.26
+        },
+        {
           "slug": "rectus-femoris",
-          "share": 0.32
-        },
-        {
-          "slug": "pectineus",
-          "share": 0.22
-        },
-        {
-          "slug": "sartorius",
-          "share": 0.18
+          "share": 0.2
         },
         {
           "slug": "tensor-fasciae-latae",
-          "share": 0.14
-        },
-        {
-          "slug": "adductor-longus",
           "share": 0.08
         },
         {
-          "slug": "adductor-brevis",
+          "slug": "sartorius",
+          "share": 0.08
+        },
+        {
+          "slug": "pectineus",
           "share": 0.06
+        },
+        {
+          "slug": "adductor-longus",
+          "share": 0.04
         }
       ],
       "categories": [
@@ -54856,7 +55716,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Standing_Hip_Flexors/0.jpg",
       "sources": [
         "https://theprehabguys.com/hip-flexor-stretch-basics/",
-        "https://samarpanphysioclinic.com/hip-flexor-muscle-exercises/"
+        "https://samarpanphysioclinic.com/hip-flexor-muscle-exercises/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -56425,47 +57287,55 @@
       "muscles": [
         {
           "slug": "gluteus-maximus",
-          "share": 0.5471
+          "share": 0.48
         },
         {
           "slug": "gluteus-medius",
-          "share": 0.1493
+          "share": 0.13
         },
         {
-          "slug": "gluteus-minimus",
-          "share": 0.0498
-        },
-        {
-          "slug": "biceps-femoris-long-head",
-          "share": 0.0398
+          "slug": "psoas-major",
+          "share": 0.06
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.0398
+          "share": 0.05
+        },
+        {
+          "slug": "gluteus-minimus",
+          "share": 0.04
+        },
+        {
+          "slug": "biceps-femoris-long-head",
+          "share": 0.04
         },
         {
           "slug": "semitendinosus",
-          "share": 0.0398
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         },
         {
           "slug": "semimembranosus",
-          "share": 0.0348
+          "share": 0.03
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.0299
+          "share": 0.03
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.0299
+          "share": 0.03
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.0249
+          "share": 0.02
         },
         {
           "slug": "biceps-femoris-short-head",
-          "share": 0.0149
+          "share": 0.01
         }
       ],
       "loadFraction": 1,
@@ -56498,7 +57368,9 @@
       "sources": [
         "https://julielohre.com/glute-step-ups/",
         "https://www.adamkempfitness.com/step-ups-exercise/",
-        "https://fitnessvolt.com/substitute-exercises/step-up-with-knee-raise-alternatives/"
+        "https://fitnessvolt.com/substitute-exercises/step-up-with-knee-raise-alternatives/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -56507,55 +57379,59 @@
       "muscles": [
         {
           "slug": "vastus-lateralis",
-          "share": 0.2204
+          "share": 0.2
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.2002
+          "share": 0.18
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.1902
+          "share": 0.17
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.1401
+          "share": 0.13
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.0501
+          "share": 0.05
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.028
+          "share": 0.03
         },
         {
           "slug": "gastrocnemius-lateral",
-          "share": 0.028
+          "share": 0.03
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.028
+          "share": 0.03
         },
         {
           "slug": "semitendinosus",
-          "share": 0.028
+          "share": 0.03
         },
         {
           "slug": "semimembranosus",
-          "share": 0.027
+          "share": 0.03
         },
         {
           "slug": "soleus",
-          "share": 0.027
+          "share": 0.03
         },
         {
           "slug": "gluteus-medius",
           "share": 0.02
-        },
-        {
-          "slug": "gluteus-minimus",
-          "share": 0.013
         }
       ],
       "categories": [
@@ -56590,7 +57466,9 @@
       "sources": [
         "https://marathonhandbook.com/what-muscles-does-a-stair-stepper-work/",
         "https://peakprimalwellness.com/blogs/wellness/stair-climber-muscles-worked",
-        "https://steelsupplements.com/blogs/steel-blog/how-to-use-the-stairmaster-machine-properly-form-benefits"
+        "https://steelsupplements.com/blogs/steel-blog/how-to-use-the-stairmaster-machine-properly-form-benefits",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -57239,71 +58117,71 @@
       "muscles": [
         {
           "slug": "vastus-lateralis",
-          "share": 0.2195
+          "share": 0.2
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.1997
+          "share": 0.19
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.1997
+          "share": 0.18
         },
         {
           "slug": "vastus-intermedius",
-          "share": 0.1298
+          "share": 0.12
         },
         {
           "slug": "gluteus-medius",
-          "share": 0.0399
+          "share": 0.05
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         },
         {
           "slug": "adductor-magnus",
-          "share": 0.0349
+          "share": 0.03
         },
         {
           "slug": "gastrocnemius-lateral",
-          "share": 0.025
+          "share": 0.03
         },
         {
           "slug": "gastrocnemius-medial",
-          "share": 0.025
+          "share": 0.02
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.018
+          "share": 0.02
         },
         {
           "slug": "semimembranosus",
-          "share": 0.018
+          "share": 0.02
         },
         {
           "slug": "semitendinosus",
-          "share": 0.018
+          "share": 0.02
         },
         {
           "slug": "adductor-longus",
-          "share": 0.015
-        },
-        {
-          "slug": "gluteus-minimus",
-          "share": 0.015
+          "share": 0.02
         },
         {
           "slug": "adductor-brevis",
-          "share": 0.0125
-        },
-        {
-          "slug": "soleus",
-          "share": 0.0125
-        },
-        {
-          "slug": "biceps-femoris-short-head",
           "share": 0.01
         },
         {
-          "slug": "tensor-fasciae-latae",
-          "share": 0.0075
+          "slug": "gluteus-minimus",
+          "share": 0.01
+        },
+        {
+          "slug": "soleus",
+          "share": 0.01
         }
       ],
       "categories": [
@@ -57339,7 +58217,9 @@
       "sources": [
         "https://plainexercise.com/exercise/stride-jump-crossover/",
         "https://aspireathletics.ca/exercises/crossover-stride/",
-        "https://fitnessvolt.com/substitute-exercises/stride-jump-crossover-alternatives/"
+        "https://fitnessvolt.com/substitute-exercises/stride-jump-crossover-alternatives/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -57952,19 +58832,27 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.4999
+          "share": 0.44
         },
         {
           "slug": "latissimus-dorsi",
-          "share": 0.1667
+          "share": 0.14
         },
         {
           "slug": "mid-chest",
-          "share": 0.1667
+          "share": 0.14
         },
         {
           "slug": "side-delt",
-          "share": 0.1667
+          "share": 0.14
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
         }
       ],
       "categories": [
@@ -58002,7 +58890,9 @@
       "sources": [
         "https://doi.org/10.1519/jsc.0b013e3181a06401",
         "https://doi.org/10.1519/jsc.0b013e3181b8676f",
-        "http://freefitnessguru.com/Downloads/powerwheel2.pdf"
+        "http://freefitnessguru.com/Downloads/powerwheel2.pdf",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -58014,19 +58904,27 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.4999
+          "share": 0.42
         },
         {
           "slug": "latissimus-dorsi",
-          "share": 0.1667
+          "share": 0.16
         },
         {
           "slug": "mid-chest",
-          "share": 0.1667
+          "share": 0.15
         },
         {
           "slug": "side-delt",
-          "share": 0.1667
+          "share": 0.15
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.07
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.05
         }
       ],
       "categories": [
@@ -58062,7 +58960,9 @@
       "sources": [
         "https://doi.org/10.1519/jsc.0b013e3181a06401",
         "https://doi.org/10.1519/jsc.0b013e3181b8676f",
-        "http://freefitnessguru.com/Downloads/powerwheel2.pdf"
+        "http://freefitnessguru.com/Downloads/powerwheel2.pdf",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -58071,31 +58971,39 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.4998
+          "share": 0.47
         },
         {
           "slug": "mid-chest",
-          "share": 0.1667
+          "share": 0.15
         },
         {
           "slug": "side-delt",
-          "share": 0.1667
+          "share": 0.15
         },
         {
           "slug": "iliocostalis-lumborum",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "iliocostalis-thoracis",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "longissimus-thoracis",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "spinalis-thoracis",
-          "share": 0.0417
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -58131,7 +59039,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC5384053/",
         "http://freefitnessguru.com/Downloads/powerwheel2.pdf",
-        "https://maniacmuscle.com/suspended-abdominal-fallout/"
+        "https://maniacmuscle.com/suspended-abdominal-fallout/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -58205,7 +59115,19 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 1
+          "share": 0.74
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.11
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.09
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.06
         }
       ],
       "categories": [
@@ -58240,7 +59162,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Suspended_Reverse_Crunch/0.jpg",
       "sources": [
         "http://freefitnessguru.com/Downloads/powerwheel2.pdf",
-        "https://www.jospt.org/doi/10.2519/jospt.2010.3073"
+        "https://www.jospt.org/doi/10.2519/jospt.2010.3073",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -58910,7 +59834,19 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 1
+          "share": 0.78
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.08
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.08
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.06
         }
       ],
       "categories": [
@@ -58940,7 +59876,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Toe_Touchers/0.jpg",
       "sources": [
         "https://doi.org/10.1249/01.mss.0000384408.90473.98",
-        "https://www.jospt.org/doi/10.2519/jospt.2010.3073"
+        "https://www.jospt.org/doi/10.2519/jospt.2010.3073",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -59003,51 +59941,59 @@
       "muscles": [
         {
           "slug": "gluteus-maximus",
-          "share": 0.1665
-        },
-        {
-          "slug": "rectus-femoris",
-          "share": 0.125
-        },
-        {
-          "slug": "vastus-intermedius",
-          "share": 0.125
+          "share": 0.16
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.125
+          "share": 0.12
+        },
+        {
+          "slug": "vastus-intermedius",
+          "share": 0.12
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.125
+          "share": 0.11
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.1
         },
         {
           "slug": "soleus",
-          "share": 0.0833
+          "share": 0.08
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "biceps-femoris-short-head",
-          "share": 0.0417
-        },
-        {
-          "slug": "gastrocnemius-lateral",
-          "share": 0.0417
-        },
-        {
-          "slug": "gastrocnemius-medial",
-          "share": 0.0417
-        },
-        {
-          "slug": "semimembranosus",
-          "share": 0.0417
+          "share": 0.04
         },
         {
           "slug": "semitendinosus",
-          "share": 0.0417
+          "share": 0.04
+        },
+        {
+          "slug": "semimembranosus",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-lateral",
+          "share": 0.04
+        },
+        {
+          "slug": "gastrocnemius-medial",
+          "share": 0.04
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.04
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -59080,7 +60026,9 @@
       "description": "Running or hiking on trails will get the blood pumping and heart beating almost immediately. Make sure you have good shoes. While you use the muscles in your calves and buttocks to pull yourself up a hill, the knees, joints and ankles absorb the bulk of the pounding coming back down. Take smaller steps as you walk downhill, keep your knees bent to reduce the impact and slow down to avoid falling.",
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Trail_Running_Walking/0.jpg",
       "sources": [
-        "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0229507"
+        "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0229507",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -59543,15 +60491,19 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.65
+          "share": 0.57
         },
         {
           "slug": "external-oblique",
-          "share": 0.15
+          "share": 0.14
         },
         {
           "slug": "transversus-abdominis",
-          "share": 0.1
+          "share": 0.09
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.06
         },
         {
           "slug": "internal-oblique",
@@ -59560,6 +60512,10 @@
         {
           "slug": "rectus-femoris",
           "share": 0.05
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.04
         }
       ],
       "loadFraction": 1,
@@ -59592,7 +60548,8 @@
       "sources": [
         "https://pubmed.ncbi.nlm.nih.gov/9118976/",
         "https://journals.lww.com/nsca-jscr/fulltext/2010/12000/electromyographic_response_of_the_abdominal.29.aspx",
-        "https://air.unimi.it/handle/2434/1047997"
+        "https://air.unimi.it/handle/2434/1047997",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -60691,15 +61648,15 @@
       "muscles": [
         {
           "slug": "vastus-lateralis",
-          "share": 0.22
+          "share": 0.21
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.18
+          "share": 0.17
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.15
+          "share": 0.13
         },
         {
           "slug": "gluteus-maximus",
@@ -60719,7 +61676,15 @@
         },
         {
           "slug": "gastrocnemius-lateral",
-          "share": 0.06
+          "share": 0.05
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.03
+        },
+        {
+          "slug": "iliacus",
+          "share": 0.02
         }
       ],
       "categories": [
@@ -60759,7 +61724,9 @@
       "sources": [
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC3299003/",
         "https://doi.org/10.5812/asjsm.35308",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC3011859/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC3011859/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -61256,19 +62223,27 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.8
+          "share": 0.58
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.11
         },
         {
           "slug": "external-oblique",
           "share": 0.1
         },
         {
-          "slug": "internal-oblique",
-          "share": 0.05
+          "slug": "iliacus",
+          "share": 0.08
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.05
+          "share": 0.07
+        },
+        {
+          "slug": "internal-oblique",
+          "share": 0.06
         }
       ],
       "categories": [
@@ -61303,7 +62278,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Weighted_Sit-Ups_-_With_Bands/0.jpg",
       "sources": [
         "https://doi.org/10.1249/01.mss.0000401114.83887.f0",
-        "https://researchportal.ulisboa.pt/en/publications/emg-activation-of-abdominal-muscles-in-the-crunch-exercise-perfor/"
+        "https://researchportal.ulisboa.pt/en/publications/emg-activation-of-abdominal-muscles-in-the-crunch-exercise-perfor/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -62062,23 +63039,31 @@
       "muscles": [
         {
           "slug": "rectus-abdominis",
-          "share": 0.7
+          "share": 0.52
         },
         {
-          "slug": "rectus-femoris",
-          "share": 0.12
+          "slug": "psoas-major",
+          "share": 0.14
         },
         {
-          "slug": "external-oblique",
+          "slug": "iliacus",
           "share": 0.1
         },
         {
+          "slug": "rectus-femoris",
+          "share": 0.1
+        },
+        {
+          "slug": "external-oblique",
+          "share": 0.08
+        },
+        {
           "slug": "biceps-long-head",
-          "share": 0.04
+          "share": 0.03
         },
         {
           "slug": "latissimus-dorsi",
-          "share": 0.04
+          "share": 0.03
         }
       ],
       "loadFraction": 1,
@@ -62110,7 +63095,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Wind_Sprints/0.jpg",
       "sources": [
         "https://doi.org/10.1097/00005768-200505001-02040",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395661/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395661/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -62119,34 +63106,26 @@
       "muscles": [
         {
           "slug": "gluteus-medius",
-          "share": 0.3
+          "share": 0.24
         },
         {
           "slug": "external-oblique",
-          "share": 0.2
+          "share": 0.18
         },
         {
           "slug": "gluteus-maximus",
-          "share": 0.15
+          "share": 0.12
         },
         {
-          "slug": "biceps-femoris-long-head",
+          "slug": "psoas-major",
+          "share": 0.07
+        },
+        {
+          "slug": "iliacus",
           "share": 0.06
         },
         {
-          "slug": "biceps-femoris-short-head",
-          "share": 0.05
-        },
-        {
-          "slug": "iliocostalis-lumborum",
-          "share": 0.05
-        },
-        {
-          "slug": "semimembranosus",
-          "share": 0.05
-        },
-        {
-          "slug": "semitendinosus",
+          "slug": "biceps-femoris-long-head",
           "share": 0.05
         },
         {
@@ -62154,8 +63133,28 @@
           "share": 0.05
         },
         {
+          "slug": "biceps-femoris-short-head",
+          "share": 0.04
+        },
+        {
+          "slug": "semitendinosus",
+          "share": 0.04
+        },
+        {
+          "slug": "semimembranosus",
+          "share": 0.04
+        },
+        {
+          "slug": "iliocostalis-lumborum",
+          "share": 0.04
+        },
+        {
           "slug": "quadratus-lumborum",
           "share": 0.04
+        },
+        {
+          "slug": "rectus-femoris",
+          "share": 0.03
         }
       ],
       "categories": [
@@ -62184,7 +63183,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Windmills/0.jpg",
       "sources": [
         "https://barbend.com/kettlebell-windmill/",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4637916/"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4637916/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -62196,39 +63197,47 @@
       "muscles": [
         {
           "slug": "gluteus-maximus",
-          "share": 0.15
+          "share": 0.13
+        },
+        {
+          "slug": "psoas-major",
+          "share": 0.1
         },
         {
           "slug": "rectus-femoris",
-          "share": 0.12
+          "share": 0.09
         },
         {
           "slug": "biceps-femoris-long-head",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "semimembranosus",
-          "share": 0.1
+          "share": 0.09
         },
         {
           "slug": "semitendinosus",
-          "share": 0.1
+          "share": 0.09
         },
         {
-          "slug": "biceps-femoris-short-head",
+          "slug": "iliacus",
           "share": 0.08
         },
         {
           "slug": "external-oblique",
-          "share": 0.08
+          "share": 0.07
+        },
+        {
+          "slug": "biceps-femoris-short-head",
+          "share": 0.06
         },
         {
           "slug": "rectus-abdominis",
-          "share": 0.08
+          "share": 0.05
         },
         {
           "slug": "vastus-lateralis",
-          "share": 0.05
+          "share": 0.04
         },
         {
           "slug": "gastrocnemius-lateral",
@@ -62240,11 +63249,7 @@
         },
         {
           "slug": "vastus-medialis",
-          "share": 0.04
-        },
-        {
-          "slug": "front-delt",
-          "share": 0.02
+          "share": 0.03
         }
       ],
       "categories": [
@@ -62274,7 +63279,9 @@
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Worlds_Greatest_Stretch/0.jpg",
       "sources": [
         "https://www.pt2austin.com/movement-library/worlds-greatest-stretch",
-        "https://www.menshealth.com/uk/fitness/a64487316/worlds-greatest-stretch/"
+        "https://www.menshealth.com/uk/fitness/a64487316/worlds-greatest-stretch/",
+        "https://pubmed.ncbi.nlm.nih.gov/9118976/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11546833/"
       ]
     },
     {
@@ -62758,6 +63765,486 @@
       "sources": [
         "https://doi.org/10.3390/sports11030064",
         "https://journals.lww.com/nsca-scj/fulltext/2014/02000/exercise_technique__the_zottman_curl.15.aspx"
+      ]
+    },
+    {
+      "id": "cat-chin-to-chest-stretch",
+      "name": "Chin To Chest Stretch",
+      "aliases": [
+        "neck stretch"
+      ],
+      "muscles": [
+        {
+          "slug": "splenius",
+          "share": 0.34
+        },
+        {
+          "slug": "deep-neck-extensors",
+          "share": 0.3
+        },
+        {
+          "slug": "upper-traps",
+          "share": 0.18
+        },
+        {
+          "slug": "levator-scapulae",
+          "share": 0.13
+        },
+        {
+          "slug": "rhomboid-major",
+          "share": 0.05
+        }
+      ],
+      "categories": [
+        "stretching",
+        "isometric"
+      ],
+      "equipment": [
+        "bodyweight"
+      ],
+      "movementPattern": "mobility",
+      "metrics": [
+        {
+          "key": "duration",
+          "kind": "duration"
+        }
+      ],
+      "setTypes": [
+        "warmup",
+        "main",
+        "cooldown"
+      ],
+      "defaultSetCount": 3,
+      "defaultValues": {
+        "duration": 30
+      },
+      "description": "Get into a seated position on the floor. Place both hands at the rear of your head, fingers interlocked, thumbs pointing down and elbows pointing straight ahead. Slowly pull your head down to your chest. Hold for 20-30 seconds.",
+      "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Chin_To_Chest_Stretch/0.jpg",
+      "sources": [
+        "https://link.springer.com/article/10.1186/s40798-017-0083-2",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395756/"
+      ]
+    },
+    {
+      "id": "cat-isometric-neck-exercise-front-and-back",
+      "name": "Isometric Neck Exercise - Front And Back",
+      "aliases": [
+        "neck isometric"
+      ],
+      "muscles": [
+        {
+          "slug": "sternocleidomastoid",
+          "share": 0.28
+        },
+        {
+          "slug": "splenius",
+          "share": 0.2
+        },
+        {
+          "slug": "deep-neck-extensors",
+          "share": 0.17
+        },
+        {
+          "slug": "deep-neck-flexors",
+          "share": 0.14
+        },
+        {
+          "slug": "upper-traps",
+          "share": 0.11
+        },
+        {
+          "slug": "scalenes",
+          "share": 0.1
+        }
+      ],
+      "categories": [
+        "strength",
+        "isolation",
+        "isometric",
+        "bodyweight"
+      ],
+      "equipment": [
+        "bodyweight"
+      ],
+      "movementPattern": "other",
+      "metrics": [
+        {
+          "key": "duration",
+          "kind": "duration"
+        }
+      ],
+      "setTypes": [
+        "warmup",
+        "main",
+        "cooldown"
+      ],
+      "defaultSetCount": 3,
+      "defaultValues": {
+        "duration": 15
+      },
+      "description": "With your head and neck in a neutral position (normal position with head erect facing forward), place both of your hands on the front side of your head. Now gently push forward as you contract the neck muscles but resisting any movement of your head. Start with slow tension and increase slowly. Keep breathing normally as you execute this contraction. Hold for the recommended number of seconds. Now release the tension slowly. Rest for the recommended amount of time and repeat with your hands placed on the back side of your head.",
+      "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Isometric_Neck_Exercise_-_Front_And_Back/0.jpg",
+      "sources": [
+        "https://link.springer.com/article/10.1186/s40798-017-0083-2",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395756/"
+      ]
+    },
+    {
+      "id": "cat-isometric-neck-exercise-sides",
+      "name": "Isometric Neck Exercise - Sides",
+      "aliases": [
+        "side neck isometric"
+      ],
+      "muscles": [
+        {
+          "slug": "sternocleidomastoid",
+          "share": 0.3
+        },
+        {
+          "slug": "scalenes",
+          "share": 0.24
+        },
+        {
+          "slug": "splenius",
+          "share": 0.18
+        },
+        {
+          "slug": "levator-scapulae",
+          "share": 0.13
+        },
+        {
+          "slug": "upper-traps",
+          "share": 0.1
+        },
+        {
+          "slug": "deep-neck-extensors",
+          "share": 0.05
+        }
+      ],
+      "categories": [
+        "strength",
+        "isolation",
+        "isometric",
+        "bodyweight"
+      ],
+      "equipment": [
+        "bodyweight"
+      ],
+      "movementPattern": "other",
+      "metrics": [
+        {
+          "key": "duration",
+          "kind": "duration"
+        }
+      ],
+      "setTypes": [
+        "warmup",
+        "main",
+        "cooldown"
+      ],
+      "defaultSetCount": 3,
+      "defaultValues": {
+        "duration": 15
+      },
+      "description": "With your head and neck in a neutral position (normal position with head erect facing forward), place your left hand on the left side of your head. Now gently push towards the left as you contract the left neck muscles but resisting any movement of your head. Start with slow tension and increase slowly. Keep breathing normally as you execute this contraction. Hold for the recommended number of seconds. Now release the tension slowly. Rest for the recommended amount of time and repeat with your right hand placed on the right side of your head.",
+      "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Isometric_Neck_Exercise_-_Sides/0.jpg",
+      "sources": [
+        "https://link.springer.com/article/10.1186/s40798-017-0083-2",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395756/"
+      ]
+    },
+    {
+      "id": "cat-lying-face-down-plate-neck-resistance",
+      "name": "Lying Face Down Plate Neck Resistance",
+      "aliases": [
+        "neck extension",
+        "plate neck extension"
+      ],
+      "muscles": [
+        {
+          "slug": "splenius",
+          "share": 0.35
+        },
+        {
+          "slug": "deep-neck-extensors",
+          "share": 0.33
+        },
+        {
+          "slug": "upper-traps",
+          "share": 0.2
+        },
+        {
+          "slug": "levator-scapulae",
+          "share": 0.12
+        }
+      ],
+      "categories": [
+        "strength",
+        "isolation"
+      ],
+      "equipment": [
+        "plate",
+        "bench"
+      ],
+      "movementPattern": "other",
+      "metrics": [
+        {
+          "key": "weight",
+          "kind": "weight"
+        },
+        {
+          "key": "reps",
+          "kind": "count"
+        }
+      ],
+      "setTypes": [
+        "warmup",
+        "main",
+        "cooldown"
+      ],
+      "defaultSetCount": 3,
+      "defaultValues": {
+        "weight": 2.5,
+        "reps": 15
+      },
+      "description": "Lie face down with your whole body straight on a flat bench while holding a weight plate behind your head. Tip: You will need to position yourself so that your shoulders are slightly above the end of a flat bench in order for the upper chest, neck and face to be off the bench. This will be your starting position. While keeping the plate secure on the back of your head slowly lower your head (as in saying \"yes\") as you breathe in. Raise your head back up to the starting position in a semi-circular motion as you breathe out. Hold the contraction for a second. Repeat for the recommended amount of repetitions.",
+      "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Lying_Face_Down_Plate_Neck_Resistance/0.jpg",
+      "sources": [
+        "https://link.springer.com/article/10.1186/s40798-017-0083-2",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395756/"
+      ]
+    },
+    {
+      "id": "cat-lying-face-up-plate-neck-resistance",
+      "name": "Lying Face Up Plate Neck Resistance",
+      "aliases": [
+        "neck curl",
+        "neck flexion",
+        "plate neck curl"
+      ],
+      "muscles": [
+        {
+          "slug": "sternocleidomastoid",
+          "share": 0.5
+        },
+        {
+          "slug": "deep-neck-flexors",
+          "share": 0.28
+        },
+        {
+          "slug": "scalenes",
+          "share": 0.22
+        }
+      ],
+      "categories": [
+        "strength",
+        "isolation"
+      ],
+      "equipment": [
+        "plate",
+        "bench"
+      ],
+      "movementPattern": "other",
+      "metrics": [
+        {
+          "key": "weight",
+          "kind": "weight"
+        },
+        {
+          "key": "reps",
+          "kind": "count"
+        }
+      ],
+      "setTypes": [
+        "warmup",
+        "main",
+        "cooldown"
+      ],
+      "defaultSetCount": 3,
+      "defaultValues": {
+        "weight": 2.5,
+        "reps": 15
+      },
+      "description": "Lie face up with your whole body straight on a flat bench while holding a weight plate on top of your forehead. Tip: You will need to position yourself so that your shoulders are slightly above the end of a flat bench in order for the traps, neck and head to be off the bench. This will be your starting position. While keeping the plate secure on your forehead slowly lower your head back in a semi-circular motion as you breathe in. Raise your head back up to the starting position in a semi-circular motion as you breathe out. Hold the contraction for a second. Repeat for the recommended amount of repetitions.",
+      "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Lying_Face_Up_Plate_Neck_Resistance/0.jpg",
+      "sources": [
+        "https://link.springer.com/article/10.1186/s40798-017-0083-2",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395756/"
+      ]
+    },
+    {
+      "id": "cat-neck-smr",
+      "name": "Neck-SMR",
+      "aliases": [
+        "neck smr",
+        "neck foam roll"
+      ],
+      "muscles": [
+        {
+          "slug": "splenius",
+          "share": 0.38
+        },
+        {
+          "slug": "deep-neck-extensors",
+          "share": 0.3
+        },
+        {
+          "slug": "upper-traps",
+          "share": 0.22
+        },
+        {
+          "slug": "levator-scapulae",
+          "share": 0.1
+        }
+      ],
+      "categories": [
+        "stretching",
+        "isometric"
+      ],
+      "equipment": [
+        "foam-roller"
+      ],
+      "movementPattern": "mobility",
+      "metrics": [
+        {
+          "key": "duration",
+          "kind": "duration"
+        }
+      ],
+      "setTypes": [
+        "warmup",
+        "main",
+        "cooldown"
+      ],
+      "defaultSetCount": 3,
+      "defaultValues": {
+        "duration": 30
+      },
+      "description": "Using a muscle roller or a rolling pin, place the roller behind your head and against your neck. Make sure that you do not place the roller directly against the spine, but turned slightly so that the roller is pressed against the muscles to either side of the spine. This will be your starting position. Starting at the top of your neck, slowly roll down the muscles of your neck, pausing at points of tension for 10-30 seconds.",
+      "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Neck-SMR/0.jpg",
+      "sources": [
+        "https://link.springer.com/article/10.1186/s40798-017-0083-2",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395756/"
+      ]
+    },
+    {
+      "id": "cat-seated-head-harness-neck-resistance",
+      "name": "Seated Head Harness Neck Resistance",
+      "aliases": [
+        "neck harness",
+        "head harness neck extension"
+      ],
+      "muscles": [
+        {
+          "slug": "splenius",
+          "share": 0.36
+        },
+        {
+          "slug": "deep-neck-extensors",
+          "share": 0.34
+        },
+        {
+          "slug": "upper-traps",
+          "share": 0.2
+        },
+        {
+          "slug": "levator-scapulae",
+          "share": 0.1
+        }
+      ],
+      "categories": [
+        "strength",
+        "isolation"
+      ],
+      "equipment": [
+        "plate",
+        "bench",
+        "other"
+      ],
+      "movementPattern": "other",
+      "metrics": [
+        {
+          "key": "weight",
+          "kind": "weight"
+        },
+        {
+          "key": "reps",
+          "kind": "count"
+        }
+      ],
+      "setTypes": [
+        "warmup",
+        "main",
+        "cooldown"
+      ],
+      "defaultSetCount": 3,
+      "defaultValues": {
+        "weight": 5,
+        "reps": 15
+      },
+      "description": "Place a neck strap on the floor at the end of a flat bench. Once you have selected the weights, sit at the end of the flat bench with your feet wider than shoulder width apart from each other. Your toes should be pointed out. Slowly move your torso forward until it is almost parallel with the floor. Using both hands, securely position the neck strap around your head. Tip: Make sure the weights are still lying on the floor to prevent any strain on the neck. Now grab the weight with both hands while elevating your torso back until it is almost perpendicular to the floor. Note: Your head and torso needs to be slightly tilted forward to perform this exercise. Now place both hands on top of your knees. This is the starting position. Slowly lower your neck down until your chin touches the upper part of your chest while breathing in. While exhaling, bring your neck back to the starting position. Repeat for the recommended amount of repetitions.",
+      "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Seated_Head_Harness_Neck_Resistance/0.jpg",
+      "sources": [
+        "https://link.springer.com/article/10.1186/s40798-017-0083-2",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395756/"
+      ]
+    },
+    {
+      "id": "cat-side-neck-stretch",
+      "name": "Side Neck Stretch",
+      "aliases": [
+        "neck side stretch"
+      ],
+      "muscles": [
+        {
+          "slug": "scalenes",
+          "share": 0.27
+        },
+        {
+          "slug": "sternocleidomastoid",
+          "share": 0.22
+        },
+        {
+          "slug": "upper-traps",
+          "share": 0.22
+        },
+        {
+          "slug": "levator-scapulae",
+          "share": 0.17
+        },
+        {
+          "slug": "splenius",
+          "share": 0.12
+        }
+      ],
+      "categories": [
+        "stretching",
+        "isometric"
+      ],
+      "equipment": [
+        "bodyweight"
+      ],
+      "movementPattern": "mobility",
+      "metrics": [
+        {
+          "key": "duration",
+          "kind": "duration"
+        }
+      ],
+      "setTypes": [
+        "warmup",
+        "main",
+        "cooldown"
+      ],
+      "defaultSetCount": 3,
+      "defaultValues": {
+        "duration": 30
+      },
+      "description": "Start with your shoulders relaxed, gently tilt your head towards your shoulder. Assist stretch with a gentle pull on the side of the head.",
+      "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Side_Neck_Stretch/0.jpg",
+      "sources": [
+        "https://link.springer.com/article/10.1186/s40798-017-0083-2",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4395756/"
       ]
     }
   ]

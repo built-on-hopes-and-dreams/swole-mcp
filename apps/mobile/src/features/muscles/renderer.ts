@@ -11,13 +11,16 @@ export type Rgb = readonly [number, number, number];
 /** The colours muscles are mixed from (0–1, as in the theme): at rest, worked most, and the light on a chosen one. */
 export interface BodyInk {
   rest: Rgb;
+  /** What a muscle's strength from 0 to 1 goes to from `rest`; above 1 it goes on to `mid` at 1.5 and `high` at 2 (looks.ts). */
   worked: Rgb;
+  mid: Rgb;
+  high: Rgb;
   lit: Rgb;
   rim: Rgb;
 }
 
 export interface BodyRenderer {
-  /** `looks`: per muscle, in the mesh's order: how worked its left and its right half are, how solid it is, and 1 when chosen (all 0–1). */
+  /** `looks`: per muscle, in the mesh's order: the strength of its left and its right half (0–2, see BodyInk), how solid it is, and 1 when chosen. */
   draw(view: BodyView, looks: Float32Array): void;
 }
 
@@ -42,6 +45,8 @@ uniform float yawSin;
 uniform vec4 looks[${muscles}];
 uniform vec3 rest;
 uniform vec3 worked;
+uniform vec3 mid;
+uniform vec3 high;
 uniform vec3 lit;
 uniform float solid; // 1: draw what is solid; 0: draw what is seen through
 out vec4 look;
@@ -52,7 +57,8 @@ void main() {
   int m = int(kind.x + 0.5);
   vec4 how = looks[m]; // left half, right half, solid, chosen
   // The body faces +z, so its own left is at +x.
-  vec3 base = mix(rest, worked, place.x >= 0.0 ? how.x : how.y);
+  float at = place.x >= 0.0 ? how.x : how.y;
+  vec3 base = at <= 1.0 ? mix(rest, worked, at) : at <= 1.5 ? mix(worked, mid, (at - 1.0) * 2.0) : mix(mid, high, (at - 1.5) * 2.0);
   look = vec4(mix(base, lit, 0.3 * how.w), how.z);
   chosen = how.w;
   open = kind.y / 255.0;
@@ -116,7 +122,7 @@ export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, ink: BodyInk): Bo
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`the body's shaders were refused: ${gl.getProgramInfoLog(program)}`);
   gl.useProgram(program);
   const at = (name: string) => gl.getUniformLocation(program, name);
-  const u = { view: at('view'), yawCos: at('yawCos'), yawSin: at('yawSin'), looks: at('looks'), rest: at('rest'), worked: at('worked'), lit: at('lit'), solid: at('solid'), rim: at('rim') };
+  const u = { view: at('view'), yawCos: at('yawCos'), yawSin: at('yawSin'), looks: at('looks'), rest: at('rest'), worked: at('worked'), mid: at('mid'), high: at('high'), lit: at('lit'), solid: at('solid'), rim: at('rim') };
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
@@ -132,7 +138,7 @@ export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, ink: BodyInk): Bo
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
-  for (const [to, c] of [[u.rest, ink.rest], [u.worked, ink.worked], [u.lit, ink.lit], [u.rim, ink.rim]] as const) gl.uniform3f(to, c[0], c[1], c[2]);
+  for (const [to, c] of [[u.rest, ink.rest], [u.worked, ink.worked], [u.mid, ink.mid], [u.high, ink.high], [u.lit, ink.lit], [u.rim, ink.rim]] as const) gl.uniform3f(to, c[0], c[1], c[2]);
   const triangles = mesh.triangleCount * 3;
 
   return {

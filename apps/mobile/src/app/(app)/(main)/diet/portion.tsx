@@ -2,10 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { FOOD_SOURCES, scaled, type EntryOrigin, type Food } from '@swole/shared';
-import { basisAmountText, basisCellUnit, basisToSI, siToBasis } from '../../../../features/diet/format';
+import { basisAmountText, basisCellUnit, basisName, basisToSI, siToBasis } from '../../../../features/diet/format';
 import { isCatalogueFood, useDietUnits, useFood, useHideNumbers } from '../../../../features/diet/hooks';
 import { MacroStrip } from '../../../../features/diet/NutrientGroups';
 import { ReportSheet } from '../../../../features/diet/ReportSheet';
+import { portionKey, portionsOf } from '../../../../features/diet/servings';
 import { tray } from '../../../../features/diet/tray';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -48,17 +49,17 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
   const units = useDietUnits();
   const hide = useHideNumbers();
   const r = food.current;
-  // Household measures first, then the food's other portions (a scoop, a serve).
-  const portions = [...food.portions].sort((a, b) => Number(b.measureId != null) - Number(a.measureId != null));
-  const [choice, setChoice] = useState<string>(portions[0]?.id ?? BASIS);
+  // The usual one first, as it is meant by the food's name alone.
+  const portions = portionsOf({ id: food.id, basisAmount: r.basisAmount, basisUnit: r.basisUnit, portions: food.portions });
+  const [choice, setChoice] = useState<string>(portions[0] ? portionKey(portions[0]) : BASIS);
   const [count, setCount] = useState<number | null>(portions[0] ? 1 : r.basisAmount);
-  const portion = portions.find((p) => p.id === choice) ?? null;
+  const portion = portions.find((p) => portionKey(p) === choice) ?? null;
   const amount = count == null ? null : portion ? count * portion.basisAmount : count;
   const v = amount == null ? null : scaled(r.values, r, amount);
   const text = portion ? `${round1(count ?? 0)} × ${portion.label}` : amount != null ? basisAmountText(amount, r.basisUnit, units) : '';
   const add = () => {
     if (amount == null || amount <= 0 || !v) return;
-    tray.add({ foodId: food.id, name: r.name, amount: portion ? null : amount, portionId: portion?.id ?? null, quantity: portion ? count : null, text, energyJ: v.energy_j ?? null, proteinG: v.protein_g ?? null, origin });
+    tray.add({ foodId: food.id, name: r.name, amount: portion?.id ? null : amount, portionId: portion?.id ?? null, quantity: portion?.id ? count : null, text, energyJ: v.energy_j ?? null, proteinG: v.protein_g ?? null, origin });
     drawer.close();
   };
   const own = !isCatalogueFood(food.id);
@@ -67,17 +68,17 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
       <ChipWrap label="Portion">
         {portions.map((p) => (
           <Chip
-            key={p.id}
+            key={portionKey(p)}
             label={`${p.label} · ${basisAmountText(p.basisAmount, r.basisUnit, units)}`}
-            active={choice === p.id}
+            active={choice === portionKey(p)}
             onPress={() => {
-              setChoice(p.id);
+              setChoice(portionKey(p));
               setCount(1);
             }}
           />
         ))}
         <Chip
-          label={r.basisUnit === 'g' ? (units.food === 'oz' ? 'Ounces' : 'Grams') : r.basisUnit === 'ml' ? (units.fluid === 'fl_oz' ? 'Fluid ounces' : 'Millilitres') : 'Units'}
+          label={basisName(r.basisUnit, units)}
           active={choice === BASIS}
           onPress={() => {
             setChoice(BASIS);
@@ -85,7 +86,7 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
           }}
         />
       </ChipWrap>
-      <CellField label={portion ? `How many ${portion.label.toLowerCase()}` : 'How much'}>
+      <CellField label={portion ? 'How many' : 'How much'}>
         <NumberCell
           key={choice}
           si={count == null ? undefined : portion ? count : basisToSI(count, r.basisUnit)}

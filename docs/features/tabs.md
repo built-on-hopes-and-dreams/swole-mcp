@@ -17,15 +17,15 @@ weeks: the weeks, the lifts, the muscles and the latest workouts (ADR 0093).
 - mobile: `apps/mobile/src/navigation/tabs.ts` (order, labels, glyphs)
 - mobile: `apps/mobile/src/ui/pill/` (`TabPill.tsx` the bar, `hide.ts` when it goes and comes, `pill.ts` where it stands now, `TabScrollView.tsx` the scroll view of every tab's page, `room.ts`, `useOnPill.ts` for what stands on it), `ui/PlannedList.tsx`, `features/tabs/TabPlaceholder.tsx`
 - mobile: `apps/mobile/src/ui/TabSkeleton.tsx` (`TabBody`: a tab's content, a skeleton until first opened), `features/calendar/` (Home's calendar, month by arrows; `MonthDays.tsx`, the one month of days that Home, a routine and every day picker draw; `MonthPage.tsx`, `marks.ts` lifestyle marks)
-- mobile: `features/progress/` (`Training.tsx` weeks, strength, muscles; `LiftOverTime.tsx`; `lifts.ts` lifts to follow, phone-only), `app/(app)/(main)/progress/` (`lift`, `lifts`, `workouts`), `features/trends/` (the range and the weeks card every page of trends uses), `ui/WeekBars.tsx`
-- shared: `progress.ts` (weeks, weekly training and where the work went, weekly diet and sleep, relative strength, sessions against the night before)
+- mobile: `features/progress/` (`Training.tsx` weeks and strength; `MuscleTrends.tsx` the body; `LiftOverTime.tsx`; `lifts.ts` lifts to follow, phone-only), `app/(app)/(main)/progress/` (`lift`, `lifts`, `workouts`), `features/trends/` (the range and the weeks card every page of trends uses), `ui/WeekBars.tsx`
+- shared: `progress.ts` (weeks, weekly training, weekly diet and sleep, relative strength, sessions against the night before)
 - shared: `packages/shared/src/theme.ts` (glyph slots `tab.*`); art in `apps/mobile/src/theme/glyphs.tsx`
 
 ## Per tab
 - Network: search, the heart, the QR code, this week's board, then friends' posts (social.md, ADR 0076).
 - Lifestyle: food, sleep, body and steps for a day (diet.md, body.md, sleep.md).
 - Dashboard: start workout, routines, the stats card (duration and volume, then workouts and distance, or sets where nothing went a distance, over 7, 14 or 30 days with the change against the days before; ADR 0107), calendar with lifestyle marks, then the 3D body and radar for the same days (ADR 0067).
-- Progress (ADR 0093): over 4 or 12 weeks, volume, workouts, sets and time (one drawn by week, a tapped bar says its week with its PRs); Strength, the lifts followed (picked, else the three most trained) with a line through each workout's best, or each week's past 12 workouts (`liftTrend`), each opening its own page with its 1-rep max, strength against body weight and the weight trend; Muscles, each group's share of the work; the three latest workouts and See all. With no workout, one line. Body, food, sleep and steps have their trends in Lifestyle (body.md, diet.md, sleep.md).
+- Progress (ADR 0093): over 4 or 12 weeks, volume, workouts, sets and time (one drawn by week, a tapped bar says its week with its PRs); Strength, the lifts followed (picked, else the three most trained) with a line through each workout's best, or each week's past 12 workouts (`liftTrend`), each opening its own page with its 1-rep max, strength against body weight and the weight trend; Strength by muscle, whether the lifts that train each go up or down, on the 3D body (ADR 0122), each muscle opening to its lifts; the three latest workouts and See all. With no workout, one line. Body, food, sleep and steps have their trends in Lifestyle (body.md, diet.md, sleep.md).
 - Library: templates, routines, exercises.
 
 ## Decisions

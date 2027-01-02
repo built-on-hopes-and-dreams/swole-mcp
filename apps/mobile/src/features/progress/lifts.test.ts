@@ -8,7 +8,7 @@ import { testEngine } from '../../../test/node-sqlite';
 import { bundledExerciseRelease } from '../../data/catalog';
 import type { Engine } from '../../data/engine';
 import { createExerciseLibrary } from '../exercises/library';
-import { chosenLifts, liftCandidates, liftText, liftTrend, liftsOf, mostTrained, movedLift, toggleLift, weekBests } from './lifts';
+import { chosenLifts, linesOf, liftCandidates, liftText, liftTrend, liftsOf, mostTrained, movedLift, toggleLift, weekBests } from './lifts';
 
 const ME = '00000000-0000-4000-8000-000000000071';
 let clock = Date.parse('2026-12-01T10:00:00.000Z');
@@ -79,6 +79,19 @@ test('a lift reads in the unit its exercise shows, and moves from its first week
   assert.equal(movedLift({ display: {} }, weekBests(more, weeks.slice(1)), units), null, 'one week has not moved');
   assert.equal(movedLift({ display: {} }, [at(1, 100), at(2, 100)], units), 'No change');
   assert.match(liftText({ display: { load: 'lb' } }, 100, units), /^220(\.5)? lb$/);
+});
+
+test('a lift moves along its line: a light last week is left out, with the day it goes to', () => {
+  const units = resolveUnits({ system: 'metric', custom: {} });
+  const weeks = [{ from: '2026-11-23', to: '2026-11-29' }, { from: '2026-11-30', to: '2026-12-06' }, { from: '2026-12-07', to: '2026-12-13' }, { from: '2026-12-14', to: '2026-12-20' }];
+  const on = (days: [string, number][]) => days.map(([day, kg]) => ({ workoutId: day, at: `${day}T10:00:00.000Z`, day, kg, reps: 1 }));
+  const says = (days: [string, number][]) => movedLift({ display: {} }, on(days).map((p) => ({ workoutId: p.workoutId, at: p.at, value: p.kg })), units, linesOf({ best: [{ side: null, points: on(days) }] }, weeks));
+  assert.equal(says([['2026-11-23', 100], ['2026-12-02', 102], ['2026-12-11', 104], ['2026-12-20', 106]]), '+6 kg');
+  assert.equal(says([['2026-11-23', 100], ['2026-12-01', 104], ['2026-12-09', 108], ['2026-12-18', 70], ['2026-12-20', 70]]), '+8 kg to 9 Dec');
+  assert.equal(says([['2026-12-01', 100], ['2026-12-10', 100], ['2026-12-20', 80]]), null, 'lower in the last workout only: no trend, as on the body');
+  assert.equal(says([['2026-12-10', 100], ['2026-12-20', 104]]), '+4 kg', 'two workouts, as before');
+  const arm = (by: number) => on([['2026-11-23', 20], ['2026-12-02', 20 + by], ['2026-12-11', 20 + 2 * by], ['2026-12-20', 20 + 3 * by]]);
+  assert.equal(movedLift({ display: {} }, [], units, linesOf({ best: [{ side: 'left', points: arm(2) }, { side: 'right', points: arm(0) }] }, weeks)), 'Left +6 kg, right no change');
 });
 
 test('a lift is drawn workout by workout from the second one on, two on one day too, and week by week once there are many', () => {
