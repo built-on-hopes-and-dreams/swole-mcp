@@ -86,7 +86,7 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
           }}
         />
       </ChipWrap>
-      <CellField label={portion ? `How many ${portion.label.toLowerCase()}` : 'How much'}>
+      <CellField label={portion ? 'How many' : 'How much'}>
         <NumberCell
           key={choice}
           si={count == null ? undefined : portion ? count : basisToSI(count, r.basisUnit)}
