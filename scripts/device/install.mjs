@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { LIFTER } from './lifter.mjs';
 import { APP, find, go, like, logged, open, picture, reached, restarted, seen, sh, since, tap, type, use, wait, words } from './phone.mjs';
+import { oldServer } from './old-server.mjs';
 import { releases } from './releases.mjs';
 
 const FILE = process.argv[3];
@@ -24,7 +25,9 @@ const press = async (what, o) => {
 const INSTALL = /^Install, \d+ MB$/;
 const YES = /^(Update|Install)$/;
 const build = () => sh('dumpsys', 'package', APP).match(/versionCode=(\d+)/)?.[1];
-const protocol = Number(readFileSync('packages/shared/src/sync.ts', 'utf8').match(/^export const SYNC_PROTOCOL = (\d+);/m)[1]);
+const protocolIn = (source) => Number(source.match(/^export const SYNC_PROTOCOL = (\d+);/m)[1]);
+const protocol = protocolIn(readFileSync('packages/shared/src/sync.ts', 'utf8'));
+const live = protocolIn(execFileSync('git', ['show', `${process.env.LIVE ?? 'origin/main'}:packages/shared/src/sync.ts`], { encoding: 'utf8' }));
 const apk = readFileSync(FILE);
 const server = (on) => [3000, 54321].forEach((port) => reached(port, on));
 const sent = () => Number(execFileSync('psql', [process.env.DB_URL, '-At', '-c', `select count(*) from app.body_measurements m join auth.users u on u.id = m.owner_id where u.email = '${LIFTER.email}'`], { encoding: 'utf8' }));
@@ -51,6 +54,9 @@ const weigh = async (name) => {
 };
 
 const store = await releases();
+// The live app is up to date until the new server takes over.
+const asItWas = live === protocol ? null : await oldServer(live, protocol);
+if (asItWas) reached(3000, true, asItWas.port);
 await use(async () => {
   await weigh('the live build');
   await find(/^Start workout$/i, { ms: 120_000 });
@@ -68,6 +74,7 @@ await use(async () => {
   // From here on only the new app can be fetched: what is done now waits on the phone for the server.
   const before = sent();
   server(false);
+  asItWas?.stop();
   go('/body/weigh');
   await find(/^Weight$/, { kind: 'EditText' });
   await type(seen().filter((n) => n.kind.includes('EditText')).findIndex(like(/^Weight$/)), '80.2');
@@ -157,6 +164,7 @@ await use(async () => {
 server(true);
 sh('rm', '-f', FILL);
 store.stop();
+asItWas?.stop();
 console.log(logged(/ReactNativeJS|AndroidRuntime|PackageInstaller|AppInstaller|ActivityTaskManager: (START|Displayed)/).slice(-80).map((l) => l.slice(0, 420)).join('\n'));
 if (faults.length) {
   console.log(`FAULTS:\n${faults.join('\n')}`);
