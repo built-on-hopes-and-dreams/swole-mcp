@@ -71,10 +71,9 @@ const NOTHING = 0.05;
 export class TraitTable {
   private readonly by = new Map<number, { at: number[]; has: number[] }>();
   private readonly many: Float32Array;
-  constructor(
-    readonly size: number,
-    of: (item: number) => Iterable<readonly [trait: number, has: number]>,
-  ) {
+  readonly size: number;
+  constructor(size: number, of: (item: number) => Iterable<readonly [trait: number, has: number]>) {
+    this.size = size;
     const sum = new Float32Array(size);
     for (let i = 0; i < size; i++)
       for (const [t, has] of of(i)) {
